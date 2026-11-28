@@ -35,10 +35,7 @@ export function creaNemico(tipo, x, y, ondata = 1) {
     occhiali: Math.random() < v.occhiali,
     elmetto: Math.random() < (v.elmetto || 0),
     casco: Math.random() < (v.casco || 0),
-    gilet: Math.random() < (v.gilet || 0) ? scegli(v.coloriGilet) : null,
   };
-  // l'operaio in gilet arancione porta quasi sempre il cappellino blu
-  if (costume.gilet && !costume.casco && Math.random() < 0.75) costume.cappellino = '#2f5fb3';
   const n = creaScarafaggio(x, y, {
     squadra: 'nemici',
     vita: Math.round(T.vita * (1 + (ondata - 1) * C.vitaPerOndata)),

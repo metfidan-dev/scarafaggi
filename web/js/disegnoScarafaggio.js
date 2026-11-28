@@ -42,7 +42,8 @@ export function disegnaScarafaggio(ctx, s) {
   const respiro = morto ? 0 : Math.sin(s.tempo * 2.2) * (1 - mov);
   // in festa saltella mentre trilla
   const saltello = !morto && s.festa > 0 ? Math.abs(Math.sin(s.tempo * 13)) * 4 : 0;
-  const by = -8 - sobbalzo - saltello + respiro * 0.8; // busto alzato di 8: gambe più lunghe e slanciate
+  const chino = !morto && s.chino ? 12 : 0;             // il dottore si china sul paziente
+  const by = -8 - sobbalzo - saltello + chino + respiro * 0.8; // busto alzato di 8: gambe più lunghe e slanciate
 
   // trasparenza: esce dalla tana / svanisce da morto
   let alfa = Math.min(1, s.comparsa * 1.5);
@@ -54,7 +55,7 @@ export function disegnaScarafaggio(ctx, s) {
 
   ctx.save();
   ctx.globalAlpha = alfa;
-  ctx.translate(s.x, s.y);
+  ctx.translate(s.x + (s.tremito ? Math.sin(s.tempo * 70) * 1.5 : 0), s.y);
   const k = CONFIG.giocatore.scala;
   ctx.scale(k, k * s.comparsa);              // dalla tana "cresce" dal pavimento
 
@@ -75,13 +76,16 @@ export function disegnaScarafaggio(ctx, s) {
     ctx.translate(0, 45);
   }
 
+  if (s.scatolaATerra) scatolone(ctx, 30, -14);         // lo scatolone caduto sul piede
   ali(ctx, s, by, passo, mov);
   zampePosteriori(ctx, by, passo, mov);
   zampeCentrali(ctx, s, by);
   corpo(ctx, by, respiro, s.costume, s.armatura > 0);
   pronoto(ctx, by);
+  accessoriCollo(ctx, s.costume, by);
   testa(ctx, s, by);
   if (morto) bracciaLibere(ctx, by, passo, mov, s.costume);
+  else if (s.inMano !== undefined) bracciaNpc(ctx, s, by, passo, mov);
   else braccia(ctx, s, by, passo, mov);
   if (!morto && s.stordito > 0) stelline(ctx, s, by);
 
@@ -192,7 +196,8 @@ function corpo(ctx, by, respiro, costume, giubbotto) {
   ctx.clip();
   if (costume.maglia === 'tuta') tuta(ctx, cy, rx, ry, costume.colore);
   else if (costume.maglia === 'camicia') camicia(ctx, cy, rx, ry, costume.colore, costume.fiori);
-  else canottiera(ctx, cy, rx, ry, costume.colore);
+  else if (costume.maglia === 'camice') camice(ctx, cy, rx, ry);
+  else if (costume.maglia !== 'nessuna') canottiera(ctx, cy, rx, ry, costume.colore);
   if (costume.gilet) gilet(ctx, cy, rx, ry, costume.gilet);
   if (giubbotto) giubbottoAntiproiettile(ctx, cy, rx, ry);
   ctx.restore();
@@ -200,6 +205,110 @@ function corpo(ctx, by, respiro, costume, giubbotto) {
   ctx.strokeStyle = COL.corpoOmbra;
   ctx.lineWidth = 1.5;
   ellisse(ctx, 0, cy, rx, ry);
+  ctx.stroke();
+  // il camice è lungo: le falde scendono sotto la pancia
+  if (costume.maglia === 'camice') {
+    ctx.fillStyle = '#f2f3f1';
+    ctx.strokeStyle = '#b9c0c4';
+    ctx.lineWidth = 1.2;
+    for (const lato of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(lato * 2, cy + ry - 8);
+      ctx.lineTo(lato * (rx - 2), cy + ry - 12);
+      ctx.lineTo(lato * (rx + 3), cy + ry + 12);
+      ctx.lineTo(lato * 3, cy + ry + 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+}
+
+// Camice bianco da dottore: risvolti, taschino con la penna, bottoni
+function camice(ctx, cy, rx, ry) {
+  ctx.fillStyle = '#f2f3f1';
+  ctx.fillRect(-rx - 1, cy - ry, rx * 2 + 2, ry * 2 + 2);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+  ctx.fillRect(-rx - 1, cy - ry, 6, ry * 2);
+  ctx.fillStyle = '#d9dde0';                               // risvolti a V
+  for (const lato of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(lato * 2, cy - ry + 4);
+    ctx.lineTo(lato * 11, cy - ry + 2);
+    ctx.lineTo(lato * 3, cy - 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = COL.corpo;                                // scollo
+  ctx.beginPath();
+  ctx.moveTo(-5, cy - ry);
+  ctx.lineTo(5, cy - ry);
+  ctx.lineTo(0, cy - 6);
+  ctx.fill();
+  ctx.strokeStyle = '#b9c0c4';                              // taschino + penna
+  ctx.lineWidth = 1;
+  ctx.strokeRect(-14, cy - 6, 8, 7);
+  ctx.fillStyle = '#2e6bd1';
+  ctx.fillRect(-12, cy - 10, 1.6, 6);
+  ctx.fillStyle = '#c9ced3';
+  for (const y of [cy, cy + 8, cy + 16]) {
+    ctx.beginPath();
+    ctx.arc(2, y, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// Collana di perle (signora), catenina d'oro (marpione), stetoscopio (dottore)
+function accessoriCollo(ctx, c, by) {
+  const y = -64 + by;
+  if (c.collana || c.catenina) {
+    ctx.fillStyle = c.collana ? '#fbf7ee' : '#f2c230';
+    const n = c.collana ? 9 : 14;
+    for (let i = 0; i <= n; i++) {
+      const a = Math.PI * 0.15 + (i / n) * Math.PI * 0.7;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 13, y + Math.sin(a) * 8, c.collana ? 1.9 : 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (c.catenina) {                                       // medaglione
+      ctx.beginPath();
+      ctx.arc(0, y + 10, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (c.stetoscopio) {
+    ctx.strokeStyle = '#3d4148';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-10, y - 2);
+    ctx.quadraticCurveTo(-13, y + 16, -4, y + 22);
+    ctx.moveTo(10, y - 2);
+    ctx.quadraticCurveTo(12, y + 12, 6, y + 16);
+    ctx.stroke();
+    ctx.fillStyle = '#c9ced3';
+    ctx.beginPath();
+    ctx.arc(-3, y + 24, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function scatolone(ctx, x, y) {
+  ctx.fillStyle = '#c49a5e';
+  ctx.strokeStyle = '#7e5a2c';
+  ctx.lineWidth = 1.2;
+  ctx.fillRect(x - 23, y - 17, 46, 34);
+  ctx.strokeRect(x - 23, y - 17, 46, 34);
+  ctx.fillStyle = '#a8803f';                                // lato in ombra
+  ctx.fillRect(x + 13, y - 17, 10, 34);
+  ctx.fillStyle = 'rgba(230, 215, 170, 0.85)';              // nastro adesivo
+  ctx.fillRect(x - 23, y - 3, 46, 5);
+  ctx.strokeStyle = 'rgba(80, 50, 20, 0.55)';               // freccia "questo lato in alto"
+  ctx.beginPath();
+  ctx.moveTo(x - 12, y + 12);
+  ctx.lineTo(x - 12, y + 5);
+  ctx.moveTo(x - 15, y + 8);
+  ctx.lineTo(x - 12, y + 5);
+  ctx.lineTo(x - 9, y + 8);
   ctx.stroke();
 }
 
@@ -438,6 +547,26 @@ function testa(ctx, s, by) {
     }
     ctx.fillStyle = COL.occhio;                          // il dentino resta in vista
     ctx.fillRect(hx - 2, my - 3.5, 3.6, 3.5);
+  } else if (s.costume.sorrisone && !s.morto) {
+    // sorrisone a trentadue denti... anzi tre, ben distanziati
+    ctx.fillStyle = '#2a0f06';
+    ctx.beginPath();
+    ctx.moveTo(hx - 9, my - 2);
+    ctx.quadraticCurveTo(hx + 1, my + 9, hx + 11, my - 2);
+    ctx.quadraticCurveTo(hx + 1, my + 2, hx - 9, my - 2);
+    ctx.fill();
+    ctx.fillStyle = COL.occhio;
+    for (const dx of [-5, 1.5, 7]) ctx.fillRect(hx + dx, my - 1.5, 3, 3.4);
+  } else if (s.costume.ciglia && !s.morto) {
+    // boccuccia col rossetto (stretta e offesa quando è arrabbiata)
+    ctx.fillStyle = '#c8344a';
+    ellisse(ctx, hx + 1, my + 1, s.espressione === 'arrabbiata' ? 3 : 4.5, s.espressione === 'arrabbiata' ? 1.6 : 2.4);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 140, 150, 0.35)';         // guance rosate
+    for (const lato of [-1, 1]) {
+      ellisse(ctx, hx + lato * 12, hy + 4, 4, 2.5);
+      ctx.fill();
+    }
   } else {
     ctx.fillStyle = COL.pupilla;
     ellisse(ctx, hx + 1, my, 6, 2.2);
@@ -462,6 +591,46 @@ function testa(ctx, s, by) {
   if (c.cappellino) cappellino(ctx, hx, hy, c.cappellino);
   if (c.elmetto) elmetto(ctx, hx, hy);
   if (c.casco) casco(ctx, hx, hy);
+  if (c.fiocco) fiocco(ctx, hx, hy, c.fiocco);
+  if (c.specchietto) specchietto(ctx, hx, hy);
+}
+
+// Fiocco in testa (la signora)
+function fiocco(ctx, hx, hy, colore) {
+  ctx.fillStyle = colore;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.lineWidth = 1;
+  for (const lato of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(hx + 4, hy - 13);
+    ctx.quadraticCurveTo(hx + 4 + lato * 9, hy - 24, hx + 4 + lato * 10, hy - 12);
+    ctx.quadraticCurveTo(hx + 4 + lato * 6, hy - 9, hx + 4, hy - 13);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(hx + 4, hy - 13, 2.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+
+// Specchietto frontale da dottore
+function specchietto(ctx, hx, hy) {
+  ctx.strokeStyle = '#3d4148';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(hx, hy - 6, 17, 12, 0, Math.PI * 1.05, Math.PI * 1.95);
+  ctx.stroke();
+  const g = ctx.createRadialGradient(hx - 2, hy - 20, 1, hx, hy - 18, 7);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(1, '#9aa3ab');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(hx, hy - 18, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#5a6068';
+  ctx.lineWidth = 1;
+  ctx.stroke();
 }
 
 // Casco giallo da cantiere (scavatori)
@@ -606,7 +775,9 @@ function occhio(ctx, s, ex, ey, lato) {
 
   ctx.clip();
   const festa = s.festa > 0;
-  const chiusa = festa ? 0.5 : (s.battito > 0 ? 1 : s.palpebra);   // in festa: occhi socchiusi beati
+  const arrabbiata = s.espressione === 'arrabbiata';
+  // in festa: occhi socchiusi beati; arrabbiata: occhiataccia; il marpione ha gli occhi spalancati
+  const chiusa = festa ? 0.5 : arrabbiata ? 0.45 : s.costume.sorrisone ? 0.08 : (s.battito > 0 ? 1 : s.palpebra);
   // pupilla con riflesso
   const px = ex + s.sguardo.x * s.verso * 5;
   const py = ey + s.sguardo.y * 4 + 1.5;
@@ -640,9 +811,22 @@ function occhio(ctx, s, ex, ey, lato) {
   ellisse(ctx, ex, ey, r, r);
   ctx.stroke();
 
-  // sopracciglio: più assonnato = più cadente verso l'esterno
+  // ciglia lunghe (la signora)
+  if (s.costume.ciglia) {
+    const yb2 = ey - r + 2 * r * chiusa;
+    ctx.strokeStyle = '#1b1009';
+    ctx.lineWidth = 1.4;
+    for (let k = 0; k < 3; k++) {
+      const bx = ex + lato * (2 + k * 3.5);
+      ctx.beginPath();
+      ctx.moveTo(bx, yb2 + 1);
+      ctx.quadraticCurveTo(bx + lato * 3, yb2 - 3, bx + lato * (5 + k), yb2 - 5 + k * 1.5);
+      ctx.stroke();
+    }
+  }
+  // sopracciglio: più assonnato = più cadente verso l'esterno; arrabbiata = puntato verso il centro
   const sy = ey - r - 0.5 - (1 - s.palpebra) * 2;
-  const cade = (s.palpebra - 0.4) * 8;
+  const cade = arrabbiata ? -8 : (s.palpebra - 0.4) * 8;
   ctx.strokeStyle = COL.antenna;
   ctx.lineWidth = 2.6;
   ctx.beginPath();
@@ -705,6 +889,116 @@ function bracciaLibere(ctx, by, passo, mov, costume) {
     braccio(ctx, lato * 16, -58 + by, lato * 28, -48 + by + agita,
       lato * 24, -34 + by - agita, lato, manica);
   }
+}
+
+// Braccia degli NPC: tengono il loro oggetto o gesticolano (coordinate locali: +x = davanti)
+function bracciaNpc(ctx, s, by, passo, mov) {
+  const c = s.costume;
+  const manica = c.maglia === 'tuta' ? c.colore : c.maglia === 'camice' ? '#f2f3f1' : null;
+  const sh = -58 + by;                                       // spalle
+  const osc = passo * 4 * mov;
+  if (s.inMano === 'borsetta') {
+    braccio(ctx, -16, sh, -27, sh + 12, -17, sh + 23, -1, manica);           // mano sul fianco
+    // la borsetta: giù davanti; durante la borsettata gira sopra la testa e cala in avanti
+    let ang = 1.25;
+    if (s.colpo > 0) {
+      const t = s.colpo;
+      ang = t < 0.5 ? 1.25 + (-2.0 - 1.25) * (t / 0.5) : -2.0 + 2.4 * ((t - 0.5) / 0.5);
+    }
+    const hx = 16 + Math.cos(ang) * 28, hy = sh + Math.sin(ang) * 28;
+    braccio(ctx, 16, sh, 16 + Math.cos(ang - 0.4) * 15, sh + Math.sin(ang - 0.4) * 15, hx, hy, 1, manica);
+    borsetta(ctx, hx, hy, s.colpo > 0 ? ang - 1.25 : Math.sin(s.tempo * 2) * 0.12);
+  } else if (s.inMano === 'scatola') {
+    scatolone(ctx, 16, -46 + by);
+    braccio(ctx, -16, sh, -8, sh + 16, -4, -44 + by, -1, manica);
+    braccio(ctx, 16, sh, 32, sh + 12, 36, -44 + by, 1, manica);
+  } else if (s.inMano === 'cartellina') {
+    // cartellina nella destra, la sinistra indica avanti (dà ordini)
+    const punta = Math.sin(s.tempo * 3) * 3;
+    braccio(ctx, -16, sh, 2, sh - 4, 28, sh - 14 + punta, -1, manica);
+    ctx.fillStyle = '#8a5a2e';
+    ctx.fillRect(14, -66 + by, 18, 24);
+    ctx.fillStyle = '#f6f2e6';
+    ctx.fillRect(16, -62 + by, 14, 18);
+    ctx.fillStyle = 'rgba(40, 40, 40, 0.5)';
+    for (let y = -58; y < -46; y += 4) ctx.fillRect(18, y + by, 10, 1);
+    ctx.fillStyle = '#9aa1a9';
+    ctx.fillRect(19, -68 + by, 8, 4);
+    braccio(ctx, 16, sh, 26, sh + 10, 22, -50 + by, 1, manica);
+  } else if (s.inMano === 'cassetta') {
+    if (s.chino) {                                           // cura: cassetta a terra, mani sul paziente
+      cassetta(ctx, 40, -10);
+      braccio(ctx, -16, sh, 4, sh + 14, 30, -26 + by, -1, manica);
+      braccio(ctx, 16, sh, 30, sh + 12, 40, -22 + by, 1, manica);
+    } else {
+      braccio(ctx, -16, sh, -26, sh + 14 + osc, -22, sh + 30 + osc, -1, manica);
+      braccio(ctx, 16, sh, 24, sh + 14, 22, -30 + by, 1, manica);
+      cassetta(ctx, 22, -22 + by);
+    }
+  } else if (c.sorrisone) {
+    // il marpione: una mano sul fianco, l'altra saluta
+    braccio(ctx, -16, sh, -27, sh + 12, -17, sh + 23, -1, manica);
+    const saluto = Math.sin(s.tempo * 9) * 5;
+    braccio(ctx, 16, sh, 30, sh - 4, 30 + saluto, sh - 24, 1, manica);
+  } else {
+    // senza niente in mano (l'operaio dopo il botto): mani nei capelli... anzi sulle antenne
+    braccio(ctx, -16, sh, -26, sh - 14, -10, -98 + by, -1, manica);
+    braccio(ctx, 16, sh, 26, sh - 14, 10, -98 + by, 1, manica);
+  }
+}
+
+function borsetta(ctx, x, y, rot) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.strokeStyle = '#d9d2c0';                               // manico
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 5, 7, Math.PI, 0);
+  ctx.stroke();
+  ctx.fillStyle = '#f4f1ea';
+  ctx.strokeStyle = '#b9b19c';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-10, 5);
+  ctx.lineTo(10, 5);
+  ctx.lineTo(13, 21);
+  ctx.lineTo(-13, 21);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#e4dfd2';                                 // patta
+  ctx.beginPath();
+  ctx.moveTo(-10, 5);
+  ctx.lineTo(10, 5);
+  ctx.lineTo(8, 12);
+  ctx.lineTo(-8, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#e8b830';                                 // fermaglio dorato
+  ctx.fillRect(-2, 10, 4, 4);
+  ctx.restore();
+}
+
+function cassetta(ctx, x, y) {
+  ctx.fillStyle = '#f4f4f2';
+  ctx.strokeStyle = '#9aa1a8';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(x - 13, y - 9, 26, 18, 3);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#d9342b';                                 // croce rossa
+  ctx.fillRect(x - 2, y - 6, 4, 12);
+  ctx.fillRect(x - 6, y - 2, 12, 4);
+  ctx.strokeStyle = '#5a6068';                               // maniglia
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x - 5, y - 9);
+  ctx.lineTo(x - 5, y - 13);
+  ctx.lineTo(x + 5, y - 13);
+  ctx.lineTo(x + 5, y - 9);
+  ctx.stroke();
 }
 
 function braccio(ctx, sx, sy, ex, ey, hx, hy, lato, manica) {

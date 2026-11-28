@@ -9,6 +9,7 @@ import { aggiungiBriciole } from './particelle.js';
 import { suono } from './audio.js';
 import { nuovoUid } from './uid.js';
 import { festeggia } from './festa.js';
+import { scuotiNpc } from './npc.js';
 
 export function esplodi(mondo, x, y, { raggio, danno }, autore) {
   const E = CONFIG.esplosioni;
@@ -28,6 +29,7 @@ export function esplodi(mondo, x, y, { raggio, danno }, autore) {
     colpisci(mondo, c, dmg, c.x - x || 0.1, c.y - y, { spinta: E.spinta * vicino, esplosivo: true, autore });
     if (c.morto && c.squadra === 'nemici') rivaliFattiFuori++;
   }
+  scuotiNpc(mondo, x, y, raggio);                  // gli NPC non si fanno male: restano storditi
   // colpo grosso: chi l'ha fatta esplodere festeggia (dopo il botto)
   if (rivaliFattiFuori >= CONFIG.festa.uccisiEsplosione) festeggia(mondo, autore, CONFIG.festa.ritardo);
   for (const o of mondo.ostacoli) {

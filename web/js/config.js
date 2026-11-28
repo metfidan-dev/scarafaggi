@@ -49,6 +49,14 @@ export const CONFIG = {
   // Trillo di festa "LÜLÜLÜLÜ!" (festa.js): durata dell'animazione, pausa minima tra due trilli,
   // quanti rivali deve far fuori una sola esplosione per farlo partire, ritardo dopo il botto
   festa: { durata: 1.15, attesa: 3, uccisiEsplosione: 2, ritardo: 0.45 },
+  // NPC (npc.js): scarafaggi del quartiere che non combattono. ogni = [min, max] secondi tra due scenette
+  npc: {
+    signora: { raggio: 62, occhiataccia: 0.7, durataColpo: 0.35, pausa: 2.5, stordimento: 1.8, spinta: 300 },
+    marpione: { ogni: [9, 15] },
+    operaio: { ogni: [12, 20] },
+    capocantiere: { ogni: [6, 11] },
+    dottore: { vista: 480, cura: 5, durataCura: 1.1, attesaPaziente: 20, sogliaFerito: 0.5 },
+  },
 
   mine: {
     iniziali: 0,
@@ -312,8 +320,7 @@ export const CONFIG = {
         raffica: [1, 2],       // colpi per raffica (min, max)
         pausa: [0.9, 1.7],     // secondi tra le raffiche (min, max)
         soldi: [2, 4],         // monete lasciate (min, max)
-        // gilet: probabilità del gilet catarifrangente da operaio (con cappellino blu)
-        vestiti: { colori: ['#2e6bd1', '#2f9e5b', '#d1792e'], cappellino: 0.6, occhiali: 0.15, gilet: 0.35, coloriGilet: ['#ff8a1e'] },
+        vestiti: { colori: ['#2e6bd1', '#2f9e5b', '#d1792e'], cappellino: 0.6, occhiali: 0.15 },
       },
       mitragliere: {
         arma: 'mitra', vita: 6, velocita: 100,
@@ -328,7 +335,7 @@ export const CONFIG = {
         distanza: 0, raffica: [1, 1], pausa: [1, 1],
         soldi: [5, 8],
         probC4: 0.5,           // spesso lascia una carica di C4
-        vestiti: { colori: ['#8a5a2b', '#b5651d'], cappellino: 0, occhiali: 0, casco: 1, gilet: 1, coloriGilet: ['#c8ec2a'] },
+        vestiti: { colori: ['#8a5a2b', '#b5651d'], cappellino: 0, occhiali: 0, casco: 1 },
       },
       bombarolo: {
         arma: 'lanciarazzi', vita: 5, velocita: 90,

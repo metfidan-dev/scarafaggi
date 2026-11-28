@@ -82,6 +82,8 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
   for (const n of nemiciVisti) el.push({ y: n.y, d: () => disegnaScarafaggio(ctx, n) });
   const alleatiVisti = mondo.alleati.filter((a) => inquadrato(a.x, a.y) && visibile(a.x, a.y));
   for (const a of alleatiVisti) el.push({ y: a.y, d: () => disegnaScarafaggio(ctx, a) });
+  const npcVisti = (mondo.npc || []).filter((n) => inquadrato(n.x, n.y) && visibile(n.x, n.y));
+  for (const n of npcVisti) el.push({ y: n.y, d: () => disegnaScarafaggio(ctx, n) });
   for (const m of mondo.mine) if (inquadrato(m.x, m.y)) el.push({ y: m.y - 10, d: () => disegnaMina(ctx, m) });
   for (const c of mondo.cariche) if (inquadrato(c.x, c.y)) el.push({ y: c.y - 10, d: () => disegnaCarica(ctx, c) });
   for (const o of mondo.ostacoli) if (inquadrato(o.x, o.y)) el.push({ y: o.y, d: () => disegnaOstacolo(ctx, o, stato.tempo) });
@@ -146,6 +148,21 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
     ctx.fillStyle = '#ffe066';
     ctx.fillRect(a.x - 19, a.y - 126, 38 * (a.alleato.scadenza / a.alleato.durata), 3);
   }
+  // NPC: il nome quando ci passi vicino
+  for (const n of npcVisti) {
+    const d = Math.hypot(n.x - g.x, n.y - g.y);
+    if (d > 220) continue;
+    ctx.globalAlpha = Math.min(1, (220 - d) / 60);
+    ctx.font = 'italic bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(35, 20, 8, 0.8)';
+    ctx.strokeText(n.nome, n.x, n.y - 140);
+    ctx.fillStyle = '#e8dcc0';
+    ctx.fillText(n.nome, n.x, n.y - 140);
+    ctx.globalAlpha = 1;
+  }
   disegnaTesti(ctx, mondo);
   ctx.restore();
 
@@ -157,6 +174,15 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
   for (const e of espVisibili) luci.push({ x: e.x, y: e.y - 20, r: e.raggio * 1.8, forza: e.vita / e.durata });
   disegnaBuio(ctx, W, H, cam, cam.ox, cam.oy, vis, luci);
   bordiSchermo(ctx, W, H, mondo.dolore, g);
+  // borsettata della signora: per un attimo tutto in bianco e nero, come nei video
+  if (mondo.biancoNero > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'saturation';
+    ctx.globalAlpha = Math.min(1, mondo.biancoNero / 0.25);
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
 
   // --- interfaccia (coordinate schermo, senza zoom) ---
   if (soloScena) return;

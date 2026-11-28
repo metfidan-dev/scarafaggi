@@ -4,7 +4,9 @@
 // Per ogni ambiente:
 //   nome, descrizione, larghezza, altezza
 //   ambiente: { raggio, buio }      quanto si vede e quanto è scura la penombra
-//   stanze: [{ nome, x, y, w, h, pavimento, tinta? }]
+//   stanze: [{ nome, x, y, w, h, pavimento, tinta?, parete?, decoriMuro? }]
+//           parete: stile dei muri che guardano la stanza (se manca, ricavato dal pavimento);
+//           decoriMuro: cose alla base dei muri (prese, buchi del topo, quadri, lavagne, graffiti...)
 //   muri(o, v, T, E, L, A): elenco di rettangoli, costruiti con o() = muro orizzontale e v() = verticale
 //                           (porte = tratti lasciati liberi), T = spessore, E = spessore esterno
 //   mobili: [[tipo, x, y, w, h]]    rettangoli che fanno da muro (gambe, frigo, forno, scaffali...)
@@ -89,6 +91,12 @@ const appartamento = {
   ],
   partenza: { x: 1120, y: 775 },
   frigo: { x: 660, y: 130 },
+  // NPC (npc.js): [tipo, x, y, dx, dy] (dx, dy = dove l'operaio porta lo scatolone)
+  npc: [
+    ['signora', 1150, 470], ['marpione', 1360, 570],
+    ['operaio', 1530, 1080, 330, 0], ['capocantiere', 1620, 1230],
+    ['dottore', 1700, 780],
+  ],
   decorazioni: {
     formiche: [[330, 560, 40, 610], [1180, 1560, 1440, 1240]],
     mosche: [[420, 420, 60], [2000, 1350, 50]],
@@ -112,12 +120,12 @@ const pizzeria = {
   altezza: 1480,
   ambiente: { raggio: 560, buio: 0.78 },
   stanze: [
-    { nome: 'Sala', x: 0, y: 0, w: 1280, h: 760, pavimento: 'parquetScuro', tinta: ['#ffb070', 0.05] },
+    { nome: 'Sala', x: 0, y: 0, w: 1280, h: 760, pavimento: 'parquetScuro', tinta: ['#ffb070', 0.05], decoriMuro: ['lavagna', 'presa', 'cornice', 'crepa'] },
     { nome: 'Cucina della pizzeria', x: 1280, y: 0, w: 800, h: 760, pavimento: 'cucinaRossa', tinta: ['#ff9a60', 0.05] },
     { nome: 'Corridoio', x: 0, y: 760, w: 2080, h: 200, pavimento: 'cotto' },
     { nome: 'Magazzino', x: 0, y: 960, w: 860, h: 520, pavimento: 'cemento' },
     { nome: 'Bagno', x: 860, y: 960, w: 420, h: 520, pavimento: 'mosaico', tinta: ['#9fd8ff', 0.06] },
-    { nome: 'Cortile', x: 1280, y: 960, w: 800, h: 520, pavimento: 'asfalto', tinta: ['#b8d0ff', 0.06] },
+    { nome: 'Cortile', x: 1280, y: 960, w: 800, h: 520, pavimento: 'asfalto', tinta: ['#b8d0ff', 0.06], decoriMuro: ['graffito', 'griglia', 'umidita', 'crepa'] },
   ],
   muri: (o, v, T, E, L, A) => [
     ...o(760, E, L - E, [[380, 520], [900, 1040], [1520, 1660]], T),
@@ -160,6 +168,11 @@ const pizzeria = {
   ],
   partenza: { x: 1040, y: 860 },
   frigo: { x: 1450, y: 140 },
+  npc: [
+    ['signora', 900, 420], ['marpione', 1120, 520],
+    ['operaio', 1380, 1120, 340, 0], ['capocantiere', 1500, 1290],
+    ['dottore', 1300, 860],
+  ],
   decorazioni: {
     formiche: [[160, 1340, 40, 1120], [1900, 1100, 2040, 1300]],
     mosche: [[1900, 1100, 70], [1950, 1150, 50], [700, 300, 60]],
@@ -188,7 +201,7 @@ const cantina = {
     { nome: 'Locale caldaia', x: 1500, y: 0, w: 700, h: 620, pavimento: 'cemento', tinta: ['#ff8a3d', 0.04] },
     { nome: 'Corridoio', x: 0, y: 620, w: 2200, h: 220, pavimento: 'cemento' },
     { nome: 'Ripostiglio', x: 0, y: 840, w: 980, h: 760, pavimento: 'cemento' },
-    { nome: 'Garage', x: 980, y: 840, w: 1220, h: 760, pavimento: 'asfalto' },
+    { nome: 'Garage', x: 980, y: 840, w: 1220, h: 760, pavimento: 'asfalto', parete: 'intonaco', decoriMuro: ['graffito', 'griglia', 'crepa', 'umidita', 'presa'] },
   ],
   muri: (o, v, T, E, L, A) => [
     ...o(620, E, L - E, [[260, 400], [960, 1100], [1760, 1900]], T),
@@ -232,6 +245,11 @@ const cantina = {
   ],
   partenza: { x: 1100, y: 730 },
   frigo: { x: 620, y: 960 },
+  npc: [
+    ['signora', 900, 270], ['marpione', 1120, 330],
+    ['operaio', 1100, 1480, 620, 0], ['capocantiere', 1450, 1550],
+    ['dottore', 1700, 730],
+  ],
   decorazioni: {
     formiche: [[300, 1250, 60, 1500], [1150, 300, 1450, 560]],
     mosche: [[320, 250, 45], [1850, 250, 45], [500, 1120, 50], [1600, 930, 40]],       // falene alle lampadine

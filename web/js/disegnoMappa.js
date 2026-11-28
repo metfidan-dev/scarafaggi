@@ -632,15 +632,372 @@ function presa(ctx, x, fondo) {
   ctx.roundRect(x - 16, fondo - 52, 32, 30, 4);
   ctx.fill();
   ctx.stroke();
+  // frutto tondo incassato con i due fori (si legge subito come una presa)
+  ctx.fillStyle = '#dcd6c8';
+  ctx.beginPath();
+  ctx.arc(x, fondo - 37, 10, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#a8a091';
+  ctx.lineWidth = 1;
+  ctx.stroke();
   ctx.fillStyle = '#3b3530';
-  for (const dx of [-7, 0, 7]) {
+  for (const dx of [-4.5, 4.5]) {
     ctx.beginPath();
-    ctx.arc(x + dx, fondo - 37, 2, 0, Math.PI * 2);
+    ctx.ellipse(x + dx, fondo - 37, 1.6, 2.6, 0, 0, Math.PI * 2);
     ctx.fill();
+  }
+  ctx.fillStyle = '#b9b2a2';                                 // contatti di terra
+  ctx.fillRect(x - 1, fondo - 47, 2, 3);
+  ctx.fillRect(x - 1, fondo - 30, 2, 3);
+}
+
+// ---------- pareti: ogni stanza ha la sua ----------
+// La faccia di un muro guarda la stanza SOTTO di lui: mappa.js divide la faccia in segmenti, uno per
+// stanza, con lo stile di parete della stanza (stanza.parete, oppure ricavato dal pavimento).
+// Coordinate locali della faccia: x da 0 a p.w, y da 0 (cima) a H (pavimento).
+
+function zoccolo(c, x, w, H, colore, alto = 12) {
+  c.fillStyle = colore;
+  c.fillRect(x, H - alto, w, alto);
+  c.fillStyle = 'rgba(255, 255, 255, 0.16)';
+  c.fillRect(x, H - alto, w, 2);
+  c.fillStyle = 'rgba(0, 0, 0, 0.25)';
+  c.fillRect(x, H - 2, w, 2);
+}
+
+const variante = (colori, rnd) => colori[Math.floor(rnd() * colori.length)];
+
+function cartaRighe(fondo, riga, bs, passo = 30, larga = 9) {
+  return (c, x, w, H) => {
+    c.fillStyle = fondo;
+    c.fillRect(x, 0, w, H);
+    c.fillStyle = riga;
+    for (let xx = Math.ceil(x / passo) * passo; xx < x + w; xx += passo) c.fillRect(xx, 0, larga, H);
+    zoccolo(c, x, w, H, bs);
+  };
+}
+
+function piastrelleMuro(colori, fuga, bs, fascia) {
+  return (c, x, w, H, rnd) => {
+    const L = 19;
+    c.fillStyle = fuga;
+    c.fillRect(x, 0, w, H);
+    for (let y = H - 12, r = 0; y > -L; y -= L, r++) {
+      for (let xx = x; xx < x + w; xx += L) {
+        c.fillStyle = fascia && r === 1 ? fascia : variante(colori, rnd);
+        c.fillRect(xx + 1, y - L + 1, L - 2, L - 2);
+        c.fillStyle = 'rgba(255, 255, 255, 0.35)';        // riflesso della ceramica
+        c.fillRect(xx + 3, y - L + 3, L - 8, 1.5);
+      }
+    }
+    zoccolo(c, x, w, H, bs);
+  };
+}
+
+function mattoniMuro(colori, malta) {
+  return (c, x, w, H, rnd) => {
+    const bw = 26, bh = 11;
+    c.fillStyle = malta;
+    c.fillRect(x, 0, w, H);
+    for (let y = H, r = 0; y > -bh; y -= bh, r++) {
+      for (let xx = x - (r % 2) * (bw / 2); xx < x + w; xx += bw) {
+        c.fillStyle = variante(colori, rnd);
+        c.fillRect(xx + 1, y - bh + 1, bw - 2, bh - 2);
+        c.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        c.fillRect(xx + 1, y - bh + 1, bw - 2, 2);
+        c.fillStyle = 'rgba(0, 0, 0, 0.12)';
+        c.fillRect(xx + 1, y - 3, bw - 2, 2);
+      }
+    }
+    c.fillStyle = 'rgba(0, 0, 0, 0.22)';                  // sporco che sale da terra
+    c.fillRect(x, H - 6, w, 6);
+  };
+}
+
+const PARETI = {
+  carta: cartaRighe('#ddd2ab', '#d1c497', '#7a5233'),
+  cartaLilla: cartaRighe('#cdbfdc', '#bfaed3', '#5a4070', 24, 6),
+  damasco: (c, x, w, H) => {
+    c.fillStyle = '#2f5a4a';
+    c.fillRect(x, 0, w, H);
+    c.fillStyle = '#3e7060';
+    for (let y = 8, r = 0; y < H - 18; y += 18, r++) {
+      for (let xx = x + (r % 2) * 11; xx < x + w; xx += 22) {   // gigli stilizzati
+        c.beginPath();
+        c.moveTo(xx, y - 6);
+        c.quadraticCurveTo(xx + 5, y, xx, y + 6);
+        c.quadraticCurveTo(xx - 5, y, xx, y - 6);
+        c.fill();
+        c.fillRect(xx - 4, y - 0.8, 8, 1.6);
+      }
+    }
+    c.fillStyle = '#c9a55a';                              // filetto dorato
+    c.fillRect(x, H - 19, w, 2);
+    zoccolo(c, x, w, H, '#3a2414', 14);
+  },
+  piastrelleBianche: piastrelleMuro(['#eef0ee', '#e6e9e6', '#f4f5f3'], '#c3c9c6', '#b9c0bc'),
+  piastrelleAzzurre: piastrelleMuro(['#cfe8f2', '#c3e1ee', '#d9eef5'], '#9fc3d0', '#8fb3c2'),
+  piastrellePizza: piastrelleMuro(['#f3efe7', '#ece6da'], '#c9c0b1', '#a8382b', '#c9483a'),
+  mattoniRossi: mattoniMuro(['#a4532f', '#9a4a29', '#b05d36', '#8e4426'], '#d8c7a8'),
+  mattoniGrigi: mattoniMuro(['#8a8580', '#7d7873', '#96918b', '#6f6b66'], '#5a5652'),
+  intonaco: (c, x, w, H, rnd) => {
+    c.fillStyle = '#b3ab9c';
+    c.fillRect(x, 0, w, H);
+    for (let i = 0; i < w / 3; i++) {                      // grana
+      c.fillStyle = rnd() < 0.5 ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)';
+      c.fillRect(x + rnd() * w, rnd() * H, 2, 2);
+    }
+    for (let xx = x + 40 + rnd() * 120; xx < x + w - 50; xx += 180 + rnd() * 220) {
+      // scrostatura: si vedono i mattoni sotto l'intonaco
+      const ew = 26 + rnd() * 24, eh = 10 + rnd() * 8, ey = 12 + rnd() * 22;
+      c.save();
+      c.beginPath();
+      c.ellipse(xx, ey, ew, eh, 0, 0, Math.PI * 2);
+      c.clip();
+      mattoniMuro(['#a4532f', '#9a4a29'], '#8a7a66')(c, xx - ew, ew * 2, H, rnd);
+      c.restore();
+      c.strokeStyle = 'rgba(80, 70, 55, 0.6)';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.ellipse(xx, ey, ew, eh, 0, 0, Math.PI * 2);
+      c.stroke();
+    }
+    const g = c.createLinearGradient(0, H - 26, 0, H);      // umidità che sale
+    g.addColorStop(0, 'rgba(70, 60, 40, 0)');
+    g.addColorStop(1, 'rgba(70, 60, 40, 0.3)');
+    c.fillStyle = g;
+    c.fillRect(x, H - 26, w, 26);
+    zoccolo(c, x, w, H, '#8d877c', 8);
+  },
+  pietra: (c, x, w, H, rnd) => {
+    c.fillStyle = '#3f3a33';
+    c.fillRect(x, 0, w, H);
+    const colori = ['#8a7f70', '#7d7364', '#958a79', '#6f675a'];
+    for (let y = H, r = 0; y > -16; y -= 15, r++) {
+      let xx = x - rnd() * 20;
+      while (xx < x + w) {
+        const lw = 18 + rnd() * 22;
+        c.fillStyle = variante(colori, rnd);
+        c.beginPath();
+        c.roundRect(xx + 1.5, y - 14 + rnd() * 2, lw - 3, 12, 4);
+        c.fill();
+        c.fillStyle = 'rgba(255, 255, 255, 0.1)';
+        c.fillRect(xx + 4, y - 12, lw - 10, 2);
+        xx += lw;
+      }
+    }
+  },
+  perline: (c, x, w, H, rnd) => {
+    for (let xx = x; xx < x + w; xx += 12) {
+      c.fillStyle = variante(['#a8743f', '#9a6836', '#b07c46'], rnd);
+      c.fillRect(xx, 0, 12, H);
+      c.fillStyle = 'rgba(50, 25, 10, 0.45)';
+      c.fillRect(xx, 0, 1.5, H);
+    }
+    c.fillStyle = '#6e4522';                              // listello in alto
+    c.fillRect(x, 0, w, 5);
+    zoccolo(c, x, w, H, '#5a3a1e', 13);
+  },
+};
+
+// Stile di parete se la stanza non lo dice: ricavato dal pavimento
+export const PARETE_DA_PAVIMENTO = {
+  scacchi: 'piastrelleBianche', mosaico: 'piastrelleAzzurre', corridoio: 'carta', grigio: 'piastrelleBianche',
+  cotto: 'perline', parquet: 'damasco', moquette: 'cartaLilla', parquetScuro: 'mattoniRossi',
+  cucinaRossa: 'piastrellePizza', cemento: 'intonaco', asfalto: 'mattoniGrigi', pietra: 'pietra',
+};
+
+// Cose alla base dei muri (quello che vede uno scarafaggio): w = spazio occupato
+const DECORI_MURO = {
+  presa: { w: 34, d: (c, x, H) => presa(c, x + 17, H) },
+  topo: { w: 32, d: (c, x, H, rnd) => {                    // buco del topo nel battiscopa
+    c.fillStyle = '#140c06';
+    c.beginPath();
+    c.moveTo(x + 3, H);
+    c.lineTo(x + 3, H - 12);
+    c.arc(x + 16, H - 12, 13, Math.PI, 0);
+    c.lineTo(x + 29, H);
+    c.fill();
+    c.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    c.lineWidth = 1.5;
+    c.stroke();
+    if (rnd() < 0.5) {                                      // qualcuno ti guarda da dentro
+      c.fillStyle = '#ffe14d';
+      c.fillRect(x + 11, H - 13, 2.5, 2.5);
+      c.fillRect(x + 18, H - 13, 2.5, 2.5);
+    }
+  } },
+  griglia: { w: 46, d: (c, x, H) => {
+    c.fillStyle = '#c9ccd0';
+    c.strokeStyle = '#8a8f95';
+    c.lineWidth = 1;
+    c.fillRect(x + 3, H - 36, 40, 20);
+    c.strokeRect(x + 3.5, H - 35.5, 39, 19);
+    c.fillStyle = '#3a3d42';
+    for (let y = H - 32; y < H - 18; y += 4) c.fillRect(x + 7, y, 32, 2);
+  } },
+  cavo: { w: 170, d: (c, x, H) => {                         // cavo dell'antenna lungo il battiscopa
+    c.strokeStyle = '#1e1e22';
+    c.lineWidth = 2.5;
+    c.beginPath();
+    c.moveTo(x, H - 16);
+    for (let k = 1; k <= 4; k++) c.quadraticCurveTo(x + k * 42 - 21, H - 13, x + k * 42, H - 16);
+    c.stroke();
+    c.fillStyle = '#e8e4da';
+    for (let k = 0; k <= 4; k++) c.fillRect(x + k * 42 - 2, H - 19, 4, 6);   // chiodini
+  } },
+  crepa: { w: 40, d: (c, x, H, rnd) => {
+    c.strokeStyle = 'rgba(40, 30, 20, 0.6)';
+    c.lineWidth = 1.3;
+    c.beginPath();
+    let px = x + 20, py = H - 8;
+    c.moveTo(px, py);
+    while (py > 6) { px += (rnd() - 0.5) * 14; py -= 6 + rnd() * 8; c.lineTo(px, py); }
+    c.stroke();
+  } },
+  umidita: { w: 90, d: (c, x, H) => {
+    const g = c.createRadialGradient(x + 45, H, 4, x + 45, H, 46);
+    g.addColorStop(0, 'rgba(70, 80, 40, 0.4)');
+    g.addColorStop(1, 'rgba(70, 80, 40, 0)');
+    c.fillStyle = g;
+    c.fillRect(x, H - 46, 90, 46);
+  } },
+  cornice: { w: 64, d: (c, x, H, rnd) => {                 // quadro caduto, appoggiato al muro
+    c.save();
+    c.translate(x + 32, H);
+    c.transform(1, 0, -0.18, 1, 0, 0);
+    c.fillStyle = '#7a4a22';
+    c.fillRect(-28, -44, 56, 44);
+    const cielo = variante(['#8fc7e8', '#f2b880', '#b9a7e0'], rnd);
+    c.fillStyle = cielo;
+    c.fillRect(-23, -39, 46, 34);
+    c.fillStyle = '#5f9a4a';                               // collina
+    c.beginPath();
+    c.moveTo(-23, -5);
+    c.quadraticCurveTo(-5, -26, 23, -12);
+    c.lineTo(23, -5);
+    c.fill();
+    c.fillStyle = '#ffe27a';                               // sole
+    c.beginPath();
+    c.arc(12, -29, 5, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  } },
+  lavagna: { w: 80, d: (c, x, H) => {                      // lavagnetta del menù, appoggiata a terra
+    c.save();
+    c.translate(x + 40, H);
+    c.transform(1, 0, 0.12, 1, 0, 0);
+    c.fillStyle = '#8a5a2e';
+    c.fillRect(-36, -52, 72, 52);
+    c.fillStyle = '#25332b';
+    c.fillRect(-31, -47, 62, 42);
+    c.fillStyle = 'rgba(240, 240, 230, 0.85)';
+    c.font = '900 9px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.fillText('OGGI', 0, -36);
+    c.font = '700 7px system-ui, sans-serif';
+    c.fillText('MARGHERITA 5€', 0, -25);
+    c.fillText('DIAVOLA 6€', 0, -16);
+    c.fillText('BRICIOLE GRATIS', 0, -8);
+    c.restore();
+  } },
+  graffito: { w: 130, d: (c, x, H, rnd) => {
+    c.save();
+    c.translate(x + 65, H - 26);
+    c.rotate(-0.06);
+    c.font = 'italic 900 15px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.lineWidth = 3;
+    c.strokeStyle = 'rgba(20, 20, 20, 0.7)';
+    const testo = variante(['SCARAFAGGI CREW', 'W LE BRICIOLE', 'ZONA ANTENNE'], rnd);
+    c.strokeText(testo, 0, 0);
+    c.fillStyle = variante(['#ff5fa2', '#4fd1ff', '#ffd23f'], rnd);
+    c.fillText(testo, 0, 0);
+    c.restore();
+  } },
+  ragnatela: { w: 40, d: (c, x) => {
+    c.strokeStyle = 'rgba(235, 235, 235, 0.35)';
+    c.lineWidth = 0.8;
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 4) * (Math.PI / 2);
+      c.beginPath();
+      c.moveTo(x, 0);
+      c.lineTo(x + Math.cos(a) * 34, Math.sin(a) * 34);
+      c.stroke();
+    }
+    for (let r = 8; r < 34; r += 8) {
+      c.beginPath();
+      c.arc(x, 0, r, 0, Math.PI / 2);
+      c.stroke();
+    }
+  } },
+};
+
+const DECORI_DI_PARETE = {
+  carta: ['presa', 'topo', 'cornice', 'cavo', 'griglia'],
+  cartaLilla: ['presa', 'cornice', 'topo', 'cavo'],
+  damasco: ['presa', 'cornice', 'topo'],
+  piastrelleBianche: ['presa', 'griglia'],
+  piastrelleAzzurre: ['presa', 'griglia', 'umidita'],
+  piastrellePizza: ['presa', 'griglia'],
+  mattoniRossi: ['crepa', 'presa', 'cornice'],
+  mattoniGrigi: ['crepa', 'umidita', 'graffito', 'griglia'],
+  intonaco: ['crepa', 'umidita', 'griglia', 'topo', 'graffito', 'presa', 'ragnatela'],
+  pietra: ['crepa', 'umidita', 'ragnatela'],
+  perline: ['presa', 'topo', 'cavo'],
+};
+
+// Tubo che corre lungo tutto il segmento (cantine, garage, cortili)
+function tubo(c, x, w, H, rnd) {
+  const y = H - 30 - rnd() * 14;
+  c.fillStyle = '#9a5a2e';
+  c.fillRect(x, y, w, 7);
+  c.fillStyle = 'rgba(255, 220, 180, 0.4)';
+  c.fillRect(x, y + 1, w, 2);
+  for (let xx = x + 30; xx < x + w - 10; xx += 90) {        // fascette
+    c.fillStyle = '#5a5f66';
+    c.fillRect(xx, y - 2, 5, 11);
   }
 }
 
-// Pezzo di muro: cima scura (spostata in su dell'altezza del muro) + faccia con carta da parati
+// Disegna (una volta sola) la faccia di un pezzo di muro su una tela a parte, a risoluzione doppia
+function facciaMuro(p) {
+  const HM = CONFIG.mappa.altezzaMuri;
+  const K = 2;
+  const tela = document.createElement('canvas');
+  tela.width = Math.max(1, Math.ceil(p.w * K));
+  tela.height = HM * K;
+  const c = tela.getContext('2d');
+  c.scale(K, K);
+  const rnd = generatore(Math.round(p.x * 7 + p.y * 13));
+  for (const s of p.segmenti || [{ x1: 0, x2: p.w, parete: 'carta' }]) {
+    const w = s.x2 - s.x1;
+    c.save();
+    c.beginPath();
+    c.rect(s.x1, 0, w, HM);
+    c.clip();
+    (PARETI[s.parete] || PARETI.carta)(c, s.x1, w, HM, rnd);
+    if (['intonaco', 'mattoniGrigi'].includes(s.parete) && rnd() < 0.6) tubo(c, s.x1, w, HM, rnd);
+    // decori alla base del muro, distanziati a caso (sempre uguali a ogni partita)
+    const lista = s.decori || DECORI_DI_PARETE[s.parete] || [];
+    let x = s.x1 + 20 + rnd() * 80;
+    while (lista.length) {
+      const d = DECORI_MURO[variante(lista, rnd)];
+      if (x + d.w > s.x2 - 12) break;
+      if (rnd() < 0.7) { d.d(c, x, HM, rnd); x += d.w + 50 + rnd() * 170; } else x += 70;
+    }
+    c.restore();
+  }
+  // un po' di ombra in cima (il muro continua verso l'alto, fuori scena)
+  const g = c.createLinearGradient(0, 0, 0, 22);
+  g.addColorStop(0, 'rgba(0, 0, 0, 0.35)');
+  g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  c.fillStyle = g;
+  c.fillRect(0, 0, p.w, 22);
+  return tela;
+}
+
+// Pezzo di muro: cima scura (spostata in su dell'altezza del muro) + faccia con la parete della stanza
 export function disegnaPezzoMuro(ctx, p) {
   const HM = CONFIG.mappa.altezzaMuri;
   const C = CONFIG.mappa.colori;
@@ -656,17 +1013,8 @@ export function disegnaPezzoMuro(ctx, p) {
     return;
   }
   if (p.faccia) {
-    const fy = p.y + p.h - HM;
-    ctx.fillStyle = C.carta;
-    ctx.fillRect(p.x, fy, p.w, HM);
-    ctx.fillStyle = C.righe;
-    for (let x = Math.ceil(p.x / 30) * 30; x < p.x + p.w - 9; x += 30) ctx.fillRect(x, fy, 9, HM - 12);
-    ctx.fillStyle = C.battiscopa;
-    ctx.fillRect(p.x, p.y + p.h - 12, p.w, 12);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
-    ctx.fillRect(p.x, fy, p.w, 5);
-    // una presa elettrica sui tratti di muro abbastanza lunghi
-    if (p.w > 280) presa(ctx, p.x + Math.round(p.w * 0.62), p.y + p.h);
+    if (!p.tela) p.tela = facciaMuro(p);
+    ctx.drawImage(p.tela, p.x, p.y + p.h - HM, p.w, HM);
   }
   ctx.fillStyle = C.cima;
   ctx.fillRect(p.x, p.y - HM, p.w, p.h);

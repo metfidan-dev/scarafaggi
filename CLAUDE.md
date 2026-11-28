@@ -101,8 +101,20 @@ Modalità originarie del progetto:
   (1 colpito, 2 stordito, 4 festa, 8 morto per esplosione).
 - Stordimento: chi sopravvive a un'esplosione resta `CONFIG.stordimento.durata` s con occhi a spirale e
   stelline (i rivali intanto non si muovono né sparano); chi muore per un'esplosione ha gli occhi a spirale.
-- Costume "gilet" (disegnoScarafaggio.js): gilet catarifrangente da operaio, ispirato allo short dell'utente.
-  Ce l'hanno lo scavatore (giallo) e una parte dei teppisti (arancione, con cappellino blu).
+- `web/js/npc.js` — NPC del quartiere, che non combattono (proiettili li attraversano, le esplosioni li
+  stordiscono). REGOLA DELL'UTENTE: i personaggi degli shorts si AGGIUNGONO come nuovi NPC, mai al posto
+  o addosso a quelli esistenti; ne vuole "sempre più". Ognuno ha una scenetta che si ripete:
+  Signora Pina (fiocco, ciglia, perle, borsetta: occhiataccia + BORSETTATA a chi le sta troppo vicino, anche
+  ai rivali; se colpisce te lo schermo va in bianco e nero), Tonino il marpione (sorrisone a denti radi:
+  va da Pina col fischio "EHI BELLA!" e se la prende), Gino l'operaio (gilet arancione, scatolone che gli
+  cade sul piede), Ugo il capocantiere (gilet giallo, casco, cartellina, dà ordini), Dottor Lino (camice,
+  specchietto, cassetta: cura storditi e feriti, in co-op rianima chi è a terra, poi fa il LÜLÜLÜÜÜ).
+  Posizioni in `mappe.js` (`npc: [[tipo, x, y, dx, dy]]`), parametri in `CONFIG.npc`. Co-op: campo `NP`.
+- Pareti per stanza (disegnoMappa.js `PARETI`): carta a righe, lilla, damascata, piastrelle (bianche,
+  azzurre, pizzeria con fascia rossa), mattoni rossi/grigi, intonaco scrostato, pietra, perline. Con decori
+  alla base (`DECORI_MURO`: prese, buchi del topo con occhietti, griglie, cavi, crepe, umidità, quadri
+  caduti, lavagna del menù, graffiti, ragnatele) e tubi. Ogni faccia di muro è disegnata UNA volta su una
+  tela a parte (p.tela). `stanza.parete` / `stanza.decoriMuro` in mappe.js per cambiarle.
 - `web/js/partita.js` — TUTTA la logica di una partita (`nuovaPartita()`, `aggiornaPartita(stato, comandi, dt)`),
   indipendente da schermo e input: la usano sia il gioco sia `dev/simulazione.html`.
 - `web/js/ciclo.js` — game loop a passo fisso.

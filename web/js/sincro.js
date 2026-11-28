@@ -16,6 +16,10 @@ import { aggiornaParticelle, aggiungiBriciole } from './particelle.js';
 import { aggiungiTesto, aggiornaTesti } from './testi.js';
 import { schizzo, spiaccica, bruciatura, fiamme, fumo, bossolo } from './splatter.js';
 import { suono, impostaAscoltatore } from './audio.js';
+import { OGGETTI_IN_MANO } from './npc.js';
+
+// Suoni degli NPC che l'ospite ricava dalle loro battute (arrivano come scritte)
+const SUONI_BATTUTE = { 'EHI BELLA!': 'fischio', 'Ciao bambola!': 'fischio', 'Bella borsetta...': 'fischio', 'AHIA! IL PIEDE!': 'ahia' };
 
 const ARMI = Object.keys(CONFIG.armi);
 const NEMICI = Object.keys(CONFIG.nemici.tipi);
@@ -67,8 +71,9 @@ export function creaIstantanea(stato, memoria) {
     segna(c);
     return [c.uid, Math.round(c.x), Math.round(c.y), c.verso, angolo(c.mira), ARMI.indexOf(c.arma.tipo), r1(c.arma.rinculo),
       r1(c.vita), c.vitaMax, r1(c.armatura), c.armaturaMax, c.morto ? 1 : 0, r1(c.tempoMorte),
-      // bit: 1 colpito (lampeggia), 2 stordito, 4 in festa (LÜLÜLÜ), 8 morto per un'esplosione
-      (c.lampo > 0 ? 1 : 0) | (c.stordito > 0 ? 2 : 0) | (c.festa > 0 ? 4 : 0) | (c.mortoEsplosione ? 8 : 0),
+      // bit: 1 colpito (lampeggia), 2 stordito, 4 in festa (LÜLÜLÜ), 8 morto per un'esplosione, 16 borsettato
+      (c.lampo > 0 ? 1 : 0) | (c.stordito > 0 ? 2 : 0) | (c.festa > 0 ? 4 : 0) | (c.mortoEsplosione ? 8 : 0)
+        | (c.borsettato > 0 ? 16 : 0),
       c.veleno > 0 ? 1 : 0, r1(c.comparsa)];
   };
   const o = stato.ondate;
@@ -83,6 +88,8 @@ export function creaIstantanea(stato, memoria) {
     N: m.nemici.map((n) => [...pers(n), NEMICI.indexOf(n.tipoNemico),
       n.scavo ? [Math.round(n.scavo.x), Math.round(n.scavo.y), r1(n.scavo.progresso)] : 0]),
     A: m.alleati.map((a) => [...pers(a), r1(a.alleato.scadenza), a.alleato.durata]),
+    NP: m.npc.length ? m.npc.map((n) => [...pers(n), OGGETTI_IN_MANO.indexOf(n.inMano), r2(n.colpo),
+      n.espressione ? 1 : 0, n.scatolaATerra ? 1 : 0, n.chino ? 1 : 0, n.tremito ? 1 : 0]) : undefined,
     P: m.proiettili.map((p) => [p.uid, PROIETTILI.indexOf(p.tipo), Math.round(p.x), Math.round(p.y), Math.round(p.h),
       Math.round(p.vx), Math.round(p.vy), p.tipo === 'nube' ? r1(p.vita / p.durata) : 0, p.tiratore?.uid || 0]),
     B: seCambia('B', m.bottino.map((b) => [b.uid, BOTTINO.indexOf(b.tipo), Math.round(b.x), Math.round(b.y), Math.round(b.h), b.arma ? ARMI.indexOf(b.arma) : -1, Math.round(b.vita)])),
@@ -161,7 +168,7 @@ export function creaVista(modalita, mioId, giocatori, mappaId) {
     armaVicina: null,
     tempo: 0,
     mondo: {
-      modalita, mappa, giocatori: [], giocatore: null, nemici: [], alleati: [],
+      modalita, mappa, giocatori: [], giocatore: null, nemici: [], alleati: [], npc: [], biancoNero: 0,
       ostacoli: mappa.ostacoli, tane: [], cariche: [], proiettili: [], granate: [], mine: [],
       esplosioni: [], particelle: [], bottino: [], testi: [], uccisi: 0, scossa: 0, dolore: 0,
     },
@@ -213,6 +220,11 @@ function aggiornaPersonaggio(vista, c, riga, nuovo) {
     suono('lululu', c);
   }
   c.festaVista = !!(bit & 4);
+  if (bit & 16 && !c.borsVista && !nuovo) {
+    suono('borsettata', c);
+    if (c === vista.mondo.giocatore) vista.mondo.biancoNero = 0.9;
+  }
+  c.borsVista = !!(bit & 16);
   c.stordito = bit & 2 ? Math.max(c.stordito || 0, 0.15) : 0;
   c.mortoEsplosione = !!(bit & 8);
   if (!nuovo) {
@@ -349,6 +361,20 @@ export function applicaIstantanea(vista, ist) {
     vivi.add(c.uid);
     return c;
   });
+
+  // --- NPC del quartiere ---
+  mondo.npc = (ist.NP || []).map((r) => {
+    const { c, nuovo } = proxy(vista, r, 'npc');
+    aggiornaPersonaggio(vista, c, r, nuovo);
+    c.inMano = r[16] >= 0 ? OGGETTI_IN_MANO[r[16]] : null;
+    c.colpo = r[17];
+    c.espressione = r[18] ? 'arrabbiata' : null;
+    c.scatolaATerra = !!r[19];
+    c.chino = !!r[20];
+    c.tremito = r[21];
+    vivi.add(c.uid);
+    return c;
+  });
   for (const uid of [...vista.personaggi.keys()]) if (!vivi.has(uid)) vista.personaggi.delete(uid);
 
   // --- proiettili: nuovi = suono (e bossolo); spariti = briciole nel punto d'impatto ---
@@ -446,6 +472,7 @@ export function applicaIstantanea(vista, ist) {
     if (vista.visti.testi.has(uid)) continue;
     vista.visti.testi.add(uid);
     aggiungiTesto(mondo, testo, x, y, colore, uid, !!grande);
+    if (SUONI_BATTUTE[testo]) suono(SUONI_BATTUTE[testo], { x, y });
   }
   if (vista.visti.esplosioni.size > 300) vista.visti.esplosioni = new Set([...vista.visti.esplosioni].slice(-100));
   if (vista.visti.testi.size > 300) vista.visti.testi = new Set([...vista.visti.testi].slice(-100));
@@ -527,7 +554,8 @@ export function aggiornaVista(vista, dt, cmd) {
   // (con 10 istantanee al secondo il movimento resta fluido), zampe in proporzione
   const k = Math.min(1, dt * 12);
   const avanti = Math.min(0.15, vista.tempo - (vista.tIst ?? vista.tempo));
-  for (const c of [...mondo.giocatori, ...mondo.nemici, ...mondo.alleati]) {
+  mondo.biancoNero = Math.max(0, mondo.biancoNero - dt);
+  for (const c of [...mondo.giocatori, ...mondo.nemici, ...mondo.alleati, ...mondo.npc]) {
     if (c === me) continue;
     const ox = c.x;
     const oy = c.y;

@@ -39,6 +39,7 @@ import { creaCamera } from './camera.js';
 import { impostaAscoltatore, suono } from './audio.js';
 import { fumo } from './splatter.js';
 import { aggiornaFeste } from './festa.js';
+import { creaNpc, aggiornaNpc } from './npc.js';
 
 const FERMO = { x: 0, y: 0 };
 const COMANDO_VUOTO = { dir: FERMO, mira: null, fuoco: false };
@@ -104,6 +105,8 @@ export function nuovaPartita(aiuti = { mosso: true, sparato: true }, profilo = n
       giocatore: lista[0],
       nemici: [],
       alleati: [],
+      npc: creaNpc(mappa),       // scarafaggi del quartiere (npc.js)
+      biancoNero: 0,             // >0 = schermo in bianco e nero (borsettata della signora)
       ostacoli: mappa.ostacoli,
       tane,                      // { x, y, aperta, timer }
       taneChiuse: [],            // eventi del tick (C4)
@@ -171,11 +174,15 @@ function contaUccisioni(stato, dt) {
 }
 
 // Co-op: dopo un po' si rinasce accanto a un compagno vivo
-function rinasci(mondo, g) {
-  const vivo = mondo.giocatori.find((x) => !x.morto && x !== g);
-  const p = vivo || mondo.mappa.partenza;
-  g.x = p.x + 30;
-  g.y = p.y + 10;
+// qui = rianimato dal dottore: si rialza dov'è
+function rinasci(mondo, g, qui = false) {
+  if (!qui) {
+    const vivo = mondo.giocatori.find((x) => !x.morto && x !== g);
+    const p = vivo || mondo.mappa.partenza;
+    g.x = p.x + 30;
+    g.y = p.y + 10;
+  }
+  g.rianimaQui = false;
   g.vx = 0;
   g.vy = 0;
   g.morto = false;
@@ -220,7 +227,9 @@ function aggiornaGiocatore(stato, g, cmd, dt) {
   const f = mondo.mappa.frigo;
   g.vicinoFrigo = stato.modalita === 'tane' && vivo && Math.hypot(g.x - f.x, g.y - f.y) < CONFIG.frigo.raggio;
   // co-op: rinascita
-  if (g.morto && stato.coop && g.tempoMorte > CONFIG.coop.rinascita && mondo.giocatori.some((x) => !x.morto)) {
+  if (g.morto && stato.coop && g.rianimaQui) {
+    rinasci(mondo, g, true);                         // il dottore l'ha rimesso in piedi
+  } else if (g.morto && stato.coop && g.tempoMorte > CONFIG.coop.rinascita && mondo.giocatori.some((x) => !x.morto)) {
     rinasci(mondo, g);
   }
 }
@@ -244,7 +253,9 @@ export function aggiornaPartita(stato, comandi, dt) {
   const personaggi = [...mondo.giocatori, ...mondo.alleati, ...mondo.nemici];
   aggiornaNemici(mondo, dt);
   aggiornaAlleati(mondo, dt);
-  separaPersonaggi(personaggi);
+  aggiornaNpc(mondo, dt, stato.coop);
+  mondo.biancoNero = Math.max(0, mondo.biancoNero - dt);
+  separaPersonaggi([...personaggi, ...mondo.npc]);
   aggiornaVeleno(mondo, personaggi, dt);
   aggiornaProiettili(mondo, dt);
   aggiornaGranate(mondo, dt);

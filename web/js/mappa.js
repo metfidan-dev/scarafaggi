@@ -2,7 +2,7 @@
 // muri con le porte, mobili, oggetti, tane, pavimento pre-disegnato e griglia per la navigazione.
 
 import { CONFIG } from './config.js';
-import { creaPavimento } from './disegnoMappa.js';
+import { creaPavimento, PARETE_DA_PAVIMENTO } from './disegnoMappa.js';
 import { creaGriglia } from './navigazione.js';
 import { MAPPE } from './mappe.js';
 
@@ -78,6 +78,23 @@ function costruisciPezzi(muri) {
   return pezzi;
 }
 
+// La faccia di un muro guarda la stanza sotto: un segmento per ogni stanza che tocca, con la sua parete
+function segmentiParete(stanze, p) {
+  const y = p.y + p.h + 8;
+  const segmenti = [];
+  for (const s of stanze) {
+    if (y < s.y || y >= s.y + s.h) continue;
+    const x1 = Math.max(p.x, s.x), x2 = Math.min(p.x + p.w, s.x + s.w);
+    if (x2 <= x1) continue;
+    segmenti.push({
+      x1: x1 - p.x, x2: x2 - p.x,
+      parete: s.parete || PARETE_DA_PAVIMENTO[s.pavimento] || 'carta',
+      decori: s.decoriMuro,
+    });
+  }
+  return segmenti.length ? segmenti.sort((a, b) => a.x1 - b.x1) : null;
+}
+
 export const ELENCO_MAPPE = Object.entries(MAPPE).map(([id, m]) => ({ id, nome: m.nome, descrizione: m.descrizione }));
 
 export function creaMappa(id = 'appartamento') {
@@ -104,8 +121,12 @@ export function creaMappa(id = 'appartamento') {
     ostacoli: dati.ostacoli.map(([tipo, x, y]) => ({ tipo, x, y, ...FORME[tipo], colpito: 0 })),
     tane: dati.tane.map(([x, y]) => ({ x, y })),
     partenza: { ...dati.partenza },
+    npc: dati.npc || [],
     frigo: { ...dati.frigo },
   };
+  for (const p of mappa.pezzi) {
+    if (p.faccia && !p.mobile && !p.piatto) p.segmenti = segmentiParete(dati.stanze, p);
+  }
   // pavimento pre-disegnato: ci finiscono sopra anche le macchie di succo (restano per tutta la partita)
   mappa.pavimento = creaPavimento(mappa);
   mappa.ctxPavimento = mappa.pavimento.getContext('2d');

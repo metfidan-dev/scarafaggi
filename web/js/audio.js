@@ -222,6 +222,20 @@ const RICETTE = {
   ],
   pala: (d, t) => [soffio(d, t, 'bandpass', 1400, 600, 0.12, 0.4, 2)],
   lululu: (d, t) => trillo(d, t),
+  // fischio da galante "fiu-fiuuu" (il marpione)
+  fischio: (d, t) => [
+    tono(d, t, 'sine', 1300, 2500, 0.16, 0.16),
+    tono(d, t + 0.26, 'sine', 1200, 2700, 0.13, 0.16),
+    tono(d, t + 0.39, 'sine', 2700, 1100, 0.32, 0.15),
+  ],
+  // borsettata: fruscio della borsetta + botta sorda
+  borsettata: (d, t) => [
+    soffio(d, t, 'bandpass', 700, 2600, 0.14, 0.45, 2),
+    tono(d, t + 0.12, 'sine', 190, 55, 0.16, 0.8),
+    soffio(d, t + 0.12, 'lowpass', 900, 200, 0.12, 0.5),
+  ],
+  // "AHIA!": vocina che sale e poi crolla
+  ahia: (d, t) => [tono(d, t, 'square', 330, 560, 0.09, 0.09), tono(d, t + 0.09, 'square', 600, 260, 0.28, 0.1)],
   vittoria: (d, t) => [
     tono(d, t, 'triangle', 784, 784, 0.12, 0.18),
     tono(d, t + 0.12, 'triangle', 988, 988, 0.12, 0.18),

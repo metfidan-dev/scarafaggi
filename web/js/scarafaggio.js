@@ -54,6 +54,7 @@ export function aggiornaScarafaggio(s, dt, dir, mira, fuoco, mondo) {
   s.tempo += dt;
   s.lampo = Math.max(0, s.lampo - dt);
   s.stordito = Math.max(0, (s.stordito || 0) - dt);
+  s.borsettato = Math.max(0, (s.borsettato || 0) - dt);
 
   // Morto: scivola un po' per il colpo e basta (zampe all'aria nel disegno)
   if (s.morto) {

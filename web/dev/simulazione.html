@@ -176,6 +176,14 @@ try {
     bot.storditi = storditi;
     aggiornaCamera(stato.camera, g, schermo, dt, m.mappa);
     if (q.get('ferma') === 'festa' && g.festa > 0 && g.festa < CONFIG.festa.durata - 0.4) break;
+    // battute nuove (NPC e altro), una volta sola
+    bot.scritte = bot.scritte || new Set();
+    for (const t of m.testi) {
+      if (bot.scritte.has(t.uid)) continue;
+      bot.scritte.add(t.uid);
+      if (!/^[+]|COMBO|colpi|granat|mine|Munizioni/.test(t.testo)) scrivi(`${stato.tempo.toFixed(1)}s "${t.testo}"`);
+    }
+    if (q.get('ferma') === 'borsettata' && m.biancoNero > 0 && m.biancoNero < 0.75) break;
     const stordito = m.nemici.find((n) => !n.morto && n.stordito > 0 && n.stordito < CONFIG.stordimento.durata - 0.3);
     if (q.get('ferma') === 'stordito' && stordito) { bot.segui = stordito; break; }
   }
