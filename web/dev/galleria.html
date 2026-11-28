@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Galleria personaggi (sviluppo)</title>
+<style>
+  body { margin: 0; background: #6b5a48; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="tela"></canvas>
+<script type="module">
+// STRUMENTO DI SVILUPPO: disegna i personaggi ingranditi, in varie pose, per controllarne i dettagli.
+// ?scala=2.6&tempo=1.3  (tempo = istante dell'animazione)
+import { creaScarafaggio, animaScarafaggio } from '../js/scarafaggio.js';
+import { disegnaScarafaggio } from '../js/disegnoScarafaggio.js';
+import { creaArma } from '../js/armi.js';
+import { TIPI_NPC } from '../js/npc.js';
+import { CONFIG } from '../js/config.js';
+
+const q = new URLSearchParams(location.search);
+const scala = +(q.get('scala') || 2.6);
+const tempo = +(q.get('tempo') || 1.3);
+const tela = document.getElementById('tela');
+const ctx = tela.getContext('2d');
+
+const pose = [
+  ['protagonista', { costume: { maglia: 'canottiera' } }, {}],
+  ['teppista', { squadra: 'nemici', arma: 'pistola', costume: { maglia: 'tuta', colore: '#2e6bd1', cappellino: '#c0392b', occhiali: true } }, { mira: { x: 0.9, y: 0.3 } }],
+  ['mitragliere', { squadra: 'nemici', arma: 'mitra', armatura: 8, costume: { maglia: 'tuta', colore: '#7d3fc4', occhiali: true } }, { mira: { x: 0.8, y: -0.2 } }],
+  ['bombarolo', { squadra: 'nemici', arma: 'lanciarazzi', costume: { maglia: 'tuta', colore: '#556b2f', elmetto: true } }, {}],
+  ['scavatore', { squadra: 'nemici', arma: 'pala', costume: { maglia: 'tuta', colore: '#8a5a2b', casco: true } }, {}],
+  ['festa', { costume: { maglia: 'canottiera' } }, { festa: 0.9 }],
+  ['stordito', { squadra: 'nemici', costume: { maglia: 'tuta', colore: '#2f9e5b', cappellino: '#f1c40f' } }, { stordito: 1 }],
+  ['morto', { squadra: 'giocatore', costume: { maglia: 'canottiera' } }, { morto: true, tempoMorte: 1, mortoEsplosione: true }],
+  ...Object.entries(TIPI_NPC).map(([id, T]) => [T.nome, { costume: { ...T.costume } }, { inMano: T.inMano }]),
+];
+
+const colonne = 7;
+const passoX = 70 * scala, passoY = 150 * scala;
+tela.width = colonne * passoX + 20;
+tela.height = Math.ceil(pose.length / colonne) * passoY + 20;
+ctx.fillStyle = '#8a7356';
+ctx.fillRect(0, 0, tela.width, tela.height);
+CONFIG.giocatore.scala = 1;
+pose.forEach(([nome, opz, extra], i) => {
+  const x = 10 + (i % colonne) * passoX + passoX / 2;
+  const y = 10 + Math.floor(i / colonne) * passoY + passoY - 22 * scala;
+  const s = creaScarafaggio(0, 0, opz);
+  if (opz.arma) s.arma = creaArma(opz.arma);
+  Object.assign(s, extra);
+  s.tempo = tempo + i * 0.37;
+  animaScarafaggio(s, 0.016, { x: 0, y: 0 }, s.mira || null, false);
+  s.palpebra = CONFIG.animazione.palpebraNormale;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scala, scala);
+  disegnaScarafaggio(ctx, s);
+  ctx.restore();
+  ctx.fillStyle = '#fff6dc';
+  ctx.font = 'bold 14px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText(nome, x, y + 18 * scala);
+});
+document.title = 'pronta';
+</script>
+</body>
+</html>

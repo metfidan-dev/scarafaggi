@@ -22,6 +22,10 @@ const COL = {
   macchia: '#c9772f',
   antenna: '#3a1c0a',
   bordoPronoto: '#d2a466',
+  inchiostro: '#2a1407',          // contorno "a inchiostro" di tutto il personaggio
+  zampa: '#5e3214',               // zampe: tono medio...
+  zampaLuce: '#8a5226',           // ...luce...
+  iride: '#7a4a1c',
 };
 
 function ellisse(ctx, x, y, rx, ry, rot = 0) {
@@ -29,6 +33,47 @@ function ellisse(ctx, x, y, rx, ry, rot = 0) {
   ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
 }
 const lerp = (a, b, t) => a + (b - a) * t;
+
+// Un arto (zampa o braccio) in tre passate: contorno scuro, colore, filo di luce. Punti = [[x, y], ...]
+function arto(ctx, punti, spessore, colore = COL.zampa, luce = COL.zampaLuce) {
+  const traccia = () => {
+    ctx.beginPath();
+    ctx.moveTo(punti[0][0], punti[0][1]);
+    for (let i = 1; i < punti.length; i++) ctx.lineTo(punti[i][0], punti[i][1]);
+  };
+  ctx.strokeStyle = COL.inchiostro;
+  ctx.lineWidth = spessore + 2.4;
+  traccia();
+  ctx.stroke();
+  ctx.strokeStyle = colore;
+  ctx.lineWidth = spessore;
+  traccia();
+  ctx.stroke();
+  ctx.strokeStyle = luce;
+  ctx.lineWidth = Math.max(0.8, spessore * 0.28);
+  ctx.save();
+  ctx.translate(-spessore * 0.18, -spessore * 0.18);
+  traccia();
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Giuntura (ginocchio, gomito): pallina col contorno
+function giuntura(ctx, x, y, r, colore = COL.zampa) {
+  ctx.fillStyle = colore;
+  ellisse(ctx, x, y, r, r);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 220, 170, 0.3)';
+  ellisse(ctx, x - r * 0.3, y - r * 0.35, r * 0.45, r * 0.3);
+  ctx.fill();
+}
+
+// Riflesso lucido della corazza
+function riflesso(ctx, x, y, rx, ry, rot, alfa = 0.45) {
+  ctx.fillStyle = `rgba(255, 240, 215, ${alfa})`;
+  ellisse(ctx, x, y, rx, ry, rot);
+  ctx.fill();
+}
 
 export function disegnaScarafaggio(ctx, s) {
   // appena colpito: lampeggia
@@ -59,11 +104,16 @@ export function disegnaScarafaggio(ctx, s) {
   const k = CONFIG.giocatore.scala;
   ctx.scale(k, k * s.comparsa);              // dalla tana "cresce" dal pavimento
 
-  // Ombra sul pavimento (non sobbalza)
-  ctx.fillStyle = 'rgba(50, 30, 10, 0.25)';
-  ellisse(ctx, 0, 0, 28, 8);
+  // Ombra sul pavimento (non sobbalza): alone morbido + ombra di contatto più scura
+  ctx.fillStyle = 'rgba(40, 22, 8, 0.13)';
+  ellisse(ctx, 0, 1, 36, 11);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(40, 22, 8, 0.24)';
+  ellisse(ctx, 0, 0, 24, 6.5);
   ctx.fill();
 
+  // appena colpito: si schiaccia un attimo (squash)
+  if (!morto && s.lampo > 0) ctx.scale(1 + s.lampo * 0.6, 1 - s.lampo * 0.6);
   ctx.scale(s.verso, 1);                     // specchiato verso dove va
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -113,14 +163,29 @@ function ali(ctx, s, by, passo, mov) {
     ctx.fillStyle = g;
     ellisse(ctx, 0, 26, 14, 29);
     ctx.fill();
-    ctx.strokeStyle = COL.corpoOmbra;
-    ctx.lineWidth = 1.5;
+    // bordo più scuro e venature ramificate
+    ctx.save();
+    ellisse(ctx, 0, 26, 14, 29);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(50, 22, 6, 0.35)';
+    ctx.lineWidth = 3;
+    ellisse(ctx, 0, 26, 14, 29);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(60, 30, 10, 0.35)';   // venatura
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(60, 30, 10, 0.4)';
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
     ctx.moveTo(0, 2);
-    ctx.quadraticCurveTo(lato * 4, 26, 0, 52);
+    ctx.quadraticCurveTo(lato * 4, 26, 0, 54);
+    for (const [y0, dx] of [[14, 9], [26, 10], [38, 8]]) {
+      ctx.moveTo(lato * 2, y0);
+      ctx.quadraticCurveTo(lato * dx * 0.6, y0 + 4, lato * dx, y0 + 12);
+    }
+    ctx.stroke();
+    riflesso(ctx, -lato * 4, 16, 3, 10, lato * 0.15, 0.3);   // lucido
+    ctx.restore();
+    ctx.strokeStyle = COL.inchiostro;
+    ctx.lineWidth = 1.8;
+    ellisse(ctx, 0, 26, 14, 29);
     ctx.stroke();
     ctx.restore();
   }
@@ -128,43 +193,49 @@ function ali(ctx, s, by, passo, mov) {
 
 // Le due zampe su cui sta in piedi: ginocchio piegato in fuori, spine sullo stinco
 function zampePosteriori(ctx, by, passo, mov) {
-  ctx.strokeStyle = COL.zampe;
-  ctx.fillStyle = COL.zampe;
   for (const lato of [-1, 1]) {
     const alza = Math.max(0, lato * passo) * 8 * mov;     // alternate
     const ax = lato * 9, ay = -26 + by;
     const gx = lato * 22, gy = -14 + by * 0.5 - alza * 0.6;
     const px = lato * 15, py = -alza;
-    ctx.lineWidth = 5.5;
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(gx, gy);
-    ctx.lineTo(px, py);
-    ctx.stroke();
+    // spine sullo stinco (dietro la zampa)
+    ctx.strokeStyle = COL.inchiostro;
     ctx.lineWidth = 1.3;
-    for (const t of [0.35, 0.65]) {
+    for (const t of [0.3, 0.5, 0.7]) {
       const sx = gx + (px - gx) * t, sy = gy + (py - gy) * t;
       ctx.beginPath();
       ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + lato * 5, sy - 2);
+      ctx.lineTo(sx + lato * 6, sy - 2.5);
       ctx.stroke();
     }
-    ellisse(ctx, px + lato * 4, py - 1, 7, 3);
-    ctx.fill();
+    arto(ctx, [[ax, ay], [gx, gy]], 6.5);                 // coscia, più grossa
+    arto(ctx, [[gx, gy], [px, py - 3]], 4.6);             // stinco
+    giuntura(ctx, gx, gy, 3.2);
+    // piede: tarso a segmenti con due uncini
+    ctx.fillStyle = COL.zampa;
+    ctx.strokeStyle = COL.inchiostro;
+    ctx.lineWidth = 1.2;
+    for (let k = 0; k < 2; k++) {
+      ellisse(ctx, px + lato * (1 + k * 5), py - 1.5, 4.2, 2.6);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(px + lato * 9, py - 2);
+    ctx.quadraticCurveTo(px + lato * 13, py - 3, px + lato * 13, py + 0.5);
+    ctx.moveTo(px + lato * 9, py - 1);
+    ctx.quadraticCurveTo(px + lato * 11, py + 1, px + lato * 10, py + 2);
+    ctx.stroke();
   }
 }
 
 // Zampe di mezzo: piccole, penzolano dai fianchi
 function zampeCentrali(ctx, s, by) {
-  ctx.strokeStyle = COL.zampe;
-  ctx.lineWidth = 3.5;
   for (const lato of [-1, 1]) {
     const osc = Math.sin(s.tempo * 3 + lato) * 2;
-    ctx.beginPath();
-    ctx.moveTo(lato * 16, -44 + by);
-    ctx.lineTo(lato * 30, -48 + by + osc);
-    ctx.lineTo(lato * 36, -30 + by + osc);
-    ctx.stroke();
+    arto(ctx, [[lato * 16, -44 + by], [lato * 30, -48 + by + osc], [lato * 36, -30 + by + osc]], 3.4);
+    giuntura(ctx, lato * 30, -48 + by + osc, 1.8);
   }
 }
 
@@ -179,16 +250,38 @@ function corpo(ctx, by, respiro, costume, giubbotto) {
   ellisse(ctx, 0, cy, rx, ry);
   ctx.fill();
 
-  // segmenti della pancia sotto la maglia
-  ctx.strokeStyle = 'rgba(55, 25, 8, 0.55)';
-  ctx.lineWidth = 1.4;
-  for (let i = 0; i < 3; i++) {
-    const y = cy + 9 + i * 5, w = 15 - i * 3;
+  // segmenti della pancia sotto la maglia: solco scuro + bordo chiaro, e i forellini (spiracoli) ai lati
+  for (let i = 0; i < 4; i++) {
+    const y = cy + 5 + i * 5, w = 17 - i * 3;
+    ctx.strokeStyle = 'rgba(55, 25, 8, 0.6)';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.moveTo(-w, y);
     ctx.quadraticCurveTo(0, y + 4, w, y);
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 210, 160, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-w + 2, y + 1.6);
+    ctx.quadraticCurveTo(0, y + 5.4, w - 2, y + 1.6);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(40, 18, 5, 0.6)';
+    for (const lato of [-1, 1]) {
+      ellisse(ctx, lato * (w - 2.5), y + 2.5, 0.9, 0.7);
+      ctx.fill();
+    }
   }
+  // luce di contorno sul fianco e riflesso lucido della corazza
+  ctx.save();
+  ellisse(ctx, 0, cy, rx, ry);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(255, 200, 140, 0.3)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(-1.5, cy, rx - 1, ry - 1, 0, Math.PI * 1.1, Math.PI * 1.55);
+  ctx.stroke();
+  ctx.restore();
+  riflesso(ctx, -9, cy - 9, 3.2, 6, 0.5, 0.35);
 
   // la maglia è ritagliata dentro la sagoma del corpo
   ctx.save();
@@ -202,8 +295,8 @@ function corpo(ctx, by, respiro, costume, giubbotto) {
   if (giubbotto) giubbottoAntiproiettile(ctx, cy, rx, ry);
   ctx.restore();
 
-  ctx.strokeStyle = COL.corpoOmbra;
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = COL.inchiostro;
+  ctx.lineWidth = 2;
   ellisse(ctx, 0, cy, rx, ry);
   ctx.stroke();
   // il camice è lungo: le falde scendono sotto la pancia
@@ -336,6 +429,20 @@ function canottiera(ctx, cy, rx, ry, colore) {
   ctx.moveTo(-rx, cy + 4);
   ctx.quadraticCurveTo(0, cy + 7, rx, cy + 4);
   ctx.stroke();
+  const ombra = ctx.createLinearGradient(-rx, 0, rx, 0);   // volume della maglia
+  ombra.addColorStop(0, 'rgba(0, 0, 0, 0.18)');
+  ombra.addColorStop(0.35, 'rgba(0, 0, 0, 0)');
+  ombra.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
+  ctx.fillStyle = ombra;
+  ctx.fillRect(-rx - 1, cy - ry, rx * 2 + 2, ry + 4);
+  ctx.strokeStyle = 'rgba(120, 100, 70, 0.35)';      // pieghe sulla pancia
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(-12, cy - 1);
+  ctx.quadraticCurveTo(-6, cy + 1, -3, cy - 1);
+  ctx.moveTo(4, cy + 2);
+  ctx.quadraticCurveTo(9, cy + 4, 13, cy + 1);
+  ctx.stroke();
   ctx.globalAlpha *= 0.75;                            // macchia di sugo
   ctx.fillStyle = COL.macchia;
   ellisse(ctx, 6, cy - 4, 4, 3, 0.4);
@@ -365,6 +472,33 @@ function tuta(ctx, cy, rx, ry, colore) {
   ctx.stroke();
   ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';                // elastico in fondo
   ctx.fillRect(-rx - 1, fondo - 3, rx * 2 + 2, 3);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';       // cuciture lungo la zip
+  ctx.lineWidth = 0.6;
+  ctx.setLineDash([1.6, 1.6]);
+  ctx.beginPath();
+  ctx.moveTo(-1.5, cy - ry + 9);
+  ctx.lineTo(-1.5, fondo - 3);
+  ctx.moveTo(3.5, cy - ry + 9);
+  ctx.lineTo(3.5, fondo - 3);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';             // pieghe della stoffa
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-14, cy + 2);
+  ctx.quadraticCurveTo(-9, cy + 5, -6, cy + 10);
+  ctx.moveTo(14, cy - 1);
+  ctx.quadraticCurveTo(10, cy + 4, 8, cy + 10);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';               // colletto
+  ctx.beginPath();
+  ctx.moveTo(-8, cy - ry + 3);
+  ctx.lineTo(1, cy - ry + 9);
+  ctx.lineTo(10, cy - ry + 3);
+  ctx.lineTo(10, cy - ry + 6);
+  ctx.lineTo(1, cy - ry + 12);
+  ctx.lineTo(-8, cy - ry + 6);
+  ctx.fill();
 }
 
 // Camicia hawaiana (l'aiutante): colore acceso con fiori
@@ -507,6 +641,17 @@ function pronoto(ctx, by) {
   ctx.beginPath();
   ctx.ellipse(0, y, 21, 8, 0, Math.PI * 0.05, Math.PI * 0.95);
   ctx.stroke();
+  // puntinatura della corazza e riflesso
+  ctx.fillStyle = 'rgba(40, 18, 5, 0.35)';
+  for (const [dx, dy] of [[-12, -2], [-6, -4], [5, -3], [11, -1], [-2, 1], [8, 2]]) {
+    ellisse(ctx, dx, y + dy, 0.8, 0.6);
+    ctx.fill();
+  }
+  riflesso(ctx, -9, y - 3.5, 6, 1.8, -0.1, 0.4);
+  ctx.strokeStyle = COL.inchiostro;
+  ctx.lineWidth = 1.8;
+  ellisse(ctx, 0, y, 22, 9);
+  ctx.stroke();
 }
 
 function testa(ctx, s, by) {
@@ -522,6 +667,32 @@ function testa(ctx, s, by) {
   ctx.fillStyle = g;
   ellisse(ctx, hx, hy, 17, 14);
   ctx.fill();
+  // volume: ombra sotto il "mento", riflesso lucido sulla fronte, contorno a inchiostro
+  ctx.save();
+  ellisse(ctx, hx, hy, 17, 14);
+  ctx.clip();
+  ctx.fillStyle = 'rgba(45, 18, 4, 0.28)';
+  ellisse(ctx, hx + 3, hy + 13, 17, 7);
+  ctx.fill();
+  ctx.restore();
+  riflesso(ctx, hx - 8, hy - 8, 4, 2.2, -0.5, 0.45);
+  ctx.strokeStyle = COL.inchiostro;
+  ctx.lineWidth = 2;
+  ellisse(ctx, hx, hy, 17, 14);
+  ctx.stroke();
+  // mandibole piccole ai lati della bocca (dettaglio da insetto)
+  ctx.strokeStyle = COL.inchiostro;
+  ctx.fillStyle = '#5a2d12';
+  ctx.lineWidth = 1;
+  for (const lato of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(hx + lato * 8, hy + 8);
+    ctx.quadraticCurveTo(hx + lato * 11, hy + 13, hx + lato * 6.5, hy + 14.5);
+    ctx.quadraticCurveTo(hx + lato * 8, hy + 11, hx + lato * 6, hy + 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
 
   antenne(ctx, s, hx, hy);
 
@@ -720,19 +891,40 @@ function cappellino(ctx, hx, hy, colore) {
   ctx.fill();
 }
 
+// Antenne affusolate (grosse alla base, sottilissime in punta) con un po' di inerzia:
+// s.antenneLag (animaScarafaggio) le fa restare indietro quando si muove e rimbalzare quando si ferma
 function antenne(ctx, s, hx, hy) {
-  ctx.strokeStyle = COL.antenna;
-  ctx.lineWidth = 1.7;
   const mov = s.morto ? 0 : s.velRel;
+  const lag = (s.antenneLag || 0) * s.verso;
   for (const lato of [-1, 1]) {
     const bx = hx + lato * 4, bY = hy - 13;
     const ondeggia = Math.sin(s.tempo * 1.8 + lato * 1.3) * (5 + mov * 6);
-    const tx = bx + lato * 20 + ondeggia - mov * 12;    // in corsa restano indietro
-    const ty = bY - 62 + Math.cos(s.tempo * 2.4 + lato) * 3 + mov * 8;
+    const tx = bx + lato * 20 + ondeggia - mov * 12 + lag;  // in corsa restano indietro
+    const ty = bY - 62 + Math.cos(s.tempo * 2.4 + lato) * 3 + mov * 8 + Math.abs(lag) * 0.4;
+    const cx = bx + lato * 3 + lag * 0.3, cy = bY - 40;
+    // lungo la curva: punti e normali, poi un poligono che si assottiglia
+    const sx = [], dx = [];
+    const N = 14;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, u = 1 - t;
+      const x = u * u * bx + 2 * u * t * cx + t * t * tx;
+      const y = u * u * bY + 2 * u * t * cy + t * t * ty;
+      const ddx = 2 * u * (cx - bx) + 2 * t * (tx - cx);
+      const ddy = 2 * u * (cy - bY) + 2 * t * (ty - cy);
+      const l = Math.hypot(ddx, ddy) || 1;
+      const w = 1.5 * (1 - t) + 0.35;
+      sx.push([x - (ddy / l) * w, y + (ddx / l) * w]);
+      dx.push([x + (ddy / l) * w, y - (ddx / l) * w]);
+    }
+    ctx.fillStyle = COL.antenna;
     ctx.beginPath();
-    ctx.moveTo(bx, bY);
-    ctx.quadraticCurveTo(bx + lato * 3, bY - 40, tx, ty);
-    ctx.stroke();
+    ctx.moveTo(sx[0][0], sx[0][1]);
+    for (const p of sx) ctx.lineTo(p[0], p[1]);
+    for (let i = dx.length - 1; i >= 0; i--) ctx.lineTo(dx[i][0], dx[i][1]);
+    ctx.closePath();
+    ctx.fill();
+    // attaccatura: piccolo anello
+    giuntura(ctx, bx, bY, 2, '#5a2d12');
   }
 }
 
@@ -781,8 +973,22 @@ function occhio(ctx, s, ex, ey, lato) {
   // pupilla con riflesso
   const px = ex + s.sguardo.x * s.verso * 5;
   const py = ey + s.sguardo.y * 4 + 1.5;
+  // ombra della palpebra sul bulbo (profondità)
+  ctx.fillStyle = 'rgba(120, 80, 40, 0.18)';
+  ellisse(ctx, ex, ey - r * 0.55, r, r * 0.6);
+  ctx.fill();
+  // iride, pupilla, due riflessi
+  ctx.fillStyle = COL.iride;
+  ellisse(ctx, px, py, 5.4, 5.8);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 220, 150, 0.35)';
+  ellisse(ctx, px + 1, py + 2, 3.2, 2.4);
+  ctx.fill();
   ctx.fillStyle = COL.pupilla;
-  ellisse(ctx, px, py, 4.3, 4.7);
+  ellisse(ctx, px, py, 3.3, 3.6);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+  ellisse(ctx, px + 1.8, py + 1.9, 0.8, 0.8);
   ctx.fill();
   ctx.fillStyle = '#fff';
   ellisse(ctx, px - 1.3, py - 1.7, 1.3, 1.3);
@@ -1002,30 +1208,40 @@ function cassetta(ctx, x, y) {
 }
 
 function braccio(ctx, sx, sy, ex, ey, hx, hy, lato, manica) {
-  ctx.strokeStyle = COL.zampe;
-  ctx.fillStyle = COL.zampe;
-  ctx.lineWidth = 4.5;
-  ctx.beginPath();
-  ctx.moveTo(sx, sy);
-  ctx.lineTo(ex, ey);
-  ctx.lineTo(hx, hy);
-  ctx.stroke();
-  if (manica) {                                          // manica della tuta
-    ctx.strokeStyle = manica;
-    ctx.lineWidth = 7;
+  arto(ctx, [[sx, sy], [ex, ey], [hx, hy]], 4.4);
+  if (manica) {                                          // manica: contorno, stoffa, piega
+    const mx = sx + (ex - sx) * 0.8, my = sy + (ey - sy) * 0.8;
+    ctx.strokeStyle = COL.inchiostro;
+    ctx.lineWidth = 9;
     ctx.beginPath();
     ctx.moveTo(sx, sy);
-    ctx.lineTo(sx + (ex - sx) * 0.8, sy + (ey - sy) * 0.8);
+    ctx.lineTo(mx, my);
     ctx.stroke();
+    ctx.strokeStyle = manica;
+    ctx.lineWidth = 7;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(sx + (ex - sx) * 0.4 - 2, sy + (ey - sy) * 0.4 + 2);
+    ctx.lineTo(sx + (ex - sx) * 0.55, sy + (ey - sy) * 0.55 + 3);
+    ctx.stroke();
+  } else {
+    giuntura(ctx, ex, ey, 2.2);
   }
-  ellisse(ctx, hx, hy, 3.2, 3.2);
+  // mano: palmo + due dita con l'uncino
+  ctx.fillStyle = COL.zampa;
+  ctx.strokeStyle = COL.inchiostro;
+  ctx.lineWidth = 1.1;
+  ellisse(ctx, hx, hy, 3.4, 3.4);
   ctx.fill();
-  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(hx, hy);
-  ctx.lineTo(hx + lato * 3, hy + 3);
+  ctx.quadraticCurveTo(hx + lato * 3, hy + 1, hx + lato * 3.5, hy + 4);
   ctx.moveTo(hx, hy);
-  ctx.lineTo(hx - lato, hy + 4);
+  ctx.quadraticCurveTo(hx - lato * 0.5, hy + 3, hx - lato * 1.5, hy + 4.5);
   ctx.stroke();
 }
 

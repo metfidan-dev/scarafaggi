@@ -135,6 +135,11 @@ export function animaScarafaggio(s, dt, dir, mira, fuoco) {
   const livello = annoiato ? A.palpebraAnnoiata : (sveglio ? A.palpebraSveglia : A.palpebraNormale);
   s.palpebra = avvicina(s.palpebra, livello, Math.min(1, 4 * dt));
 
+  // Antenne con inerzia (molla smorzata): restano indietro quando parte, rimbalzano quando si ferma
+  const lagVoluto = -s.vx * 0.045;
+  s.antenneVel = (s.antenneVel || 0) + ((lagVoluto - (s.antenneLag || 0)) * 90 - (s.antenneVel || 0) * 9) * dt;
+  s.antenneLag = Math.max(-18, Math.min(18, (s.antenneLag || 0) + s.antenneVel * dt));
+
   // Annoiato da un po': si gratta la testa
   const gratta = s.fermoDa > A.noiaDopo + 1.5 ? 1 : 0;
   s.grattata = avvicina(s.grattata, gratta, Math.min(1, 5 * dt));
