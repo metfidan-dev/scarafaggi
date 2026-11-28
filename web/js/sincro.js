@@ -246,6 +246,7 @@ function aggiornaPersonaggio(vista, c, riga, nuovo) {
     if (morto && !c.morto) {
       spiaccica(mondo, c, !!(bit & 8));
       suono('morte', c);
+      if (c.umano) suono('duktur', c, 0.3);           // la scritta arriva con le istantanee
     }
     if (!morto && c.morto) fumo(mondo, x, y, 20, 8, 1.5);      // rinascita
   }

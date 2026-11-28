@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { schizzo, spiaccica } from './splatter.js';
 import { aggiungiBriciole } from './particelle.js';
 import { suono } from './audio.js';
+import { aggiungiTesto } from './testi.js';
 
 // (dx, dy) = direzione del colpo.
 // opz: spinta (contraccolpo), esplosivo (morte "esagerata"), ignoraArmatura (veleno),
@@ -47,6 +48,11 @@ export function colpisci(mondo, c, danno, dx, dy, opz = {}) {
     c.mortoEsplosione = esplosivo;             // occhi a spirale invece della X
     spiaccica(mondo, c, esplosivo);
     suono('morte', c);
+    // un giocatore che muore chiede disperato del dottore
+    if (c.umano) {
+      suono('duktur', c, 0.3);
+      aggiungiTesto(mondo, 'DÜKTUR YOKU DÜKTUR!', c.x, c.y - 10, '#ffffff', undefined, true);
+    }
     if (c.squadra === 'nemici') {
       mondo.uccisioni.push({ tipo: c.tipoNemico, x: c.x, y: c.y, daGiocatore: autore?.squadra === 'giocatore' });
     }

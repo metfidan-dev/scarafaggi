@@ -91,12 +91,6 @@ const appartamento = {
   ],
   partenza: { x: 1120, y: 775 },
   frigo: { x: 660, y: 130 },
-  // NPC (npc.js): [tipo, x, y, dx, dy] (dx, dy = dove l'operaio porta lo scatolone)
-  npc: [
-    ['signora', 1150, 470], ['marpione', 1360, 570],
-    ['operaio', 1530, 1080, 330, 0], ['capocantiere', 1620, 1230],
-    ['dottore', 1700, 780],
-  ],
   decorazioni: {
     formiche: [[330, 560, 40, 610], [1180, 1560, 1440, 1240]],
     mosche: [[420, 420, 60], [2000, 1350, 50]],
@@ -168,11 +162,6 @@ const pizzeria = {
   ],
   partenza: { x: 1040, y: 860 },
   frigo: { x: 1450, y: 140 },
-  npc: [
-    ['signora', 900, 420], ['marpione', 1120, 520],
-    ['operaio', 1380, 1120, 340, 0], ['capocantiere', 1500, 1290],
-    ['dottore', 1300, 860],
-  ],
   decorazioni: {
     formiche: [[160, 1340, 40, 1120], [1900, 1100, 2040, 1300]],
     mosche: [[1900, 1100, 70], [1950, 1150, 50], [700, 300, 60]],
@@ -245,11 +234,6 @@ const cantina = {
   ],
   partenza: { x: 1100, y: 730 },
   frigo: { x: 620, y: 960 },
-  npc: [
-    ['signora', 900, 270], ['marpione', 1120, 330],
-    ['operaio', 1100, 1480, 620, 0], ['capocantiere', 1450, 1550],
-    ['dottore', 1700, 730],
-  ],
   decorazioni: {
     formiche: [[300, 1250, 60, 1500], [1150, 300, 1450, 560]],
     mosche: [[320, 250, 45], [1850, 250, 45], [500, 1120, 50], [1600, 930, 40]],       // falene alle lampadine

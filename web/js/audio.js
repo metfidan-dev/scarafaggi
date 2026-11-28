@@ -12,11 +12,43 @@ let attivo = localStorage.getItem(CHIAVE) !== 'muto';
 let attivi = 0;                                // suoni in corso (limite per non saturare)
 const ascoltatore = { x: 0, y: 0 };
 
+// Frasi parlate (gli unici file audio: tutto il resto è sintetizzato). Generate in locale con una voce
+// di serie di XTTS-v2 (nessuna voce copiata dai video), alzate di tono per la voce da scarafaggio.
+const FRASI = {
+  duktur: ['duktur1.mp3', 'duktur2.mp3'],      // "Düktur yoku düktur!" quando muore un giocatore
+};
+const frasiCaricate = {};
+
+function caricaFrasi() {
+  for (const [nome, file] of Object.entries(FRASI)) {
+    frasiCaricate[nome] = [];
+    for (const f of file) {
+      fetch(new URL(`../audio/${f}`, import.meta.url))
+        .then((r) => r.arrayBuffer())
+        .then((b) => new Promise((ok, ko) => ac.decodeAudioData(b, ok, ko)))
+        .then((buf) => frasiCaricate[nome].push(buf))
+        .catch(() => {});                          // senza file: semplicemente non la dice
+    }
+  }
+}
+
+function frase(dest, t, nome) {
+  const lista = frasiCaricate[nome];
+  if (!lista?.length) return null;
+  const s = ac.createBufferSource();
+  s.buffer = lista[Math.floor(Math.random() * lista.length)];
+  s.playbackRate.value = 0.97 + Math.random() * 0.06;   // mai due volte proprio uguale
+  s.connect(dest);
+  s.start(t);
+  return [s];
+}
+
 export function sbloccaAudio() {
   if (!ac) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ac = new AC();
+    caricaFrasi();
     uscita = ac.createGain();
     uscita.gain.value = attivo ? CONFIG.audio.volume : 0;
     uscita.connect(ac.destination);
@@ -222,6 +254,7 @@ const RICETTE = {
   ],
   pala: (d, t) => [soffio(d, t, 'bandpass', 1400, 600, 0.12, 0.4, 2)],
   lululu: (d, t) => trillo(d, t),
+  duktur: (d, t) => frase(d, t, 'duktur'),
   // fischio da galante "fiu-fiuuu" (il marpione)
   fischio: (d, t) => [
     tono(d, t, 'sine', 1300, 2500, 0.16, 0.16),
@@ -244,7 +277,8 @@ const RICETTE = {
 };
 
 // pos: { x, y } nel mondo (facoltativa: senza = suono "in testa", es. interfaccia)
-export function suono(nome, pos) {
+// ritardo: secondi prima che parta
+export function suono(nome, pos, ritardo = 0) {
   if (!ac || !attivo || ac.state !== 'running' || attivi > 24) return;
   let vol = 1;
   let pan = 0;
@@ -266,7 +300,8 @@ export function suono(nome, pos) {
   } else {
     g.connect(uscita);
   }
-  const sorgenti = RICETTE[nome](dest, ac.currentTime + 0.005);
+  const sorgenti = RICETTE[nome](dest, ac.currentTime + 0.005 + ritardo);
+  if (!sorgenti) { g.disconnect(); return; }       // frase non ancora caricata
   attivi++;
   sorgenti[sorgenti.length - 1].onended = () => { attivi--; };
 }

@@ -101,9 +101,10 @@ Modalità originarie del progetto:
   (1 colpito, 2 stordito, 4 festa, 8 morto per esplosione).
 - Stordimento: chi sopravvive a un'esplosione resta `CONFIG.stordimento.durata` s con occhi a spirale e
   stelline (i rivali intanto non si muovono né sparano); chi muore per un'esplosione ha gli occhi a spirale.
-- `web/js/npc.js` — NPC del quartiere, che non combattono (proiettili li attraversano, le esplosioni li
-  stordiscono). REGOLA DELL'UTENTE: i personaggi degli shorts si AGGIUNGONO come nuovi NPC, mai al posto
-  o addosso a quelli esistenti; ne vuole "sempre più". Ognuno ha una scenetta che si ripete:
+- `web/js/npc.js` — NPC del quartiere, che non combattono. **TOLTI DALLE MAPPE su richiesta dell'utente
+  ("voglio solo nemici nella mappa"): nessuna mappa ha più `npc`, il codice resta pronto per riusare
+  costumi e scenette (es. come nuovi tipi di nemici).** I personaggi degli shorts si AGGIUNGONO sempre,
+  mai al posto o addosso a quelli esistenti. Le scenette scritte:
   Signora Pina (fiocco, ciglia, perle, borsetta: occhiataccia + BORSETTATA a chi le sta troppo vicino, anche
   ai rivali; se colpisce te lo schermo va in bianco e nero), Tonino il marpione (sorrisone a denti radi:
   va da Pina col fischio "EHI BELLA!" e se la prende), Gino l'operaio (gilet arancione, scatolone che gli
@@ -149,7 +150,11 @@ Modalità originarie del progetto:
 - `web/js/esplosioni.js` — esplosioni (danno col raggio, i muri riparano) e granate (rimbalzi, miccia).
 - `web/js/splatter.js` — gocce di succo, macchie dipinte sul pavimento, arti volanti, bossoli, fumo, fiamme.
 - `web/js/particelle.js` — fisica delle particelle; quando toccano terra diventano macchie/arti/bossoli dipinti.
-- `web/js/audio.js` — suoni sintetizzati (Web Audio, nessun file), volume con la distanza, muto (M / icona).
+- `web/js/audio.js` — suoni sintetizzati (Web Audio), volume con la distanza, muto (M / icona). Unica
+  eccezione: le FRASI parlate in `web/audio/` (mp3, caricate al primo tocco): "Düktur yoku düktur!"
+  (`duktur1/2.mp3`, richiesta dell'utente) quando muore un giocatore, con la scritta grande. Generate in
+  locale con una voce DI SERIE di XTTS-v2 (venv di Audiolibri, `speaker=` "Abrahan Mack" / "Viktor Eka",
+  `language="tr"`), alzate ×1,18 con ffmpeg; MAI copiare/clonare l'audio degli shorts.
 - `web/js/testi.js` — scritte volanti ("+1", "MITRA!").
 - `web/js/hud.js` — vita, soldi, arma/colpi, granate, ondata, nome della stanza, banner, pulsanti toccabili
   (`stato.pulsanti`: granata, audio, prendi), schermata finale.
