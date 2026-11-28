@@ -7,13 +7,14 @@ import { colpisci } from './combattimento.js';
 import { bruciatura, fumo, fiamme } from './splatter.js';
 import { aggiungiBriciole } from './particelle.js';
 import { suono } from './audio.js';
+import { nuovoUid } from './uid.js';
 
 export function esplodi(mondo, x, y, { raggio, danno }, autore) {
   const E = CONFIG.esplosioni;
   const muri = mondo.mappa.muri;
-  mondo.esplosioni.push({ x, y, raggio, vita: 0.35, durata: 0.35 });
+  mondo.esplosioni.push({ uid: nuovoUid(), x, y, raggio, vita: 0.35, durata: 0.35 });
 
-  for (const c of [mondo.giocatore, ...mondo.alleati, ...mondo.nemici]) {
+  for (const c of [...mondo.giocatori, ...mondo.alleati, ...mondo.nemici]) {
     if (c.morto || c.comparsa < 1) continue;
     const d = Math.hypot(c.x - x, c.y - y);
     if (d > raggio + CONFIG.giocatore.raggio) continue;
@@ -61,6 +62,7 @@ export function lanciaGranata(mondo, autore, tx, ty) {
   // velocità tale da arrivare più o meno lì (contando anche i rimbalzi)
   const v = distanza / 1.05;
   mondo.granate.push({
+    uid: nuovoUid(),
     x: autore.x + (dx / d) * 20,
     y: autore.y + (dy / d) * 20,
     h: 55,

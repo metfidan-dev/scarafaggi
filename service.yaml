@@ -1,12 +1,28 @@
-name: Scarafaggi
-description: Gioco demenziale con scarafaggi per telefono (HTML5 Canvas), prototipo top-down
-command: py -3 server.py
-cwd: .
-env:
-  PORT: "8550"
-webui: http://localhost:8550/
-autostart: false
-restart: on-failure
-restart_delay: 3
-max_restarts: 5
-note: Dal telefono usare l'indirizzo IP del PC (stampato all'avvio) sulla stessa Wi-Fi. Prima volta lanciare consenti_firewall.ps1 (amministratore), altrimenti il telefono non raggiunge il PC.
+project: Scarafaggi
+services:
+  - id: gioco
+    name: Scarafaggi
+    description: Gioco demenziale con scarafaggi per telefono (HTML5 Canvas), da soli o in co-op
+    command: py -3 server.py
+    cwd: .
+    env:
+      PORT: "8550"
+    webui: http://localhost:8550/
+    autostart: false
+    restart: on-failure
+    restart_delay: 3
+    max_restarts: 5
+    note: Dal telefono usare l'indirizzo IP del PC (stampato all'avvio) sulla stessa Wi-Fi. Prima volta lanciare consenti_firewall.ps1 (amministratore), altrimenti il telefono non raggiunge il PC.
+  - id: coop
+    name: Scarafaggi co-op (server locale)
+    description: Server di collegamento del co-op per provare in casa (online c'è quello su Render)
+    command: node server.js
+    cwd: server-coop
+    setup: npm install
+    env:
+      PORT: "8560"
+    autostart: false
+    restart: on-failure
+    restart_delay: 3
+    max_restarts: 5
+    note: In locale il gioco lo usa da solo (ws://<host>:8560). Per i telefoni in Wi-Fi serve aprire anche la porta 8560 nel firewall (consenti_firewall.ps1 -Port 8560).

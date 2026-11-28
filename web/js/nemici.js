@@ -8,7 +8,7 @@ import { creaScarafaggio, aggiornaScarafaggio } from './scarafaggio.js';
 import { aggiornaArma } from './armi.js';
 import { creaBottino } from './bottino.js';
 import { lineaLibera } from './collisioni.js';
-import { calcolaFlusso, direzioneFlusso } from './navigazione.js';
+import { calcolaFlussoMulti, direzioneFlusso } from './navigazione.js';
 import { colpisci } from './combattimento.js';
 import { aggiungiBriciole } from './particelle.js';
 import { fumo } from './splatter.js';
@@ -59,12 +59,16 @@ export function creaNemico(tipo, x, y, ondata = 1) {
   return n;
 }
 
-// Bersaglio: il giocatore o, se è più vicino e visibile, l'aiutante
+// Bersaglio: il giocatore vivo più vicino; un aiutante (o un altro giocatore) se è più vicino e visibile
 function scegliBersaglio(n, mondo) {
   const muri = mondo.mappa.muri;
-  const g = mondo.giocatore;
-  let migliore = g;
-  let dMin = Math.hypot(g.x - n.x, g.y - n.y);
+  const vivi = mondo.giocatori.filter((g) => !g.morto);
+  let migliore = vivi[0] || mondo.giocatori[0];
+  let dMin = Math.hypot(migliore.x - n.x, migliore.y - n.y);
+  for (const g of vivi) {
+    const d = Math.hypot(g.x - n.x, g.y - n.y);
+    if (d < dMin) { dMin = d; migliore = g; }
+  }
   for (const a of mondo.alleati) {
     if (a.morto) continue;
     const d = Math.hypot(a.x - n.x, a.y - n.y);
@@ -126,9 +130,8 @@ function decidiScavatore(n, mondo, dt) {
 function decidi(n, mondo, dt) {
   const T = CONFIG.nemici.tipi[n.tipoNemico];
   const ia = n.ia;
-  const g = mondo.giocatore;
   if (n.scavo) return { ...decidiScavatore(n, mondo, dt), fuoco: false };
-  if (n.comparsa < 1 || g.morto) return { dir: FERMO, mira: null, fuoco: false };
+  if (n.comparsa < 1 || mondo.giocatori.every((g) => g.morto)) return { dir: FERMO, mira: null, fuoco: false };
 
   const b = scegliBersaglio(n, mondo);
   const dx = b.x - n.x;
@@ -216,22 +219,22 @@ function lasciaBottino(mondo, n) {
     const A = CONFIG.armi[n.arma.tipo];
     mondo.bottino.push(creaBottino('arma', n.x, n.y, { arma: n.arma.tipo, colpi: A.munizioniDrop }));
     mondo.armiLasciate++;
-  } else if (mondo.giocatore.arma.tipo !== 'fionda' && Math.random() < B.probMunizioni) {
+  } else if (mondo.giocatori.some((g) => !g.morto && g.arma.tipo !== 'fionda') && Math.random() < B.probMunizioni) {
     mondo.bottino.push(creaBottino('munizioni', n.x, n.y));
   }
   if (Math.random() < B.probGranate) mondo.bottino.push(creaBottino('granate', n.x, n.y));
   if (Math.random() < B.probMine) mondo.bottino.push(creaBottino('mine', n.x, n.y));
-  const g = mondo.giocatore;
-  const ferito = g.vita < g.vitaMax * 0.4;
+  const ferito = mondo.giocatori.some((g) => !g.morto && g.vita < g.vitaMax * 0.4);
   if (Math.random() < (ferito ? B.probStimpackFerito : B.probStimpack)) mondo.bottino.push(creaBottino('stimpack', n.x, n.y));
 }
 
 export function aggiornaNemici(mondo, dt) {
-  // strada verso il giocatore ricalcolata ogni tanto (non serve a ogni tick)
+  // strada verso i giocatori vivi ricalcolata ogni tanto (non serve a ogni tick)
   mondo.timerPercorso -= dt;
   if (mondo.timerPercorso <= 0) {
     mondo.timerPercorso = CONFIG.nemici.aggiornaPercorso;
-    calcolaFlusso(mondo.mappa.griglia, mondo.giocatore.x, mondo.giocatore.y);
+    const vivi = mondo.giocatori.filter((g) => !g.morto);
+    calcolaFlussoMulti(mondo.mappa.griglia, vivi.length ? vivi : mondo.giocatori);
   }
   for (const n of mondo.nemici) {
     if (n.morto) {

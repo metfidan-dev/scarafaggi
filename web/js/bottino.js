@@ -12,11 +12,13 @@ import { disegnaFormaGranata, disegnaIconaMina, disegnaStimpack } from './disegn
 import { disegnaIconaC4 } from './c4.js';
 import { spingiFuoriMuri } from './collisioni.js';
 import { suono } from './audio.js';
+import { nuovoUid } from './uid.js';
 
 export function creaBottino(tipo, x, y, extra = {}) {
   const a = Math.random() * Math.PI * 2;
   const v = 40 + Math.random() * 90;
   return {
+    uid: nuovoUid(),
     tipo, x, y,
     h: 20,
     vx: Math.cos(a) * v,
@@ -29,13 +31,18 @@ export function creaBottino(tipo, x, y, extra = {}) {
   };
 }
 
+// Suoni di raccolta: solo per il giocatore di questo schermo (gli altri li sentono sul loro)
+function suonaPer(mondo, g, nome) {
+  if (g === mondo.giocatore) suono(nome);
+}
+
 export function aggiornaBottino(stato, dt) {
   const mondo = stato.mondo;
-  const g = mondo.giocatore;
   const B = CONFIG.bottino;
   const muri = mondo.mappa.muri;
-  let distVicina = Infinity;
-  stato.armaVicina = null;
+  const vivi = mondo.giocatori.filter((g) => !g.morto);
+  const distVicina = new Map();
+  for (const g of mondo.giocatori) g.armaVicina = null;
 
   mondo.bottino = mondo.bottino.filter((b) => {
     b.vita -= dt;
@@ -56,10 +63,16 @@ export function aggiornaBottino(stato, dt) {
     b.y += b.vy * dt;
     if (spingiFuoriMuri(b, 10, muri)) { b.vx *= -0.5; b.vy *= -0.5; }
 
-    if (g.morto || b.attesa > 0) return true;
+    if (!vivi.length || b.attesa > 0) return true;
+    // il giocatore più vicino
+    let g = vivi[0];
+    let d = Math.hypot(g.x - b.x, g.y - b.y);
+    for (const altro of vivi) {
+      const da = Math.hypot(altro.x - b.x, altro.y - b.y);
+      if (da < d) { d = da; g = altro; }
+    }
     const dx = g.x - b.x;
     const dy = g.y - b.y;
-    const d = Math.hypot(dx, dy);
     if (b.tipo === 'soldi' && d < B.raggioCalamita && d > 0) {
       const passo = Math.min(d, 380 * dt);
       b.x += (dx / d) * passo;
@@ -68,19 +81,19 @@ export function aggiornaBottino(stato, dt) {
     if (d >= B.raggioRaccolta) return true;
     // arma diversa da quella in mano: si propone lo scambio, non si raccoglie da sola
     if (b.tipo === 'arma' && g.arma.tipo !== 'fionda' && g.arma.tipo !== b.arma) {
-      if (d < distVicina) { distVicina = d; stato.armaVicina = b; }
+      if (d < (distVicina.get(g) ?? Infinity)) { distVicina.set(g, d); g.armaVicina = b; }
       return true;
     }
-    return !raccogli(stato, b);
+    return !raccogli(stato, b, g);
   });
+  stato.armaVicina = mondo.giocatore.armaVicina;
 }
 
 // Scambia l'arma in mano con quella a terra proposta (pulsante "Prendi" o tasto E)
-export function scambiaArma(stato) {
-  const b = stato.armaVicina;
+export function scambiaArma(stato, g = stato.mondo.giocatore) {
+  const b = g.armaVicina;
   if (!b) return;
   const mondo = stato.mondo;
-  const g = mondo.giocatore;
   if (g.arma.tipo !== 'fionda' && g.arma.colpi > 0) {
     mondo.bottino.push(creaBottino('arma', g.x, g.y, {
       arma: g.arma.tipo, colpi: g.arma.colpi, vh: 120, attesa: 0.6,
@@ -88,20 +101,20 @@ export function scambiaArma(stato) {
   }
   g.arma = creaArma(b.arma, b.colpi);
   mondo.bottino = mondo.bottino.filter((x) => x !== b);
-  stato.armaVicina = null;
+  g.armaVicina = null;
+  if (g === mondo.giocatore) stato.armaVicina = null;
   aggiungiTesto(mondo, `${CONFIG.armi[b.arma].nome.toUpperCase()}!`, g.x, g.y, '#ffffff');
-  suono('arma');
+  suonaPer(mondo, g, 'arma');
 }
 
 // true = raccolto (sparisce da terra)
-function raccogli(stato, b) {
+function raccogli(stato, b, g) {
   const mondo = stato.mondo;
-  const g = mondo.giocatore;
   if (b.tipo === 'soldi') {
-    stato.soldi += CONFIG.bottino.valoreMoneta;
-    stato.soldiRaccolti += CONFIG.bottino.valoreMoneta;
+    g.soldi += CONFIG.bottino.valoreMoneta;
+    g.soldiRaccolti += CONFIG.bottino.valoreMoneta;
     aggiungiTesto(mondo, `+${CONFIG.bottino.valoreMoneta}`, g.x, g.y, '#ffd84a');
-    suono('moneta');
+    suonaPer(mondo, g, 'moneta');
     return true;
   }
   if (b.tipo === 'munizioni') {
@@ -109,7 +122,7 @@ function raccogli(stato, b) {
     const n = CONFIG.armi[g.arma.tipo].munizioniScatola;
     g.arma.colpi += n;
     aggiungiTesto(mondo, `+${n} colpi`, g.x, g.y, '#bfe3ff');
-    suono('munizioni');
+    suonaPer(mondo, g, 'munizioni');
     return true;
   }
   if (b.tipo === 'granate') {
@@ -118,7 +131,7 @@ function raccogli(stato, b) {
     const n = Math.min(CONFIG.bottino.granatePerScatola, G.massimo - g.granate);
     g.granate += n;
     aggiungiTesto(mondo, `+${n} granate`, g.x, g.y, '#c8f0a0');
-    suono('munizioni');
+    suonaPer(mondo, g, 'munizioni');
     return true;
   }
   if (b.tipo === 'mine') {
@@ -127,14 +140,14 @@ function raccogli(stato, b) {
     const n = Math.min(CONFIG.bottino.minePerScatola, M.massimo - g.mine);
     g.mine += n;
     aggiungiTesto(mondo, `+${n} mine`, g.x, g.y, '#c8f0a0');
-    suono('munizioni');
+    suonaPer(mondo, g, 'munizioni');
     return true;
   }
   if (b.tipo === 'c4') {
     if (g.c4 >= CONFIG.c4.massimo) return false;
     g.c4++;
     aggiungiTesto(mondo, '+1 C4', g.x, g.y, '#ffcf40');
-    suono('munizioni');
+    suonaPer(mondo, g, 'munizioni');
     return true;
   }
   if (b.tipo === 'stimpack') {
@@ -142,7 +155,7 @@ function raccogli(stato, b) {
     const cura = Math.min(CONFIG.stimpack.cura, g.vitaMax - g.vita);
     g.vita += cura;
     aggiungiTesto(mondo, `+${Math.round(cura)} vita`, g.x, g.y, '#9cff8a');
-    suono('cura');
+    suonaPer(mondo, g, 'cura');
     return true;
   }
   if (b.tipo === 'arma') {
@@ -150,12 +163,12 @@ function raccogli(stato, b) {
     if (g.arma.tipo === b.arma) {
       g.arma.colpi += b.colpi;
       aggiungiTesto(mondo, `+${b.colpi} colpi`, g.x, g.y, '#bfe3ff');
-      suono('munizioni');
+      suonaPer(mondo, g, 'munizioni');
       return true;
     }
     g.arma = creaArma(b.arma, b.colpi);                  // avevi la fionda
     aggiungiTesto(mondo, `${nome}!`, g.x, g.y, '#ffffff');
-    suono('arma');
+    suonaPer(mondo, g, 'arma');
     return true;
   }
   return false;

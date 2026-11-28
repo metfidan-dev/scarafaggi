@@ -13,9 +13,10 @@ import { suono } from './audio.js';
 const caso = (a, b) => a + Math.random() * (b - a);
 const FERMO = { x: 0, y: 0 };
 
-export function creaAlleato(mondo) {
+// padrone: il giocatore che l'ha comprato (lo segue; se è a terra segue un altro giocatore)
+export function creaAlleato(mondo, padrone = mondo.giocatore) {
   const A = CONFIG.alleato;
-  const g = mondo.giocatore;
+  const g = padrone;
   const a = creaScarafaggio(g.x - 40, g.y + 10, {
     squadra: 'giocatore',
     vita: A.vita,
@@ -23,7 +24,7 @@ export function creaAlleato(mondo) {
     arma: A.arma,
     costume: { maglia: 'camicia', colore: '#e8574a', fiori: '#ffe066' },
   });
-  a.alleato = { scadenza: A.durata, durata: A.durata, pausa: 0.5, colpi: 0, lato: 1, cambioLato: 2 };
+  a.alleato = { scadenza: A.durata, durata: A.durata, pausa: 0.5, colpi: 0, lato: 1, cambioLato: 2, padrone };
   a.nome = A.nome;
   a.arma.colpi = Infinity;
   fumo(mondo, a.x, a.y, 20, 8, 1.5);
@@ -36,7 +37,7 @@ export function creaAlleato(mondo) {
 function decidi(a, mondo, dt) {
   const A = CONFIG.alleato;
   const ia = a.alleato;
-  const g = mondo.giocatore;
+  const g = !ia.padrone.morto ? ia.padrone : (mondo.giocatori.find((x) => !x.morto) || ia.padrone);
   const muri = mondo.mappa.muri;
 
   // il rivale visibile più vicino
@@ -84,7 +85,7 @@ export function aggiornaAlleati(mondo, dt) {
       return a.tempoMorte < CONFIG.nemici.durataCadavere;
     }
     a.alleato.scadenza -= dt;
-    if (a.alleato.scadenza <= 0 || mondo.giocatore.morto) {
+    if (a.alleato.scadenza <= 0 || mondo.giocatori.every((g) => g.morto)) {
       fumo(mondo, a.x, a.y, 20, 10, 1.5);
       aggiungiTesto(mondo, `${a.nome}: "Ciao cugino!"`, a.x, a.y, '#ffe066');
       return false;

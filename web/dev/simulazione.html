@@ -86,7 +86,7 @@ try {
     if (modoTane && !g.morto) {
       if (q.get('c4inf')) g.c4 = Math.max(g.c4, 1);
       // senza C4: lo "compra" al frigo se ha i soldi (scorciatoia: non ci va davvero)
-      if (g.c4 === 0 && compra(stato, 'c4')) scrivi(`${stato.tempo.toFixed(1)}s compra C4 (restano ${stato.soldi} monete)`);
+      if (g.c4 === 0 && compra(stato, 'c4')) scrivi(`${stato.tempo.toFixed(1)}s compra C4 (restano ${g.soldi} monete)`);
       const aperte = m.tane.filter((t) => t.aperta);
       // fase "vai": verso la tana aperta più vicina (seguendo le stanze); piazza il C4 quando ci arriva
       // fase "scappa": si allontana dalla carica e detona
@@ -129,7 +129,7 @@ try {
       for (const id of ['aiutante', 'giubbotto', 'stimpack', 'munizioni', 'mine']) {
         if (compra(stato, id)) comprati.push(id);
       }
-      scrivi(`${stato.tempo.toFixed(1)}s NEGOZIO (ondata ${stato.ondate.numero}): ${comprati.join(', ') || 'niente'} · restano ${stato.soldi}`);
+      scrivi(`${stato.tempo.toFixed(1)}s NEGOZIO (ondata ${stato.ondate.numero}): ${comprati.join(', ') || 'niente'} · restano ${g.soldi}`);
       chiudiNegozio(stato);
     }
     if (m.esplosioni.length > espPrima) esplosioni++;
@@ -142,7 +142,7 @@ try {
     if (stato.finita && stato.timerFine === 0) scrivi(`${stato.tempo.toFixed(1)}s GIOCATORE MORTO`);
     aggiornaCamera(stato.camera, g, schermo, dt, m.mappa);
   }
-  scrivi(`fine: ondata ${stato.ondate.numero} (${stato.ondate.fase}), uccisi ${m.uccisi}, punteggio ${stato.punteggio}, soldi ${stato.soldi} (raccolti ${stato.soldiRaccolti}), vita ${g.vita.toFixed(0)}/${g.vitaMax}, giubbotto ${g.armatura}, colpi subiti ${colpiRicevuti}, esplosioni ${esplosioni}, granate ${g.granate}, mine ${g.mine} (a terra ${m.mine.length})`);
+  scrivi(`fine: ondata ${stato.ondate.numero} (${stato.ondate.fase}), uccisi ${m.uccisi}, punteggio ${stato.punteggio}, soldi ${g.soldi} (raccolti ${g.soldiRaccolti}), vita ${g.vita.toFixed(0)}/${g.vitaMax}, giubbotto ${g.armatura}, colpi subiti ${colpiRicevuti}, esplosioni ${esplosioni}, granate ${g.granate}, mine ${g.mine} (a terra ${m.mine.length})`);
   scrivi(`rivali col giubbotto in scena: ${m.nemici.filter((n) => n.armaturaMax > 0).length} · alleati: ${m.alleati.length}`);
   scrivi(`tipi di rivali visti: ${Object.keys(tipiVisti).join(', ') || 'nessuno'} | in scena: ${m.nemici.map((n) => n.tipoNemico + (n.morto ? '†' : '')).join(', ')}`);
   scrivi(`a terra: ${m.bottino.map((b) => b.tipo + (b.arma ? ':' + b.arma : '')).join(', ') || 'niente'} | particelle ${m.particelle.length}`);
@@ -181,7 +181,7 @@ setTimeout(() => {
       const finto = () => {};
       const ui = creaInterfaccia(document.getElementById('interfaccia'), { gioca: finto, ricomincia: finto, riprendi: finto, menu: finto, chiudiNegozio: finto });
       ui.imposta({ salvadanaio: 130, livelli: { vita: 1, giubbotto: 0, granate: 2, mine: 0 }, armiSbloccate: ['fionda', 'pistola'], armaIniziale: 'pistola', record: { punteggio: 2360, ondata: 6, uccisi: 38 } }, stato);
-      stato.soldi = 37;
+      stato.mondo.giocatore.soldi = 37;
       ui.mostra(quale, { punteggio: 2360, ondata: 6, uccisi: 38, soldiRaccolti: 121, salvato: 60, nuovoRecord: true });
       document.getElementById('log').style.display = 'none';
     });

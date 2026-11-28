@@ -1,19 +1,28 @@
-// Avvio del gioco: collega schermo, input (touch, mouse, tastiera), audio, menu e disegno
+// Avvio del gioco: collega schermo, input (touch, mouse, tastiera), audio, menu, rete e disegno
 // alla logica della partita (partita.js).
-// Modalità: 'menu' → 'gioco' ⇄ 'pausa' / 'negozio' → 'fine' → 'gioco' o 'menu'
+//
+// Modalità (schermate): 'menu' → 'gioco' ⇄ 'pausa' / 'negozio' → 'fine'; co-op: 'collegamento', 'lobby'.
+// Ruoli: 'solo'   = partita da soli (partita.js gira qui)
+//        'host'   = hai creato la partita co-op: partita.js gira qui e mandi le istantanee agli amici
+//        'ospite' = sei entrato con un codice: mandi i comandi e disegni la "vista" (sincro.js)
 
 import { CONFIG } from './config.js';
 import { avviaCiclo } from './ciclo.js';
 import { creaSchermo, chiediSchermoIntero } from './schermo.js';
 import { creaInput } from './input.js';
 import { creaJoystick } from './joystick.js';
-import { nuovaPartita, aggiornaPartita } from './partita.js';
+import { nuovaPartita, aggiornaPartita, aggiungiGiocatore, rimuoviGiocatore } from './partita.js';
 import { chiudiNegozio } from './ondate.js';
+import { compra } from './negozio.js';
 import { aggiornaCamera, schermoAMondo } from './camera.js';
 import { sbloccaAudio, alternaAudio } from './audio.js';
 import { caricaProfilo, salvaProfilo } from './salvataggio.js';
 import { creaInterfaccia } from './interfaccia.js';
 import { disegnaScena } from './render.js';
+import { indirizzoServer, svegliaServer, connetti } from './rete.js';
+import {
+  creaIstantanea, leggiComando, consumaComando, creaVista, applicaIstantanea, aggiornaVista, preparaInput,
+} from './sincro.js';
 
 const schermo = creaSchermo(document.getElementById('gioco'));
 // Schermo intero solo da telefono: sul PC sarebbe un fastidio
@@ -29,22 +38,41 @@ const profilo = caricaProfilo();
 const aiuti = { mosso: false, sparato: false };
 let stato = nuovaPartita(aiuti, profilo, profilo.modalita);    // sullo sfondo del menu si vede già la casa
 let modalita = 'menu';
+let ruolo = 'solo';
+let rete = null;
+let lobby = null;            // { codice, mioId, modalita, giocatori: [{ id, nome, profilo }] }
+let tempoFine = 0;
+let fineMostrata = false;
+// host: ultimi comandi degli ospiti, costumi già mandati, chi è pronto al negozio
+const host = { comandi: {}, costumi: new Set(), timerIst: 0, timerCostumi: 0, pronti: new Set(), timerNegozio: 0, negozioMostrato: false };
+// ospite: invio dei comandi e azioni "una tantum" accumulate tra un invio e l'altro
+const ospite = { timerInput: 0, azioni: {}, prontoInviato: false, timerNegozioUi: 0 };
 
 // ---------- menu ----------
 const ui = creaInterfaccia(document.getElementById('interfaccia'), {
   gioca: () => avviaPartita(),
-  ricomincia: () => avviaPartita(),
+  ricomincia: () => (ruolo === 'host' ? iniziaCoop() : avviaPartita()),
   riprendi: () => { ui.chiudi(); modalita = 'gioco'; },
-  menu: () => { modalita = 'menu'; ui.imposta(profilo, stato); ui.mostra('menu'); },
-  // con le ondate si passa all'ondata dopo; al frigo (modalità tane) si torna semplicemente a giocare
-  chiudiNegozio: () => {
-    if (stato.modalita === 'ondate') chiudiNegozio(stato);
-    ui.chiudi();
-    modalita = 'gioco';
+  menu: () => tornaAlMenu(),
+  chiudiNegozio: () => chiudiNegozioLocale(),
+  compra: (id) => compraLocale(id),
+  creaCoop: (nome) => collegati(() => rete.invia({ t: 'crea', dati: { nome } })),
+  entraCoop: (codice, nome) => collegati(() => rete.invia({ t: 'entra', codice, dati: { nome, profilo: datiProfilo() } })),
+  iniziaCoop: () => iniziaCoop(),
+  esciCoop: () => tornaAlMenu(),
+  modalitaCoop: (id) => {
+    lobby.modalita = id;
+    profilo.modalita = id;
+    salvaProfilo(profilo);
+    inviaLobby();
+    mostraLobby();
   },
 });
 ui.imposta(profilo, stato);
-ui.mostra('menu');
+// link d'invito: ?stanza=ABCD apre direttamente la schermata per entrare
+const stanzaInvito = new URLSearchParams(location.search).get('stanza');
+if (stanzaInvito) ui.mostra('coop', { codice: stanzaInvito.toUpperCase().slice(0, 4) });
+else ui.mostra('menu');
 
 function avviaPartita() {
   stato = nuovaPartita(aiuti, profilo, profilo.modalita);
@@ -52,7 +80,20 @@ function avviaPartita() {
   ui.imposta(profilo, stato);
   ui.chiudi();
   input.tasti.clear();
+  fineMostrata = false;
   modalita = 'gioco';
+}
+
+function tornaAlMenu(errore) {
+  if (rete) { rete.chiudi(); rete = null; }
+  ruolo = 'solo';
+  lobby = null;
+  stato = nuovaPartita(aiuti, profilo, profilo.modalita);
+  aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
+  ui.imposta(profilo, stato);
+  modalita = 'menu';
+  if (errore) ui.mostra('coop', { errore });
+  else ui.mostra('menu');
 }
 
 function pausa() {
@@ -64,7 +105,9 @@ function pausa() {
 // A fine partita: salvadanaio e record (separati per modalità)
 function finePartita() {
   modalita = 'fine';
-  let salvato = Math.floor(stato.soldiRaccolti * CONFIG.salvadanaio.quota);
+  fineMostrata = true;
+  const io = stato.mondo.giocatore;
+  let salvato = Math.floor(io.soldiRaccolti * CONFIG.salvadanaio.quota);
   if (stato.vittoria) salvato += CONFIG.tane.salvadanaioVittoria;
   profilo.salvadanaio += salvato;
   profilo.partite++;
@@ -85,11 +128,12 @@ function finePartita() {
     r.uccisi = Math.max(r.uccisi, stato.mondo.uccisi);
   }
   salvaProfilo(profilo);
+  ui.imposta(profilo, stato);
   ui.mostra('fine', {
-    modalita: stato.modalita, vittoria: stato.vittoria,
+    modalita: stato.modalita, vittoria: stato.vittoria, coop: ruolo !== 'solo', host: ruolo === 'host',
     punteggio: stato.punteggio, ondata: stato.ondate.numero, uccisi: stato.mondo.uccisi,
     tempo: stato.tane?.tempo || 0, taneAperte: stato.mondo.tane.filter((t) => t.aperta).length,
-    soldiRaccolti: stato.soldiRaccolti, salvato, nuovoRecord,
+    soldiRaccolti: io.soldiRaccolti, salvato, nuovoRecord,
   });
 }
 
@@ -98,6 +142,142 @@ function apriFrigo() {
   if (!stato.vicinoFrigo || modalita !== 'gioco') return;
   modalita = 'negozio';
   ui.mostra('negozio');
+}
+
+function compraLocale(id) {
+  if (ruolo === 'ospite') rete.invia({ t: 'h', d: { k: 'compra', id } });
+  else compra(stato, id);
+}
+
+function chiudiNegozioLocale() {
+  if (stato.modalita === 'ondate') {
+    if (ruolo === 'solo') chiudiNegozio(stato);
+    else if (ruolo === 'host') host.pronti.add(0);
+    else { rete.invia({ t: 'h', d: { k: 'pronto' } }); ospite.prontoInviato = true; }
+  }
+  ui.chiudi();
+  modalita = 'gioco';
+}
+
+// ---------- co-op ----------
+
+const datiProfilo = () => ({ livelli: profilo.livelli, armiSbloccate: profilo.armiSbloccate, armaIniziale: profilo.armaIniziale });
+
+async function collegati(dopo) {
+  modalita = 'collegamento';
+  ui.mostra('collegamento', { testo: 'Cerco il server…' });
+  const url = indirizzoServer();
+  const ok = await svegliaServer(url, (s) => {
+    if (modalita === 'collegamento') ui.mostra('collegamento', { testo: `Sveglio il server (la prima volta può volerci fino a un minuto)… ${s} s` });
+  });
+  if (modalita !== 'collegamento') return;                    // annullato
+  if (!ok) { tornaAlMenu('Il server non risponde. Riprova tra poco.'); return; }
+  const connessione = connetti(url);
+  try { await connessione.pronto; } catch { tornaAlMenu('Non riesco a collegarmi al server.'); return; }
+  if (modalita !== 'collegamento') { connessione.chiudi(); return; }
+  rete = connessione;
+  rete.suMessaggio(gestisciMessaggio);
+  rete.suChiusura(() => { rete = null; tornaAlMenu('Collegamento perso.'); });
+  dopo();
+}
+
+function mostraLobby() {
+  modalita = 'lobby';
+  ui.imposta(profilo, stato);
+  ui.mostra('lobby', { ...lobby, host: ruolo === 'host' });
+}
+
+function inviaLobby() {
+  if (ruolo !== 'host') return;
+  rete.invia({ t: 'a', a: 'tutti', d: { k: 'lobby', codice: lobby.codice, modalita: lobby.modalita, giocatori: lobby.giocatori.map(({ id, nome }) => ({ id, nome })) } });
+}
+
+const partitaInCorso = () => ruolo === 'host' && stato.coop && ['gioco', 'pausa', 'negozio'].includes(modalita);
+const infoGiocatori = () => stato.mondo.giocatori.map((g) => ({ id: g.id, nome: g.nome, indice: g.indice }));
+
+function inviaInizio(a = 'tutti') {
+  rete.invia({ t: 'a', a, d: { k: 'inizia', modalita: stato.modalita, giocatori: infoGiocatori() } });
+}
+
+function iniziaCoop() {
+  stato = nuovaPartita(aiuti, profilo, lobby.modalita,
+    lobby.giocatori.map((g) => ({ id: g.id, nome: g.nome, profilo: g.id === 0 ? profilo : g.profilo })));
+  host.comandi = {};
+  host.costumi.clear();
+  host.pronti.clear();
+  host.timerIst = 0;
+  host.negozioMostrato = false;
+  fineMostrata = false;
+  aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
+  ui.imposta(profilo, stato);
+  ui.chiudi();
+  input.tasti.clear();
+  modalita = 'gioco';
+  inviaInizio();
+}
+
+function avviaVista(d) {
+  stato = creaVista(d.modalita, lobby.mioId, d.giocatori);
+  ospite.azioni = {};
+  ospite.prontoInviato = false;
+  fineMostrata = false;
+  aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
+  ui.imposta(profilo, stato);
+  ui.chiudi();
+  input.tasti.clear();
+  modalita = 'gioco';
+}
+
+function gestisciMessaggio(m) {
+  if (m.t === 'creata') {
+    ruolo = 'host';
+    lobby = { codice: m.codice, mioId: 0, modalita: profilo.modalita, giocatori: [{ id: 0, nome: profilo.nome || 'Host', profilo: datiProfilo() }] };
+    mostraLobby();
+  } else if (m.t === 'entrato') {
+    ruolo = 'ospite';
+    lobby = { codice: m.codice, mioId: m.id, modalita: profilo.modalita, giocatori: [] };
+    mostraLobby();
+  } else if (m.t === 'errore') {
+    tornaAlMenu(m.motivo);
+  } else if (m.t === 'chiusa') {
+    tornaAlMenu('Chi aveva creato la partita se n\'è andato.');
+  } else if (m.t === 'arrivato' && ruolo === 'host') {
+    const info = { id: m.id, nome: String(m.dati?.nome || 'Amico').slice(0, 14), profilo: m.dati?.profilo || null };
+    lobby.giocatori.push(info);
+    inviaLobby();
+    if (partitaInCorso()) {
+      aggiungiGiocatore(stato, info);
+      host.costumi.clear();                                   // così riceve anche i costumi di chi c'è già
+      inviaInizio(m.id);
+    } else if (modalita === 'lobby') {
+      mostraLobby();
+    }
+  } else if (m.t === 'uscito' && ruolo === 'host') {
+    lobby.giocatori = lobby.giocatori.filter((g) => g.id !== m.id);
+    delete host.comandi[m.id];
+    host.pronti.delete(m.id);
+    if (partitaInCorso()) rimuoviGiocatore(stato, m.id);
+    inviaLobby();
+    if (modalita === 'lobby') mostraLobby();
+  } else if (m.t === 'd') {
+    const d = m.d;
+    if (ruolo === 'host') {
+      if (d.k === 'in') host.comandi[m.da] = leggiComando(d, host.comandi[m.da]);
+      else if (d.k === 'compra') {
+        const g = stato.mondo.giocatori.find((x) => x.id === m.da);
+        if (g) compra(stato, d.id, g);
+      } else if (d.k === 'pronto') host.pronti.add(m.da);
+    } else if (ruolo === 'ospite') {
+      if (d.k === 'lobby') {
+        lobby = { ...lobby, codice: d.codice, modalita: d.modalita, giocatori: d.giocatori };
+        if (modalita === 'lobby') mostraLobby();
+      } else if (d.k === 'inizia') {
+        avviaVista(d);
+      } else if (d.k === 'i' && stato.ospite) {
+        applicaIstantanea(stato, d);
+      }
+    }
+  }
 }
 
 // ---------- input ----------
@@ -156,6 +336,36 @@ function puntoGranata(daTastiera) {
   return { x: g.x + ultimaMira.x * d, y: g.y + ultimaMira.y * d };
 }
 
+const COMANDO_VUOTO = { dir: { x: 0, y: 0 }, mira: null, fuoco: false };
+
+// Il comando di chi gioca su questo schermo (vuoto se c'è un menu aperto)
+function comandoLocale(tasti) {
+  if (modalita !== 'gioco') return COMANDO_VUOTO;
+  const dir = joystick.attivo ? joystick.vettore : input.direzioneTastiera();
+  if (dir.x || dir.y) aiuti.mosso = true;
+  const { mira, fuoco } = leggiMira();
+  if (mira) ultimaMira = mira;
+  else if (dir.x || dir.y) ultimaMira = { x: dir.x / Math.hypot(dir.x, dir.y), y: dir.y / Math.hypot(dir.x, dir.y) };
+  if (fuoco) aiuti.sparato = true;
+
+  // E: prende l'arma a terra se ce n'è una, altrimenti apre il frigo se ci sei davanti
+  const tastoE = tasti.has('KeyE');
+  if (tastoE && !stato.armaVicina && stato.vicinoFrigo) apriFrigo();
+  let granata = null;
+  if (tasti.has('Space')) granata = puntoGranata(true);
+  else if (richieste.granata) granata = puntoGranata(false);
+  const cmd = {
+    dir, mira, fuoco,
+    scambia: (tastoE && !!stato.armaVicina) || richieste.scambia,
+    granata,
+    mina: tasti.has('KeyQ') || richieste.mina,
+    c4: tasti.has('KeyF') || richieste.c4,
+    detona: tasti.has('KeyG') || richieste.detona,
+  };
+  for (const k of Object.keys(richieste)) richieste[k] = false;
+  return cmd;
+}
+
 // ---------- ciclo ----------
 
 function aggiorna(dt) {
@@ -165,57 +375,126 @@ function aggiorna(dt) {
     if (modalita === 'gioco') pausa();
     else if (modalita === 'pausa') { ui.chiudi(); modalita = 'gioco'; }
   }
-  if (modalita === 'fine' && tasti.has('Enter')) avviaPartita();
+  if (modalita === 'fine' && tasti.has('Enter')) {
+    if (ruolo === 'host') iniziaCoop();
+    else if (ruolo === 'solo') avviaPartita();
+  }
 
-  if (modalita !== 'gioco') {
+  // da soli il gioco si ferma nei menu; nel co-op va avanti (gli altri stanno giocando)
+  const attivo = ruolo === 'solo'
+    ? modalita === 'gioco'
+    : ['gioco', 'pausa', 'negozio', 'fine'].includes(modalita) && (stato.coop || stato.ospite);
+  if (!attivo) {
     tasti.clear();
     aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, dt, stato.mondo.mappa);
     return;
   }
 
-  const dir = joystick.attivo ? joystick.vettore : input.direzioneTastiera();
-  if (dir.x || dir.y) aiuti.mosso = true;
-  const { mira, fuoco } = leggiMira();
-  if (mira) ultimaMira = mira;
-  else if (dir.x || dir.y) ultimaMira = { x: dir.x / Math.hypot(dir.x, dir.y), y: dir.y / Math.hypot(dir.x, dir.y) };
-
-  let granata = null;
-  if (tasti.has('Space')) granata = puntoGranata(true);
-  else if (richieste.granata) granata = puntoGranata(false);
-
-  // E: prende l'arma a terra se ce n'è una, altrimenti apre il frigo se ci sei davanti
-  const tastoE = tasti.has('KeyE');
-  if (tastoE && !stato.armaVicina && stato.vicinoFrigo) apriFrigo();
-
-  aggiornaPartita(stato, {
-    dir, mira, fuoco,
-    scambia: (tastoE && !!stato.armaVicina) || richieste.scambia,
-    granata,
-    mina: tasti.has('KeyQ') || richieste.mina,
-    c4: tasti.has('KeyF') || richieste.c4,
-    detona: tasti.has('KeyG') || richieste.detona,
-  }, dt);
-
+  const cmd = comandoLocale(tasti);
   tasti.clear();
-  for (const k of Object.keys(richieste)) richieste[k] = false;
+
+  if (ruolo === 'ospite') aggiornaOspite(dt, cmd);
+  else aggiornaHostOSolo(dt, cmd);
   aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, dt, stato.mondo.mappa);
 
-  if (stato.negozioAperto) {
-    modalita = 'negozio';
-    ui.mostra('negozio');
-  } else if (stato.finita && stato.timerFine > 1.2) {
-    finePartita();
+  // fine partita (dopo un attimo per vedere com'è andata)
+  if (stato.finita && !fineMostrata) {
+    tempoFine += dt;
+    if (tempoFine > 1.5) finePartita();
+  } else if (!stato.finita) {
+    tempoFine = 0;
   }
 }
 
-// Se l'app va in background durante la partita, si mette in pausa da sola
-document.addEventListener('visibilitychange', () => { if (document.hidden) pausa(); });
+function aggiornaHostOSolo(dt, cmd) {
+  if (ruolo === 'solo') {
+    aggiornaPartita(stato, cmd, dt);
+    if (stato.negozioAperto && modalita === 'gioco') {
+      modalita = 'negozio';
+      ui.mostra('negozio');
+    }
+    return;
+  }
+  // host: il mio comando + l'ultimo di ogni ospite
+  const comandi = { [stato.mondo.giocatore.id]: cmd };
+  for (const [id, c] of Object.entries(host.comandi)) comandi[id] = c;
+  aggiornaPartita(stato, comandi, dt);
+  for (const g of stato.mondo.giocatori) {
+    const c = host.comandi[g.id];
+    if (c) { g.ack = c.seq; consumaComando(c); }
+  }
+  // istantanee agli ospiti
+  host.timerIst += dt;
+  host.timerCostumi += dt;
+  if (host.timerCostumi > 5) { host.timerCostumi = 0; host.costumi.clear(); }
+  if (host.timerIst >= 1 / CONFIG.coop.istantaneeAlSecondo && rete) {
+    host.timerIst = 0;
+    rete.invia({ t: 'a', a: 'tutti', d: creaIstantanea(stato, host.costumi) });
+  }
+  // negozio tra le ondate nel co-op: si riparte quando tutti sono pronti (o dopo un po')
+  if (stato.negozioAperto) {
+    if (!host.negozioMostrato && modalita === 'gioco') {
+      host.negozioMostrato = true;
+      modalita = 'negozio';
+      ui.mostra('negozio');
+    }
+    host.timerNegozio += dt;
+    const tutti = stato.mondo.giocatori.every((g) => host.pronti.has(g.id));
+    if (tutti || host.timerNegozio > CONFIG.coop.attesaNegozio) {
+      chiudiNegozio(stato);
+      host.pronti.clear();
+      host.timerNegozio = 0;
+      host.negozioMostrato = false;
+      if (modalita === 'negozio') { ui.chiudi(); modalita = 'gioco'; }
+    }
+  }
+}
+
+function aggiornaOspite(dt, cmd) {
+  aggiornaVista(stato, dt, cmd);
+  // le azioni una tantum si accumulano fino al prossimo invio
+  for (const k of ['granata', 'mina', 'c4', 'detona', 'scambia']) if (cmd[k]) ospite.azioni[k] = cmd[k];
+  ospite.timerInput += dt;
+  if (ospite.timerInput >= 1 / CONFIG.coop.inputAlSecondo && rete) {
+    ospite.timerInput = 0;
+    rete.invia({ t: 'h', d: preparaInput(stato, { ...cmd, ...ospite.azioni }) });
+    ospite.azioni = {};
+  }
+  // negozio tra le ondate: si apre per tutti, si chiude quando l'host riparte
+  if (stato.modalita === 'ondate') {
+    if (stato.negozioAperto && modalita === 'gioco' && !ospite.prontoInviato) {
+      modalita = 'negozio';
+      ui.mostra('negozio');
+    }
+    if (!stato.negozioAperto) {
+      ospite.prontoInviato = false;
+      if (modalita === 'negozio') { ui.chiudi(); modalita = 'gioco'; }
+    }
+  }
+  // il negozio aperto si aggiorna (soldi e voci arrivano dall'host)
+  if (modalita === 'negozio') {
+    ospite.timerNegozioUi += dt;
+    if (ospite.timerNegozioUi > 0.4) { ospite.timerNegozioUi = 0; ui.aggiorna(); }
+  }
+}
+
+// Per i test automatici (dev/): uno sguardo allo stato, in sola lettura
+window.__scarafaggi = {
+  get stato() { return stato; },
+  get ruolo() { return ruolo; },
+  get modalita() { return modalita; },
+  compra: (id) => compraLocale(id),
+};
+
+// Se l'app va in background durante la partita da soli, si mette in pausa da sola
+document.addEventListener('visibilitychange', () => { if (document.hidden && ruolo === 'solo') pausa(); });
 
 // Camera già al suo posto (e con lo zoom giusto) prima del primo disegno
 aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
 window.addEventListener('resize', () => aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, 0, stato.mondo.mappa));
 
 function disegna(alpha, stat) {
+  // HUD e joystick solo mentre si gioca (sotto i menu si vede solo la scena)
   disegnaScena(schermo, stato, input, joystick, joyMira, stat, modalita !== 'gioco');
 }
 

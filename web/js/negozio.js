@@ -10,12 +10,12 @@ import { suono } from './audio.js';
 // ---------------- negozio tra le ondate ----------------
 
 // Ritorna [{ id, nome, descrizione, prezzo, icona, disponibile, motivo }]
-export function vociNegozio(stato) {
+// g = chi compra (di solito il giocatore di questo schermo; nel co-op l'host compra per gli ospiti)
+export function vociNegozio(stato, g = stato.mondo.giocatore) {
   const N = CONFIG.negozio;
-  const g = stato.mondo.giocatore;
   const voci = [];
   const aggiungi = (id, nome, descrizione, prezzo, icona, ok = true, motivo = '') =>
-    voci.push({ id, nome, descrizione, prezzo, icona, disponibile: ok && stato.soldi >= prezzo, motivo: ok ? '' : motivo });
+    voci.push({ id, nome, descrizione, prezzo, icona, disponibile: ok && g.soldi >= prezzo, motivo: ok ? '' : motivo });
 
   aggiungi('stimpack', 'Stimpack', `+${CONFIG.stimpack.cura} vita`, N.stimpack, 'stimpack',
     g.vita < g.vitaMax, 'vita già piena');
@@ -44,12 +44,11 @@ export function vociNegozio(stato) {
 }
 
 // L'aiutante comprato arriva all'inizio dell'ondata successiva (così non spreca tempo in pausa)
-export function compra(stato, id) {
-  const voce = vociNegozio(stato).find((v) => v.id === id);
+export function compra(stato, id, g = stato.mondo.giocatore) {
+  const voce = vociNegozio(stato, g).find((v) => v.id === id);
   if (!voce || !voce.disponibile) return false;
   const N = CONFIG.negozio;
-  const g = stato.mondo.giocatore;
-  stato.soldi -= voce.prezzo;
+  g.soldi -= voce.prezzo;
 
   if (id === 'stimpack') g.vita = Math.min(g.vitaMax, g.vita + CONFIG.stimpack.cura);
   else if (id === 'giubbotto') g.armatura = Math.min(g.armaturaMax, g.armatura + N.giubbotto.punti);
@@ -58,17 +57,18 @@ export function compra(stato, id) {
   else if (id === 'mine') g.mine = Math.min(CONFIG.mine.massimo, g.mine + N.mine.quante);
   else if (id === 'c4') g.c4 = Math.min(CONFIG.c4.massimo, g.c4 + N.c4.quante);
   // l'aiutante: con le ondate arriva all'ondata dopo; nella modalità tane arriva subito
-  else if (id === 'aiutante') { if (stato.modalita === 'tane') creaAlleato(stato.mondo); else stato.aiutanteInArrivo = true; }
+  else if (id === 'aiutante') { if (stato.modalita === 'tane') creaAlleato(stato.mondo, g); else stato.aiutanteInArrivo = g; }
   else if (id.startsWith('arma:')) g.arma = creaArma(id.slice(5));
-  suono('acquisto');
+  if (g === stato.mondo.giocatore) suono('acquisto');
   return true;
 }
 
 // chiamata da partita.js quando parte l'ondata
 export function consegnaAiutante(stato) {
   if (!stato.aiutanteInArrivo) return;
-  stato.aiutanteInArrivo = false;
-  creaAlleato(stato.mondo);
+  const padrone = stato.aiutanteInArrivo;
+  stato.aiutanteInArrivo = null;
+  creaAlleato(stato.mondo, padrone);
 }
 
 // ---------------- potenziamenti permanenti ----------------

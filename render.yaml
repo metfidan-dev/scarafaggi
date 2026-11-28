@@ -1,5 +1,7 @@
-# Configurazione per Render (https://render.com): il gioco è un sito statico, niente server.
-# Render pubblica la cartella web/ così com'è; a ogni push su GitHub si aggiorna da solo.
+# Configurazione per Render (https://render.com).
+# 1. scarafaggi       = il gioco: sito statico, pubblica la cartella web/ così com'è
+# 2. scarafaggi-coop  = il server di collegamento del co-op (Node.js + WebSocket), cartella server-coop/
+# A ogni push su GitHub si aggiornano da soli.
 services:
   - type: web
     name: scarafaggi
@@ -11,3 +13,13 @@ services:
       - path: /*
         name: Cache-Control
         value: no-cache
+
+  - type: web
+    name: scarafaggi-coop
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: server-coop
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /salute

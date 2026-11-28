@@ -10,12 +10,14 @@ import { aggiungiBriciole } from './particelle.js';
 import { colpisci, avvelena } from './combattimento.js';
 import { esplodi } from './esplosioni.js';
 import { fumo } from './splatter.js';
+import { nuovoUid } from './uid.js';
 
 const COLORI_BRICIOLA = ['#e8c27a', '#d9a95b', '#f0d49a', '#c98f45'];
 
 // A = parametri dell'arma; tiratore = scarafaggio che ha sparato (non colpisce se stesso)
 export function creaProiettile(A, x, y, h, dx, dy, tiratore) {
   const p = {
+    uid: nuovoUid(),
     tipo: A.proiettile,
     x, y, h,
     vx: dx * A.velocita,
@@ -94,7 +96,7 @@ function aggiornaNube(mondo, p, dt, bersagli) {
 
 export function aggiornaProiettili(mondo, dt) {
   const raggioCorpo = CONFIG.giocatore.raggio;
-  const bersagli = [mondo.giocatore, ...mondo.alleati, ...mondo.nemici];
+  const bersagli = [...mondo.giocatori, ...mondo.alleati, ...mondo.nemici];
   const muri = mondo.mappa.muri;
 
   mondo.proiettili = mondo.proiettili.filter((p) => {

@@ -189,7 +189,7 @@ function corpo(ctx, by, respiro, costume, giubbotto) {
   ctx.clip();
   if (costume.maglia === 'tuta') tuta(ctx, cy, rx, ry, costume.colore);
   else if (costume.maglia === 'camicia') camicia(ctx, cy, rx, ry, costume.colore, costume.fiori);
-  else canottiera(ctx, cy, rx, ry);
+  else canottiera(ctx, cy, rx, ry, costume.colore);
   if (giubbotto) giubbottoAntiproiettile(ctx, cy, rx, ry);
   ctx.restore();
 
@@ -199,8 +199,8 @@ function corpo(ctx, by, respiro, costume, giubbotto) {
   ctx.stroke();
 }
 
-function canottiera(ctx, cy, rx, ry) {
-  ctx.fillStyle = COL.canottiera;
+function canottiera(ctx, cy, rx, ry, colore) {
+  ctx.fillStyle = colore || COL.canottiera;
   ctx.fillRect(-rx - 1, cy - ry, rx * 2 + 2, ry + 4);
   ctx.strokeStyle = COL.canottieraOmbra;              // coste della maglia
   ctx.lineWidth = 1;

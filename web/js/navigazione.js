@@ -40,13 +40,21 @@ export function creaCampo(g) {
 
 // Distanze a passi da (x, y) verso tutte le celle raggiungibili (in g.dist, o nel campo indicato)
 export function calcolaFlusso(g, x, y, dist = g.dist) {
+  calcolaFlussoMulti(g, [{ x, y }], dist);
+}
+
+// Come sopra ma da più punti insieme (co-op: i rivali vanno verso il giocatore più vicino)
+export function calcolaFlussoMulti(g, punti, dist = g.dist) {
   const { colonne, righe, libera, coda } = g;
   dist.fill(-1);
-  const inizio = indice(g, x, y);
-  dist[inizio] = 0;
   let testa = 0;
   let fine = 0;
-  coda[fine++] = inizio;
+  for (const p of punti) {
+    const inizio = indice(g, p.x, p.y);
+    if (dist[inizio] === 0) continue;
+    dist[inizio] = 0;
+    coda[fine++] = inizio;
+  }
   while (testa < fine) {
     const i = coda[testa++];
     const k = i % colonne;

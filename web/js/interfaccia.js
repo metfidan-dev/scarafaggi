@@ -184,6 +184,7 @@ export function creaInterfaccia(radice, azioni) {
     const azioniMenu = el('div', 'azioni');
     azioniMenu.append(
       bottone('▶ GIOCA', azioni.gioca, 'grande'),
+      bottone('👥 Gioca con gli amici', () => mostra('coop', {})),
       bottone('⭐ Potenziamenti', () => mostra('potenziamenti')),
       rigaAudio(),
     );
@@ -219,36 +220,137 @@ export function creaInterfaccia(radice, azioni) {
     const alFrigo = stato.modalita === 'tane';
     s.append(
       el('h2', '', alFrigo ? '🧊 Il frigo-market' : `🛒 Negozio · ondata ${stato.ondate.numero} superata`),
-      el('p', 'sottotitolo', `Hai ${stato.soldi} monete`),
+      el('p', 'sottotitolo', `Hai ${stato.mondo.giocatore.soldi} monete`),
     );
     const lista = el('div', 'lista');
     for (const v of vociNegozio(stato)) {
       const riga = el('div', `voce ${v.motivo ? 'spenta' : ''}`);
       const testoV = el('div', 'testo');
       testoV.append(el('strong', '', v.nome), el('span', '', v.motivo || v.descrizione));
-      const b = bottone(`${v.prezzo} 🪙`, () => { compra(stato, v.id); ridisegna(); }, 'prezzo');
+      // nel co-op l'ospite chiede all'host di comprare (azioni.compra); da soli si compra subito
+      const b = bottone(`${v.prezzo} 🪙`, () => {
+        if (azioni.compra) azioni.compra(v.id); else compra(stato, v.id);
+        ridisegna();
+      }, 'prezzo');
       b.disabled = !v.disponibile;
       riga.append(icona(v.icona), testoV, b);
       lista.append(riga);
     }
     const azioniN = el('div', 'azioni');
-    azioniN.append(bottone(alFrigo ? 'Chiudi il frigo ▶' : 'Prossima ondata ▶', azioni.chiudiNegozio, 'grande'));
+    const chiusura = alFrigo ? 'Chiudi il frigo ▶' : stato.coop ? 'Pronto per la prossima ondata ▶' : 'Prossima ondata ▶';
+    azioniN.append(bottone(chiusura, azioni.chiudiNegozio, 'grande'));
+    if (stato.coop) s.append(el('p', 'sottotitolo', 'Il gioco non si ferma: gli altri stanno giocando!'));
     s.append(lista, azioniN);
     return s;
   }
 
-  // ---- pausa ----
+  // ---- pausa (nel co-op il gioco va avanti: è solo un menu) ----
   function pausa() {
     const s = el('div', 'schermata stretta');
-    s.append(el('h2', '', '⏸ Pausa'));
+    s.append(el('h2', '', stato?.coop ? '☰ Menu' : '⏸ Pausa'));
+    if (stato?.coop) s.append(el('p', 'sottotitolo', 'Il gioco non si ferma: gli altri stanno giocando!'));
     const a = el('div', 'azioni colonna');
-    a.append(
-      bottone('▶ Riprendi', azioni.riprendi, 'grande'),
-      bottone('↻ Ricomincia', azioni.ricomincia),
-      bottone('☰ Menu principale', azioni.menu),
-      rigaAudio(),
-    );
+    a.append(bottone('▶ Riprendi', azioni.riprendi, 'grande'));
+    if (stato?.coop) a.append(bottone('🚪 Esci dalla partita', azioni.esciCoop));
+    else a.append(bottone('↻ Ricomincia', azioni.ricomincia), bottone('☰ Menu principale', azioni.menu));
+    a.append(rigaAudio());
     s.append(a);
+    return s;
+  }
+
+  // ---- co-op: crea o entra ----
+  function coop(dati) {
+    const s = el('div', 'schermata stretta');
+    s.append(el('h2', '', '👥 Gioca con gli amici'), el('p', 'sottotitolo', `Fino a ${CONFIG.coop.maxGiocatori} giocatori insieme, sulla stessa casa`));
+    if (dati.errore) s.append(el('p', 'errore', dati.errore));
+    const nome = el('input', 'campo');
+    nome.placeholder = 'Il tuo nome';
+    nome.maxLength = 14;
+    nome.value = profilo.nome || '';
+    const leggiNome = () => {
+      const n = nome.value.trim().slice(0, 14) || 'Scarafaggio';
+      profilo.nome = n;
+      salvaProfilo(profilo);
+      return n;
+    };
+    s.append(el('label', 'etichetta-campo', 'Come ti chiami?'), nome);
+
+    const a = el('div', 'azioni colonna');
+    a.append(bottone('✨ Crea una partita', () => azioni.creaCoop(leggiNome()), 'grande'));
+    s.append(a);
+
+    s.append(el('p', 'sottotitolo separatore', 'oppure entra con il codice di un amico'));
+    const codice = el('input', 'campo codice');
+    codice.placeholder = 'CODICE';
+    codice.maxLength = 4;
+    codice.value = dati.codice || '';
+    codice.autocapitalize = 'characters';
+    codice.addEventListener('input', () => { codice.value = codice.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+    const b = el('div', 'azioni colonna');
+    b.append(codice, bottone('🚪 Entra', () => {
+      if (codice.value.length === 4) azioni.entraCoop(codice.value, leggiNome());
+      else codice.focus();
+    }, 'grande'), bottone('◀ Indietro', () => mostra('menu')));
+    s.append(b);
+    if (dati.codice) setTimeout(() => (nome.value ? null : nome.focus()), 50);
+    return s;
+  }
+
+  function collegamento(dati) {
+    const s = el('div', 'schermata stretta');
+    s.append(el('h2', '', '📡 Collegamento…'), el('p', 'sottotitolo', dati.testo || ''));
+    s.append(el('div', 'rotella'));
+    const a = el('div', 'azioni');
+    a.append(bottone('Annulla', azioni.esciCoop));
+    s.append(a);
+    return s;
+  }
+
+  // ---- co-op: sala d'attesa ----
+  function lobby(dati) {
+    const s = el('div', 'schermata stretta');
+    s.append(el('h2', '', '👥 Sala d\'attesa'));
+    s.append(el('p', 'sottotitolo', 'Codice della partita:'), el('div', 'codice-grande', dati.codice));
+    const link = `${location.origin}${location.pathname}?stanza=${dati.codice}`;
+    const condividi = el('div', 'azioni');
+    condividi.append(bottone('📤 Invita', async () => {
+      const testo = `Vieni a schiacciare rivali con me su Scarafaggi! Codice ${dati.codice}`;
+      if (navigator.share) {
+        try { await navigator.share({ title: 'Scarafaggi', text: testo, url: link }); } catch { /* annullato */ }
+      } else {
+        try { await navigator.clipboard.writeText(link); alert('Link copiato! Incollalo su WhatsApp.'); } catch { prompt('Copia questo link:', link); }
+      }
+    }));
+    s.append(condividi);
+
+    const lista = el('div', 'lista');
+    dati.giocatori.forEach((g, i) => {
+      const riga = el('div', 'voce giocatore');
+      const pallino = el('span', 'pallino');
+      pallino.style.background = CONFIG.coop.colori[i % CONFIG.coop.colori.length];
+      const testoV = el('div', 'testo');
+      testoV.append(el('strong', '', g.nome + (g.id === dati.mioId ? ' (tu)' : '')), el('span', '', g.id === 0 ? 'ha creato la partita' : 'pronto'));
+      riga.append(pallino, testoV, el('span', ''));
+      lista.append(riga);
+    });
+    s.append(el('p', 'sottotitolo', `Giocatori: ${dati.giocatori.length} / ${CONFIG.coop.maxGiocatori}`), lista);
+
+    if (dati.host) {
+      const sceltaModo = el('div', 'scelta');
+      sceltaModo.append(el('span', 'etichetta', 'Modalità:'));
+      for (const [id, m] of Object.entries(MODALITA)) {
+        sceltaModo.append(bottone(m.nome, () => azioni.modalitaCoop(id), `chip ${dati.modalita === id ? 'scelto' : ''}`));
+      }
+      s.append(sceltaModo);
+      const a = el('div', 'azioni colonna');
+      a.append(bottone('▶ INIZIA', azioni.iniziaCoop, 'grande'), bottone('🚪 Chiudi la partita', azioni.esciCoop));
+      s.append(a);
+    } else {
+      s.append(el('p', 'sottotitolo', `Modalità: ${MODALITA[dati.modalita]?.nome || ''} · aspetta che chi ha creato la partita la faccia iniziare…`));
+      const a = el('div', 'azioni');
+      a.append(bottone('🚪 Esci', azioni.esciCoop));
+      s.append(a);
+    }
     return s;
   }
 
@@ -273,13 +375,20 @@ export function creaInterfaccia(radice, azioni) {
     }
     s.append(t);
     const a = el('div', 'azioni');
-    a.append(bottone('↻ Rigioca', azioni.ricomincia, 'grande'), bottone('☰ Menu', azioni.menu));
+    if (dati.coop && dati.host) {
+      a.append(bottone('↻ Rigioca tutti insieme', azioni.ricomincia, 'grande'), bottone('🚪 Chiudi la partita', azioni.esciCoop));
+    } else if (dati.coop) {
+      s.append(el('p', 'sottotitolo', 'Aspetta che chi ha creato la partita la faccia ripartire…'));
+      a.append(bottone('🚪 Esci', azioni.esciCoop));
+    } else {
+      a.append(bottone('↻ Rigioca', azioni.ricomincia, 'grande'), bottone('☰ Menu', azioni.menu));
+    }
     s.append(a);
     return s;
   }
 
   let datiCorrenti = null;
-  const SCHERMATE = { menu, potenziamenti, negozio, pausa, fine };
+  const SCHERMATE = { menu, potenziamenti, negozio, pausa, fine, coop, collegamento, lobby };
 
   function mostra(nome, dati) {
     corrente = nome;
@@ -298,6 +407,7 @@ export function creaInterfaccia(radice, azioni) {
   return {
     mostra,
     chiudi,
+    aggiorna: ridisegna,
     aperta: () => corrente,
     imposta: (p, s) => { profilo = p; stato = s; },
   };

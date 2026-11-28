@@ -73,6 +73,9 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
     }
   }
   el.push({ y: g.y, d: () => disegnaScarafaggio(ctx, g) });
+  // gli altri giocatori (co-op): si vedono se sono nella tua vista
+  const compagniVisti = mondo.giocatori.filter((x) => x !== g && inquadrato(x.x, x.y) && visibile(x.x, x.y));
+  for (const c of compagniVisti) el.push({ y: c.y, d: () => disegnaScarafaggio(ctx, c) });
   const nemiciVisti = mondo.nemici.filter((n) => inquadrato(n.x, n.y) && visibile(n.x, n.y));
   for (const n of nemiciVisti) el.push({ y: n.y, d: () => disegnaScarafaggio(ctx, n) });
   const alleatiVisti = mondo.alleati.filter((a) => inquadrato(a.x, a.y) && visibile(a.x, a.y));
@@ -106,6 +109,24 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
       ctx.fillRect(n.x - 15, n.y - 121, 30 * (n.vita / n.vitaMax), 3);
     }
   }
+  // compagni: nome (e conto alla rovescia se a terra)
+  for (const c of compagniVisti) {
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(35, 20, 8, 0.85)';
+    const scritta = c.morto ? `${c.nome} · torna tra ${Math.max(0, Math.ceil(CONFIG.coop.rinascita - c.tempoMorte))}` : c.nome;
+    ctx.strokeText(scritta, c.x, c.y - 136);
+    ctx.fillStyle = c.costume.colore || '#fff6dc';
+    ctx.fillText(scritta, c.x, c.y - 136);
+    if (!c.morto) {
+      ctx.fillStyle = 'rgba(30, 15, 5, 0.7)';
+      ctx.fillRect(c.x - 16, c.y - 127, 32, 4);
+      ctx.fillStyle = '#7bc043';
+      ctx.fillRect(c.x - 15, c.y - 126, 30 * Math.max(0, c.vita / c.vitaMax), 2);
+    }
+  }
   // aiutante: nome e tempo rimasto
   for (const a of alleatiVisti) {
     if (a.morto) continue;
@@ -129,6 +150,7 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
   const luci = [{ x: g.x, y: g.y - 70, r: 100 }];
   for (const n of nemiciVisti) luci.push({ x: n.x, y: n.y - 70, r: 90 });
   for (const a of alleatiVisti) luci.push({ x: a.x, y: a.y - 70, r: 90 });
+  for (const c of compagniVisti) luci.push({ x: c.x, y: c.y - 70, r: 90 });
   for (const e of espVisibili) luci.push({ x: e.x, y: e.y - 20, r: e.raggio * 1.8, forza: e.vita / e.durata });
   disegnaBuio(ctx, W, H, cam, cam.ox, cam.oy, vis, luci);
   bordiSchermo(ctx, W, H, mondo.dolore, g);

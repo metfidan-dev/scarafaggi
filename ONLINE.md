@@ -35,6 +35,23 @@ Al primo `push` si apre una finestra per accedere a GitHub: accedi e il caricame
 (In alternativa: **New → Static Site**, repository `scarafaggi`, Build Command vuoto o
 `echo ok`, Publish Directory `web`.)
 
+## 4b. Server del co-op (una volta sola)
+Il co-op ha bisogno di un piccolo server (cartella `server-coop/`, Node.js) che collega i telefoni.
+1. Su Render: **New → Web Service**, repository `scarafaggi`.
+2. Impostazioni:
+   - **Name:** `scarafaggi-coop` (se il nome è già preso, scegline un altro e aggiorna
+     `CONFIG.coop.server` in `web/js/config.js` con il nuovo indirizzo `wss://...onrender.com`)
+   - **Region:** Frankfurt
+   - **Root Directory:** `server-coop`
+   - **Runtime:** Node · **Build Command:** `npm install` · **Start Command:** `node server.js`
+   - **Instance Type:** Free
+   - (Advanced → Health Check Path: `/salute`)
+3. Quando è *Live*, aprendo `https://scarafaggi-coop.onrender.com` deve comparire
+   "Server co-op di Scarafaggi: 0 partite in corso".
+
+Nota sul piano gratuito: se nessuno gioca per 15 minuti il server si addormenta; il primo che
+crea o entra in una partita aspetta fino a ~1 minuto (il gioco mostra "Sveglio il server…").
+
 ## 5. Aggiornare il gioco online
 Dopo ogni modifica:
 ```powershell

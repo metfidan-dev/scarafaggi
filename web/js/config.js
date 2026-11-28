@@ -88,6 +88,22 @@ export const CONFIG = {
   // Negozio al frigorifero (modalità "Chiudi le tane"): ci si avvicina e si apre
   frigo: { raggio: 110 },
 
+  // Co-op online
+  coop: {
+    // indirizzo del server di collegamento (Render). In locale (localhost / rete di casa) si usa
+    // automaticamente ws://<stesso host>:8560
+    server: 'wss://scarafaggi-coop.onrender.com',
+    portaLocale: 8560,
+    maxGiocatori: 5,           // tu + 4 amici
+    istantaneeAlSecondo: 15,   // quante volte al secondo l'host manda la situazione
+    inputAlSecondo: 20,        // quante volte al secondo gli ospiti mandano i comandi
+    rinascita: 8,              // secondi da morto prima di rinascere accanto a un compagno
+    vitaRinascita: 0.6,        // si rinasce con questa frazione della vita
+    attesaNegozio: 40,         // ondate: secondi massimi di negozio se qualcuno non preme "pronto"
+    // ogni giocatore ha la canottiera di un colore diverso per riconoscersi
+    colori: ['#eee7d7', '#8fd3ff', '#ffb3c7', '#b8f28a', '#ffd77a'],
+  },
+
   // Aiutante comprato al negozio: ti segue e spara ai rivali per un po'
   alleato: {
     nome: 'Cugino Rino',

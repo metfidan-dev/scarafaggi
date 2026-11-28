@@ -38,7 +38,7 @@ function avvisa(stato, testo, durata = 3.5) {
 // Un punto dove scavare: libero, in una stanza, lontano dai giocatori e dalle altre tane
 function puntoDiScavo(mondo) {
   const S = CONFIG.tane.scavatore;
-  const giocatori = [mondo.giocatore, ...mondo.alleati].filter((g) => !g.morto);
+  const giocatori = [...mondo.giocatori, ...mondo.alleati].filter((g) => !g.morto);
   for (let i = 0; i < 60; i++) {
     const p = cellaLiberaCasuale(mondo.mappa.griglia);
     if (!p || !stanzaDi(mondo.mappa, p.x, p.y)) continue;
@@ -83,7 +83,7 @@ export function aggiornaTane(stato, dt) {
   for (const t of mondo.taneAperteOra) avvisa(stato, `Si è aperta una nuova tana: ${stanzaDi(mondo.mappa, t.x, t.y)?.nome || ''}!`);
   mondo.taneAperteOra.length = 0;
 
-  if (s.vinta || mondo.giocatore.morto) return;
+  if (s.vinta || mondo.giocatori.every((g) => g.morto)) return;
   s.tempo += dt;
   s.livello = 1 + Math.floor(s.tempo / T.livelloOgni);
 
@@ -102,7 +102,7 @@ export function aggiornaTane(stato, dt) {
   // ogni tana aperta sputa rivali (più spesso col passare del tempo, e molto di più se ti avvicini)
   let vivi = mondo.nemici.filter((n) => !n.morto).length;
   const fattore = 1 / (1 + (s.livello - 1) * T.accelerazione);
-  const giocatori = [mondo.giocatore, ...mondo.alleati].filter((g) => !g.morto);
+  const giocatori = [...mondo.giocatori, ...mondo.alleati].filter((g) => !g.morto);
   for (const t of aperte) {
     const minacciata = giocatori.some((g) => Math.hypot(g.x - t.x, g.y - t.y) < T.difesa.raggio);
     t.timer -= dt * (minacciata ? T.difesa.fattore : 1);

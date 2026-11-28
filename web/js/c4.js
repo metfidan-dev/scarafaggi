@@ -7,10 +7,11 @@ import { esplodi } from './esplosioni.js';
 import { suono } from './audio.js';
 import { aggiungiTesto } from './testi.js';
 import { fumo } from './splatter.js';
+import { nuovoUid } from './uid.js';
 
 export function piazzaC4(mondo, g) {
   if (g.c4 <= 0 || g.attesaC4 > 0) return false;
-  mondo.cariche.push({ x: g.x, y: g.y + 4, autore: g, fase: 0, detonazione: undefined });
+  mondo.cariche.push({ uid: nuovoUid(), x: g.x, y: g.y + 4, autore: g, fase: 0, detonazione: undefined });
   g.c4--;
   g.attesaC4 = CONFIG.c4.attesa;
   suono('mina', g);

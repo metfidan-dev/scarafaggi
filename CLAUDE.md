@@ -14,9 +14,20 @@ Nel menu si sceglie tra due modalità top-down (stesso motore, `stato.modalita`)
   una nuova in un punto a caso (avviso + minimappa); le tane si chiudono col C4 piazzato vicino (F/pulsante) e fatto
   esplodere a distanza (G/pulsante "BOOM"); il C4 fa male anche a te. Negozio fisso al FRIGO in cucina (E /
   "Apri il frigo"), da soli la partita si ferma mentre compri. Vinci chiudendo l'ultima tana.
-- **Co-op online (PROSSIMO, deciso con l'utente):** creare una partita e invitare fino a 4 amici, server di
-  collegamento Node.js (WebSocket) come secondo servizio Render; chi crea la partita fa da "arbitro" (il suo
-  browser esegue partita.js), gli altri mandano i comandi e ricevono lo stato. Vale per entrambe le modalità.
+- **Co-op online (FATTO):** "Gioca con gli amici" → crea partita (codice di 4 lettere + link ?stanza=CODICE)
+  o entra col codice; fino a 5 giocatori (tu + 4); vale per entrambe le modalità. Architettura:
+  - `server-coop/server.js` (Node + `ws`): solo stanze e inoltro messaggi, non conosce il gioco. Su Render come
+    secondo servizio `scarafaggi-coop`; in locale porta 8560 (il client lo usa da solo su localhost/LAN).
+  - L'HOST (chi crea) esegue partita.js con tutti i giocatori (`mondo.giocatori`) e manda 15 istantanee/s
+    (`sincro.js: creaIstantanea`). Gli OSPITI mandano i comandi 20 volte/s (`preparaInput`), disegnano una
+    "vista" con la stessa forma di `stato` (`creaVista/applicaIstantanea/aggiornaVista`): movimenti fluidi,
+    effetti ricavati dai cambiamenti (colpi, morti, esplosioni, scritte), il proprio scarafaggio previsto
+    localmente e corretto con l'ack dell'host.
+  - Ogni giocatore ha soldi/inventario suoi; punteggio di squadra; chi muore rinasce dopo 8 s accanto a un
+    compagno; fine quando cadete tutti. Il negozio delle ondate riparte quando tutti sono pronti (max 40 s);
+    nel co-op il gioco non si ferma mai (pausa = solo menu). Se l'host chiude l'app la partita si ferma.
+  - Test: `node` + Edge headless via DevTools Protocol con due schede (host e ospite); `window.__scarafaggi`
+    espone lo stato in sola lettura per i test.
 
 Modalità originarie del progetto:
 1. **Top-down tutti contro tutti** (tempo reale, twin-stick): è il PRIMO prototipo, segue il piano qui sotto.
@@ -66,6 +77,10 @@ Modalità originarie del progetto:
 - `web/js/salvataggio.js` — profilo permanente in localStorage (salvadanaio, livelli, armi sbloccate, record).
 - `web/js/mine.js` — mine: piazzamento, innesco (rivali o esplosioni vicine), disegno.
 - `web/js/tane.js` — modalità "Chiudi le tane": tane iniziali, comparse, scavatori, livello, vittoria.
+- `web/js/sincro.js` — co-op: istantanee dell'host, vista dell'ospite, previsione del movimento.
+- `web/js/rete.js` — co-op: indirizzo del server, risveglio (/salute), connessione WebSocket.
+- `web/js/uid.js` — numeri identificativi degli oggetti (per riconoscerli tra un'istantanea e l'altra).
+- `server-coop/` — server di collegamento del co-op (Node.js, `npm install`, `node server.js`).
 - `web/js/c4.js` — C4: piazzamento, detonazione a distanza a catena, chiusura delle tane, disegno.
 - `web/js/alleati.js` — aiutante "Cugino Rino": ti segue e spara ai rivali per un po'.
 - `web/js/partita.js` — TUTTA la logica di una partita (`nuovaPartita()`, `aggiornaPartita(stato, comandi, dt)`),
@@ -198,5 +213,6 @@ Alla fine di ogni passo: breve riepilogo e attendi conferma.
 
 ## Prossimo passo
 Online su https://scarafaggi.onrender.com (Render, sito statico da `web/`, si aggiorna a ogni push su
-github.com/metfidan-dev/scarafaggi). Dopo la conferma della modalità "Chiudi le tane": CO-OP ONLINE (vedi
-"Modalità di gioco"). Poi passo 7 (power-up temporanei), 8 (boss), 9 (umorismo), 10 (PWA + favicon).
+github.com/metfidan-dev/scarafaggi). Co-op fatto e provato in locale: l'utente deve creare su Render il Web
+Service `scarafaggi-coop` (guida in ONLINE.md, sezione 4b); poi provare il co-op online coi telefoni.
+Poi passo 7 (power-up temporanei), 8 (boss), 9 (umorismo), 10 (PWA + favicon).

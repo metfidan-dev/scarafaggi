@@ -1,7 +1,11 @@
-// Logica di una partita, indipendente da schermo e input: la usano sia main.js (gioco vero)
-// sia dev/simulazione.html (bot), così i test girano sullo stesso identico codice.
+// Logica di una partita, indipendente da schermo e input: la usano main.js (da soli o come host
+// del co-op) e dev/simulazione.html (bot), così i test girano sullo stesso identico codice.
 //
-// comandi = {
+// I giocatori umani sono in mondo.giocatori (1 da soli, fino a 5 in co-op); mondo.giocatore è
+// quello "di questo schermo" (camera, HUD, suoni). Ogni giocatore ha soldi e inventario suoi.
+//
+// comandi = { [id giocatore]: comando }   (oppure direttamente un comando: vale per il primo giocatore)
+// comando = {
 //   dir:      { x, y } movimento, lunghezza 0..1
 //   mira:     { x, y } vettore unitario, oppure null
 //   fuoco:    true/false
@@ -33,47 +37,70 @@ import { preparaTane, creaStatoTane, aggiornaTane } from './tane.js';
 import { piazzaC4, detonaC4, aggiornaC4 } from './c4.js';
 import { creaCamera } from './camera.js';
 import { impostaAscoltatore, suono } from './audio.js';
+import { fumo } from './splatter.js';
 
 const FERMO = { x: 0, y: 0 };
+const COMANDO_VUOTO = { dir: FERMO, mira: null, fuoco: false };
 
-// profilo: dati permanenti (potenziamenti); senza profilo si parte "nudi"
-export function nuovaPartita(aiuti = { mosso: true, sparato: true }, profilo = null, modalita = 'ondate') {
+// Un giocatore umano. info: { id, nome, profilo }; indice: 0, 1, 2... (colore della canottiera)
+export function creaGiocatore(mappa, modalita, info, indice) {
+  const p = mappa.partenza;
+  const g = creaScarafaggio(p.x + indice * 36 - (indice ? 72 : 0), p.y + (indice % 2) * 30, {
+    vita: CONFIG.giocatore.vita,
+    costume: { maglia: 'canottiera', colore: CONFIG.coop.colori[indice % CONFIG.coop.colori.length] },
+  });
+  g.id = info.id;
+  g.nome = info.nome || `Scarafaggio ${indice + 1}`;
+  g.indice = indice;
+  g.umano = true;
+  g.soldi = 0;                   // spendibili in questa partita
+  g.soldiRaccolti = 0;           // totale raccolto (per il salvadanaio)
+  g.granate = CONFIG.granate.iniziali;
+  g.mine = CONFIG.mine.iniziali;
+  g.c4 = modalita === 'tane' ? CONFIG.c4.iniziali : 0;
+  g.attesaGranata = 0;
+  g.attesaMina = 0;
+  g.attesaC4 = 0;
+  g.armaVicina = null;           // arma diversa a terra sotto di lui (pulsante "Prendi")
+  g.vicinoFrigo = false;
+  g.morti = 0;
+  if (info.profilo) applicaPotenziamenti(g, info.profilo);
+  return g;
+}
+
+// profilo: dati permanenti (potenziamenti) del giocatore di questo schermo.
+// giocatori (co-op): [{ id, nome, profilo }]; senza = partita da soli.
+export function nuovaPartita(aiuti = { mosso: true, sparato: true }, profilo = null, modalita = 'ondate', giocatori = null) {
   const mappa = creaMappa();
-  const giocatore = creaScarafaggio(mappa.partenza.x, mappa.partenza.y, { vita: CONFIG.giocatore.vita });
-  giocatore.granate = CONFIG.granate.iniziali;
-  giocatore.mine = CONFIG.mine.iniziali;
-  giocatore.c4 = modalita === 'tane' ? CONFIG.c4.iniziali : 0;
-  giocatore.attesaGranata = 0;
-  giocatore.attesaMina = 0;
-  giocatore.attesaC4 = 0;
-  if (profilo) applicaPotenziamenti(giocatore, profilo);
+  const infos = giocatori || [{ id: 0, nome: 'Tu', profilo }];
+  const lista = infos.map((info, i) => creaGiocatore(mappa, modalita, info, i));
   const tane = modalita === 'tane'
     ? preparaTane(mappa)
     : mappa.tane.map((t) => ({ ...t, aperta: true }));
   return {
     modalita,
+    coop: !!giocatori,
     tane: modalita === 'tane' ? creaStatoTane() : null,
     vittoria: false,
-    vicinoFrigo: false,
+    vicinoFrigo: false,          // del giocatore di questo schermo (per l'HUD)
+    armaVicina: null,            // idem
     tempo: 0,
     aiuti,
-    soldi: 0,                    // spendibili in questa partita
-    soldiRaccolti: 0,            // totale raccolto (per il salvadanaio)
-    punteggio: 0,
+    punteggio: 0,                // di squadra
     combo: { n: 0, timer: 0 },
     finita: false,
     timerFine: 0,
     negozioAperto: false,
-    aiutanteInArrivo: false,
-    armaVicina: null,
-    stanza: null,                // stanza in cui si trova il giocatore
+    aiutanteInArrivo: null,      // giocatore che l'ha comprato (arriva all'ondata dopo)
+    stanza: null,                // stanza in cui si trova il giocatore di questo schermo
     bannerStanza: null,          // { nome, vita }
     camera: creaCamera(),
     ondate: creaOndate(),
     mondo: {
       modalita,
       mappa,
-      giocatore,
+      giocatori: lista,
+      giocatore: lista[0],
       nemici: [],
       alleati: [],
       ostacoli: mappa.ostacoli,
@@ -98,7 +125,28 @@ export function nuovaPartita(aiuti = { mosso: true, sparato: true }, profilo = n
   };
 }
 
-// Punti per le uccisioni: le tue (anche col veleno o le mine) fanno salire la combo
+// Co-op: un amico entra a partita in corso
+export function aggiungiGiocatore(stato, info) {
+  const mondo = stato.mondo;
+  const g = creaGiocatore(mondo.mappa, stato.modalita, info, mondo.giocatori.length);
+  const vivo = mondo.giocatori.find((x) => !x.morto);
+  if (vivo) { g.x = vivo.x + 30; g.y = vivo.y + 10; }
+  mondo.giocatori.push(g);
+  aggiungiTesto(mondo, `${g.nome} è arrivato!`, g.x, g.y, '#ffe066');
+  return g;
+}
+
+export function rimuoviGiocatore(stato, id) {
+  const mondo = stato.mondo;
+  const g = mondo.giocatori.find((x) => x.id === id);
+  if (!g || g === mondo.giocatore) return;
+  mondo.giocatori = mondo.giocatori.filter((x) => x !== g);
+  mondo.cariche = mondo.cariche.filter((c) => c.autore !== g);
+  fumo(mondo, g.x, g.y, 20, 8, 1.5);
+  aggiungiTesto(mondo, `${g.nome} se n'è andato`, g.x, g.y, '#ffb0a0');
+}
+
+// Punti per le uccisioni: le vostre (anche col veleno o le mine) fanno salire la combo di squadra
 function contaUccisioni(stato, dt) {
   const mondo = stato.mondo;
   const C = CONFIG.punteggio;
@@ -121,21 +169,34 @@ function contaUccisioni(stato, dt) {
   mondo.uccisioni.length = 0;
 }
 
-export function aggiornaPartita(stato, cmd, dt) {
-  stato.tempo += dt;
-  const mondo = stato.mondo;
-  const g = mondo.giocatore;
-  if (stato.finita) stato.timerFine += dt;
+// Co-op: dopo un po' si rinasce accanto a un compagno vivo
+function rinasci(mondo, g) {
+  const vivo = mondo.giocatori.find((x) => !x.morto && x !== g);
+  const p = vivo || mondo.mappa.partenza;
+  g.x = p.x + 30;
+  g.y = p.y + 10;
+  g.vx = 0;
+  g.vy = 0;
+  g.morto = false;
+  g.tempoMorte = 0;
+  g.vita = Math.round(g.vitaMax * CONFIG.coop.vitaRinascita);
+  g.veleno = 0;
+  g.comparsa = 0;
+  g.arma = creaArma('fionda');
+  fumo(mondo, g.x, g.y, 20, 8, 1.5);
+  aggiungiTesto(mondo, `${g.nome} è tornato!`, g.x, g.y, '#9cff8a');
+}
 
-  // --- giocatore ---
+function aggiornaGiocatore(stato, g, cmd, dt) {
+  const mondo = stato.mondo;
   const vivo = !g.morto;
-  const dir = vivo ? cmd.dir : FERMO;
+  const dir = vivo ? cmd.dir || FERMO : FERMO;
   const mira = vivo ? cmd.mira : null;
   const fuoco = vivo && cmd.fuoco;
-  if (vivo && cmd.scambia) scambiaArma(stato);
+  if (vivo && cmd.scambia) scambiaArma(stato, g);
   aggiornaScarafaggio(g, dt, dir, mira, fuoco, mondo);
   if (vivo && aggiornaArma(g.arma, g, fuoco, mondo, dt)) {
-    stato.aiuti.sparato = true;
+    if (g === mondo.giocatore) stato.aiuti.sparato = true;
     if (g.arma.colpi <= 0) {
       g.arma = creaArma('fionda');
       aggiungiTesto(mondo, 'Munizioni finite!', g.x, g.y, '#ffb0a0');
@@ -143,26 +204,45 @@ export function aggiornaPartita(stato, cmd, dt) {
   }
   g.attesaGranata = Math.max(0, g.attesaGranata - dt);
   g.attesaMina = Math.max(0, g.attesaMina - dt);
+  g.attesaC4 = Math.max(0, g.attesaC4 - dt);
   if (vivo && cmd.granata && g.granate > 0 && g.attesaGranata <= 0) {
     lanciaGranata(mondo, g, cmd.granata.x, cmd.granata.y);
     g.granate--;
     g.attesaGranata = CONFIG.granate.attesa;
   }
   if (vivo && cmd.mina) piazzaMina(mondo, g);
-  g.attesaC4 = Math.max(0, g.attesaC4 - dt);
   if (vivo && cmd.c4) piazzaC4(mondo, g);
   if (vivo && cmd.detona) detonaC4(mondo, g);
-  impostaAscoltatore(g.x, g.y);
   // vicino al frigo (negozio della modalità tane)?
   const f = mondo.mappa.frigo;
-  stato.vicinoFrigo = stato.modalita === 'tane' && vivo && Math.hypot(g.x - f.x, g.y - f.y) < CONFIG.frigo.raggio;
+  g.vicinoFrigo = stato.modalita === 'tane' && vivo && Math.hypot(g.x - f.x, g.y - f.y) < CONFIG.frigo.raggio;
+  // co-op: rinascita
+  if (g.morto && stato.coop && g.tempoMorte > CONFIG.coop.rinascita && mondo.giocatori.some((x) => !x.morto)) {
+    rinasci(mondo, g);
+  }
+}
+
+export function aggiornaPartita(stato, comandi, dt) {
+  stato.tempo += dt;
+  const mondo = stato.mondo;
+  const io = mondo.giocatore;
+  if (stato.finita) stato.timerFine += dt;
+
+  // --- giocatori ---
+  const unico = comandi && 'dir' in comandi;           // compatibilità: un comando solo = primo giocatore
+  for (const g of mondo.giocatori) {
+    const cmd = unico ? (g === mondo.giocatori[0] ? comandi : COMANDO_VUOTO) : (comandi[g.id] || COMANDO_VUOTO);
+    aggiornaGiocatore(stato, g, cmd, dt);
+  }
+  impostaAscoltatore(io.x, io.y);
 
   // --- resto del mondo ---
   const faseprima = stato.ondate.fase;
+  const personaggi = [...mondo.giocatori, ...mondo.alleati, ...mondo.nemici];
   aggiornaNemici(mondo, dt);
   aggiornaAlleati(mondo, dt);
-  separaPersonaggi([g, ...mondo.alleati, ...mondo.nemici]);
-  aggiornaVeleno(mondo, [g, ...mondo.alleati, ...mondo.nemici], dt);
+  separaPersonaggi(personaggi);
+  aggiornaVeleno(mondo, personaggi, dt);
   aggiornaProiettili(mondo, dt);
   aggiornaGranate(mondo, dt);
   aggiornaMine(mondo, dt);
@@ -177,8 +257,10 @@ export function aggiornaPartita(stato, cmd, dt) {
   contaUccisioni(stato, dt);
   if (faseprima === 'pausa' && stato.ondate.fase === 'combattimento') consegnaAiutante(stato);
 
-  // --- stanza attuale (per il nome a schermo) ---
-  const s = stanzaDi(mondo.mappa, g.x, g.y);
+  // --- per l'HUD di questo schermo ---
+  stato.vicinoFrigo = io.vicinoFrigo;
+  stato.armaVicina = io.armaVicina;
+  const s = stanzaDi(mondo.mappa, io.x, io.y);
   if (s && s !== stato.stanza) {
     if (stato.stanza) stato.bannerStanza = { nome: s.nome, vita: 1.8 };
     stato.stanza = s;
@@ -190,7 +272,8 @@ export function aggiornaPartita(stato, cmd, dt) {
   mondo.scossa = 0;
   mondo.dolore = Math.max(0, mondo.dolore - dt * 2.5);
 
-  if (g.morto && !stato.finita && g.tempoMorte > 1.2) {
+  // fine: tutti a terra (da soli: sei a terra)
+  if (!stato.finita && mondo.giocatori.every((g) => g.morto && g.tempoMorte > 1.2)) {
     stato.finita = true;
     stato.timerFine = 0;
   }

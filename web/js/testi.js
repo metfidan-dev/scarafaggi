@@ -1,7 +1,9 @@
 // Scritte volanti nel mondo ("+1", "PISTOLA!", ...): salgono e svaniscono.
 
-export function aggiungiTesto(mondo, testo, x, y, colore = '#fff6dc') {
-  mondo.testi.push({ testo, x, y, h: 95, vita: 1.1, durata: 1.1, colore });
+import { nuovoUid } from './uid.js';
+
+export function aggiungiTesto(mondo, testo, x, y, colore = '#fff6dc', uid = nuovoUid()) {
+  mondo.testi.push({ uid, testo, x, y, h: 95, vita: 1.1, durata: 1.1, colore });
 }
 
 export function aggiornaTesti(mondo, dt) {

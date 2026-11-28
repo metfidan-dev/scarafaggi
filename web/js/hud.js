@@ -195,7 +195,7 @@ export function disegnaHud(ctx, W, H, stato, touch) {
   ctx.arc(W - 22, top + 10, 8, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  testo(ctx, `${stato.soldi}`, W - 36, top + 10, { font: 'bold 18px system-ui, sans-serif', allinea: 'right' });
+  testo(ctx, `${g.soldi}`, W - 36, top + 10, { font: 'bold 18px system-ui, sans-serif', allinea: 'right' });
 
   const A = CONFIG.armi[g.arma.tipo];
   const colpi = Number.isFinite(g.arma.colpi) ? g.arma.colpi : '∞';
@@ -317,6 +317,12 @@ export function disegnaHud(ctx, W, H, stato, touch) {
     testo(ctx, b.titolo, W / 2, H * 0.3, { font: `900 ${grande}px system-ui, sans-serif`, allinea: 'center', bordo: 7 });
     if (b.sotto) testo(ctx, b.sotto, W / 2, H * 0.3 + grande * 0.9, { font: 'bold 16px system-ui, sans-serif', allinea: 'center' });
     ctx.restore();
+  }
+  // co-op: steso, ma si rinasce accanto a un compagno
+  if (stato.coop && g.morto) {
+    const mancano = Math.max(0, Math.ceil(CONFIG.coop.rinascita - g.tempoMorte));
+    testo(ctx, 'TI HANNO STESO!', W / 2, H * 0.42, { font: '900 28px system-ui, sans-serif', allinea: 'center', colore: '#ff8a5c', bordo: 6 });
+    testo(ctx, `torni in gioco tra ${mancano} s, se resta in piedi qualcuno`, W / 2, H * 0.42 + 30, { font: 'bold 15px system-ui, sans-serif', allinea: 'center' });
   }
   if (stato.aiutanteInArrivo && o.fase === 'pausa') {
     testo(ctx, `${CONFIG.alleato.nome} arriva con la prossima ondata!`, W / 2, H * 0.3 + 60, {

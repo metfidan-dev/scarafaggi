@@ -30,7 +30,7 @@ export function colpisci(mondo, c, danno, dx, dy, opz = {}) {
   c.lampo = silenzioso ? 0.04 : 0.12;
   if (!silenzioso) {
     schizzo(mondo, c.x, c.y, 50, dx, dy, CONFIG.splatter.goccePerColpo);
-    if (c.squadra === 'giocatore' && !c.alleato) {
+    if (c === mondo.giocatore) {                // feedback solo per chi gioca su questo schermo
       suono('ahi');
       mondo.scossa = Math.max(mondo.scossa, 0.15);
       mondo.dolore = 1;                         // bordo rosso sullo schermo

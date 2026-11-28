@@ -21,13 +21,14 @@ function banner(o, titolo, sotto, durata = 2.2) {
   o.banner = { titolo, sotto, vita: durata, durata };
 }
 
-// Sceglie una tana lontana dal giocatore e fuori dalla sua vista (se nessuna va bene, la più lontana)
+// Sceglie una tana lontana dai giocatori e fuori dalla loro vista (se nessuna va bene, la più lontana)
 function scegliTana(mondo) {
-  const g = mondo.giocatore;
+  const vivi = mondo.giocatori.filter((g) => !g.morto);
   const muri = mondo.mappa.muri;
-  const dist = (t) => Math.hypot(t.x - g.x, t.y - g.y);
-  const buone = mondo.tane.filter((t) => dist(t) > CONFIG.ondate.distanzaMinimaComparsa
-    && !(dist(t) < CONFIG.visione.raggio && lineaLibera(g.x, g.y, t.x, t.y, muri)));
+  const dist = (t) => Math.min(...vivi.map((g) => Math.hypot(t.x - g.x, t.y - g.y)));
+  const vista = (t) => vivi.some((g) => Math.hypot(t.x - g.x, t.y - g.y) < CONFIG.visione.raggio
+    && lineaLibera(g.x, g.y, t.x, t.y, muri));
+  const buone = mondo.tane.filter((t) => dist(t) > CONFIG.ondate.distanzaMinimaComparsa && !vista(t));
   if (buone.length) return buone[Math.floor(Math.random() * buone.length)];
   return mondo.tane.reduce((a, b) => (dist(a) > dist(b) ? a : b));
 }
@@ -53,7 +54,7 @@ export function aggiornaOndate(stato, dt) {
     o.banner.vita -= dt;
     if (o.banner.vita <= 0) o.banner = null;
   }
-  if (mondo.giocatore.morto) return;
+  if (mondo.giocatori.every((g) => g.morto)) return;
 
   // ondata superata: un attimo per raccogliere le monete, poi si apre il negozio (main.js mette in pausa)
   if (o.fase === 'superata') {
@@ -90,13 +91,14 @@ export function aggiornaOndate(stato, dt) {
     o.prossima = O.intervalloComparsa;
   }
   if (o.daGenerare === 0 && vivi === 0) {
-    const g = mondo.giocatore;
-    g.vita = Math.min(g.vitaMax, g.vita + CONFIG.giocatore.curaFineOndata);
+    for (const g of mondo.giocatori) {
+      if (!g.morto) g.vita = Math.min(g.vitaMax, g.vita + CONFIG.giocatore.curaFineOndata);
+    }
     const bonus = CONFIG.punteggio.bonusOndata * o.numero;
     stato.punteggio += bonus;
     o.fase = 'superata';
     o.timer = O.attesaNegozio;
-    banner(o, `Ondata ${o.numero} superata!`, `+${bonus} punti · soldi in tasca: ${stato.soldi}`, 2.5);
+    banner(o, `Ondata ${o.numero} superata!`, `+${bonus} punti · si apre il negozio`, 2.5);
     suono('vittoria');
   }
 }

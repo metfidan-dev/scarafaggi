@@ -4,6 +4,7 @@
 import { CONFIG } from './config.js';
 import { spingiFuori, spingiFuoriMuri } from './collisioni.js';
 import { creaArma } from './armi.js';
+import { nuovoUid } from './uid.js';
 
 // opz: squadra ('giocatore'|'nemici'), vita, armatura (giubbotto), velocita, arma, costume,
 //      comparsa (0 = esce dalla tana)
@@ -11,6 +12,7 @@ export function creaScarafaggio(x, y, opz = {}) {
   const G = CONFIG.giocatore;
   const vita = opz.vita ?? G.vita;
   return {
+    uid: nuovoUid(),
     squadra: opz.squadra ?? 'giocatore',
     costume: opz.costume ?? { maglia: 'canottiera' },
     arma: creaArma(opz.arma ?? 'fionda'),
@@ -77,10 +79,6 @@ export function aggiornaScarafaggio(s, dt, dir, mira, fuoco, mondo) {
   for (const o of mondo.ostacoli) spingiFuori(s, o, r);
   spingiFuoriMuri(s, r, muri);
 
-  const vel = Math.hypot(s.vx, s.vy);
-  s.velRel = Math.min(1, vel / s.velocitaMax);
-  s.fase += vel * A.passoPerPixel * dt;
-
   // Verso: se mira, guarda verso il bersaglio (twin-stick), altrimenti dove cammina
   s.mira = mira;
   if (mira) {
@@ -88,6 +86,16 @@ export function aggiornaScarafaggio(s, dt, dir, mira, fuoco, mondo) {
   } else if (Math.abs(s.vx) > 15) {
     s.verso = Math.sign(s.vx);
   }
+  animaScarafaggio(s, dt, dir, mira, fuoco);
+}
+
+// Solo le animazioni (passo, sguardo, palpebre, noia): la usa anche il co-op per animare
+// i personaggi di cui arriva solo la posizione. s.vx/s.vy = velocità attuale.
+export function animaScarafaggio(s, dt, dir, mira, fuoco) {
+  const A = CONFIG.animazione;
+  const vel = Math.hypot(s.vx, s.vy);
+  s.velRel = Math.min(1, vel / s.velocitaMax);
+  s.fase += vel * A.passoPerPixel * dt;
 
   const intensita = Math.hypot(dir.x, dir.y);
   const inMoto = intensita > 0.05;

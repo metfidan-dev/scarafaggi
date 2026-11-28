@@ -5,6 +5,7 @@ import { CONFIG } from './config.js';
 import { esplodi } from './esplosioni.js';
 import { suono } from './audio.js';
 import { aggiungiTesto } from './testi.js';
+import { nuovoUid } from './uid.js';
 
 // Ritorna true se l'ha piazzata
 export function piazzaMina(mondo, g) {
@@ -15,7 +16,7 @@ export function piazzaMina(mondo, g) {
     g.attesaMina = M.attesa;
     return false;
   }
-  mondo.mine.push({ x: g.x, y: g.y + 4, armamento: M.attivazione, autore: g, fase: 0 });
+  mondo.mine.push({ uid: nuovoUid(), x: g.x, y: g.y + 4, armamento: M.attivazione, autore: g, fase: 0 });
   g.mine--;
   g.attesaMina = M.attesa;
   suono('mina', g);
