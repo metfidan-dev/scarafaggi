@@ -80,6 +80,11 @@ Modalità originarie del progetto:
 ## Struttura
 - `web/index.html` — pagina, canvas e contenitore `#interfaccia` dei menu.
 - `web/css/stile.css` — schermo intero, niente scroll/zoom + stile cartoon dei menu.
+- Difficoltà (richiesta utente "troppo difficile già dall'inizio"): `CONFIG.facilita` = curva d'ingresso.
+  Le prime ondate / i primi livelli delle tane hanno rivali che fanno metà danno, mirano peggio, aspettano
+  di più e sono meno numerosi; la difficoltà piena arriva dopo `rampa` ondate (`quantoFacile`/`conFacilita`
+  in nemici.js, `n.moltDanno` applicato in combattimento.js). Più `giocatore.rigenera` (vita che torna
+  piano fino al 60% se non ti colpiscono per 5 s).
 - `web/js/config.js` — TUTTI i parametri di bilanciamento e debug (mappa, visione, armi, granate, mine,
   nemici e loro crescita, ondate, bottino, negozio e prezzi, potenziamenti, aiutante, punteggio, splatter, audio...).
 - `web/js/main.js` — avvio e modalità (menu → gioco ⇄ pausa/negozio → fine); traduce touch/mouse/tastiera
@@ -133,6 +138,11 @@ Modalità originarie del progetto:
   mosche/falene, pulviscolo nei raggi di luce): niente da sincronizzare nel co-op.
 - `web/js/disegnoMappa.js` — pavimenti pre-disegnati su un canvas (con tappeti, briciole, polvere, pozzanghera,
   luce delle finestre; ci si dipingono anche le macchie), pezzi di muro e mobili in 3/4, prese, tane.
+  Alta definizione: pavimento a `CONFIG.mappa.dettaglioPavimento` (1,6×, max 9 Mpx; `tela.scala`, render.js
+  ne tiene conto; le macchie usano coordinate di mondo), piastrelle smussate/scheggiate, parquet con venature
+  e nodi, luce per stanza (angoli più scuri), ombre morbide sotto mobili e oggetti, `OGGETTINI`/minutaglia
+  per tipo di pavimento (riso, pastina, graffette, monetine, elastici, capelli, cotton fioc, scontrini,
+  foglie, viti, dadi, fiammiferi), fiamme animate nel forno. decorazioni.js: `vapore` e `tremolanti`.
 - `web/js/collisioni.js` — impronte ellittiche degli oggetti + muri rettangolari (intersezioni, linea di vista,
   spinta fuori dai muri).
 - `web/js/navigazione.js` — griglia + campo di flusso: come i rivali trovano la strada tra le stanze.
@@ -169,6 +179,11 @@ Modalità originarie del progetto:
   `&ondataRivali=N&ferma=festa|stordito`), stampa gli eventi e
   disegna il fotogramma finale. Negli screenshot headless il canvas va copiato in un'immagine (la pagina lo
   fa già), altrimenti esce nero; per leggere il log usare `--dump-dom`.
+
+- `web/dev/galleria.html` — STRUMENTO DI SVILUPPO: tutti i personaggi (rivali, pose, NPC) ingranditi
+  (`?scala=2.6&tempo=1.3`) per controllare i dettagli del disegno. Stile "alta definizione" deciso con
+  l'utente: tutto a codice, contorno a inchiostro (`COL.inchiostro`), arti a tre toni (`arto()`), riflessi
+  (`riflesso()`), antenne affusolate con inerzia (`s.antenneLag`).
 
 Regola 3/4: ogni cosa ha una posizione A TERRA (x, y) e si ordina per y; ciò che vola ha anche un'altezza h
 e si disegna in (x, y - h) con l'ombra in (x, y). Un proiettile colpisce un oggetto solo se h < altezza dell'oggetto.

@@ -3,7 +3,7 @@
 // Vinci quando sono tutte chiuse. Più passa il tempo (livello), più i rivali sono tosti.
 
 import { CONFIG } from './config.js';
-import { creaNemico } from './nemici.js';
+import { creaNemico, conFacilita } from './nemici.js';
 import { scegliTipo } from './ondate.js';
 import { creaCampo, calcolaFlusso, cellaLiberaCasuale } from './navigazione.js';
 import { stanzaDi } from './mappa.js';
@@ -104,14 +104,17 @@ export function aggiornaTane(stato, dt) {
 
   // ogni tana aperta sputa rivali (più spesso col passare del tempo, e molto di più se ti avvicini)
   let vivi = mondo.nemici.filter((n) => !n.morto).length;
-  const fattore = 1 / (1 + (s.livello - 1) * T.accelerazione);
+  const F = CONFIG.facilita;
+  const fattore = conFacilita(s.livello, 1, F.taneIntervallo) / (1 + (s.livello - 1) * T.accelerazione);
+  const maxNemici = Math.round(conFacilita(s.livello, T.maxNemici, F.taneMax));
+  const difesa = conFacilita(s.livello, T.difesa.fattore, F.taneDifesa);
   const giocatori = [...mondo.giocatori, ...mondo.alleati].filter((g) => !g.morto);
   for (const t of aperte) {
     const minacciata = giocatori.some((g) => Math.hypot(g.x - t.x, g.y - t.y) < T.difesa.raggio);
-    t.timer -= dt * (minacciata ? T.difesa.fattore : 1);
+    t.timer -= dt * (minacciata ? difesa : 1);
     if (t.timer > 0) continue;
     t.timer = caso(T.intervalloComparsa[0], T.intervalloComparsa[1]) * fattore;
-    if (vivi >= T.maxNemici) continue;
+    if (vivi >= maxNemici) continue;
     mondo.nemici.push(creaNemico(scegliTipo(s.livello), t.x, t.y, s.livello));
     vivi++;
   }

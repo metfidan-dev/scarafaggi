@@ -12,6 +12,9 @@ import { aggiungiTesto } from './testi.js';
 export function colpisci(mondo, c, danno, dx, dy, opz = {}) {
   if (c.morto) return;
   const { spinta = 140, esplosivo = false, ignoraArmatura = false, silenzioso = false, autore = null } = opz;
+  // curva d'ingresso: i rivali delle prime ondate fanno meno male ai giocatori
+  if (c.squadra === 'giocatore' && autore?.squadra === 'nemici' && autore.moltDanno) danno *= autore.moltDanno;
+  if (c.umano && danno > 0) c.senzaColpi = 0;           // (rigenerazione) appena colpito
 
   // il giubbotto assorbe per primo
   if (!ignoraArmatura && c.armatura > 0) {

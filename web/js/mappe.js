@@ -12,7 +12,8 @@
 //   mobili: [[tipo, x, y, w, h]]    rettangoli che fanno da muro (gambe, frigo, forno, scaffali...)
 //   ostacoli: [[tipo, x, y]]        oggetti rotondi (tappi, botti, sacchi...)
 //   tappeti, ombre, luci (finestre), lampadine, tane, partenza, frigo (negozio)
-//   decorazioni: { formiche: [[x1,y1,x2,y2]], mosche: [[x,y,raggio]], gocce: [[x,y]] }
+//   decorazioni: { formiche: [[x1,y1,x2,y2]], mosche: [[x,y,raggio]], gocce: [[x,y]],
+//                  vapore: [[x,y,'vapore'|'fumo']], tremolanti: [[x,y,raggio]] (lampadine che tremolano) }
 
 // Le quattro gambe di un tavolo (o di una sedia) con il centro in (cx, cy)
 function tavolo(cx, cy, mezzaL, mezzaA, lato = 24, tipo = 'gamba') {
@@ -166,6 +167,7 @@ const pizzeria = {
     formiche: [[160, 1340, 40, 1120], [1900, 1100, 2040, 1300]],
     mosche: [[1900, 1100, 70], [1950, 1150, 50], [700, 300, 60]],
     gocce: [[1070, 1050]],
+    vapore: [[1850, 150, 'fumo']],                                  // fumo dal forno a legna
   },
 };
 
@@ -238,6 +240,8 @@ const cantina = {
     formiche: [[300, 1250, 60, 1500], [1150, 300, 1450, 560]],
     mosche: [[320, 250, 45], [1850, 250, 45], [500, 1120, 50], [1600, 930, 40]],       // falene alle lampadine
     gocce: [[1950, 200], [1320, 560]],
+    vapore: [[2000, 150, 'vapore']],                                // la caldaia sbuffa
+    tremolanti: [[500, 1200, 250], [1600, 1000, 220]],             // lampadine col contatto difettoso
   },
 };
 

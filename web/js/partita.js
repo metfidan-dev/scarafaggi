@@ -212,6 +212,18 @@ function aggiornaGiocatore(stato, g, cmd, dt) {
       aggiungiTesto(mondo, 'Munizioni finite!', g.x, g.y, '#ffb0a0');
     }
   }
+  // rigenerazione lenta: se non ti colpiscono per un po', recuperi vita (fino a una parte del massimo)
+  const R = CONFIG.giocatore.rigenera;
+  if (vivo) {
+    g.senzaColpi = (g.senzaColpi || 0) + dt;
+    if (g.senzaColpi > R.dopo && g.vita < g.vitaMax * R.finoA) {
+      g.tickRigenera = (g.tickRigenera || 0) + dt;
+      if (g.tickRigenera >= R.ogni) {
+        g.tickRigenera = 0;
+        g.vita = Math.min(g.vitaMax * R.finoA, g.vita + 1);
+      }
+    }
+  }
   g.attesaGranata = Math.max(0, g.attesaGranata - dt);
   g.attesaMina = Math.max(0, g.attesaMina - dt);
   g.attesaC4 = Math.max(0, g.attesaC4 - dt);

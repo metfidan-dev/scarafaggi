@@ -2,7 +2,7 @@
 // ondata superata (riepilogo soldi, un po' di vita) → pausa → ondata successiva.
 
 import { CONFIG } from './config.js';
-import { creaNemico } from './nemici.js';
+import { creaNemico, conFacilita } from './nemici.js';
 import { lineaLibera } from './collisioni.js';
 import { suono } from './audio.js';
 import { festeggiaTutti } from './festa.js';
@@ -85,11 +85,13 @@ export function aggiornaOndate(stato, dt) {
   // combattimento
   const vivi = mondo.nemici.filter((n) => !n.morto).length;
   o.prossima -= dt;
-  if (o.daGenerare > 0 && o.prossima <= 0 && vivi < O.maxInsieme) {
+  const F = CONFIG.facilita;
+  const maxInsieme = Math.round(conFacilita(o.numero, O.maxInsieme, F.maxInsieme));
+  if (o.daGenerare > 0 && o.prossima <= 0 && vivi < maxInsieme) {
     const t = scegliTana(mondo);
     mondo.nemici.push(creaNemico(scegliTipo(o.numero), t.x, t.y, o.numero));
     o.daGenerare--;
-    o.prossima = O.intervalloComparsa;
+    o.prossima = conFacilita(o.numero, O.intervalloComparsa, F.intervallo);
   }
   if (o.daGenerare === 0 && vivi === 0) {
     for (const g of mondo.giocatori) {

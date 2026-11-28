@@ -53,7 +53,8 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
   const sy = Math.max(0, Math.floor(cam.y));
   const ex = Math.min(mappa.larghezza, Math.ceil(cam.x + W / z) + 1);
   const ey = Math.min(mappa.altezza, Math.ceil(cam.y + H / z) + 1);
-  if (ex > sx && ey > sy) ctx.drawImage(mappa.pavimento, sx, sy, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy);
+  const kp = mappa.pavimento.scala || 1;                  // il pavimento è disegnato a risoluzione più alta
+  if (ex > sx && ey > sy) ctx.drawImage(mappa.pavimento, sx * kp, sy * kp, (ex - sx) * kp, (ey - sy) * kp, sx, sy, ex - sx, ey - sy);
   for (const t of mondo.tane) if (inquadrato(t.x, t.y)) disegnaTana(ctx, t);
   // scavi in corso (si vedono solo se sono nella tua vista)
   for (const n of mondo.nemici) {

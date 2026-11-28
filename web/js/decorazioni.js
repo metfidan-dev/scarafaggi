@@ -42,6 +42,30 @@ function formica(ctx, x, y, ang, tempo, briciola) {
 // Decorazioni a terra (sotto ai personaggi)
 export function disegnaDecorazioniTerra(ctx, mappa, tempo, inquadrato) {
   const D = mappa.decorazioni;
+  // lampadine che tremolano: la pozza di luce pulsa e ogni tanto "salta" per un attimo
+  (D.tremolanti || []).forEach(([x, y, r, colore = '255, 210, 120'], i) => {
+    if (!inquadrato(x, y)) return;
+    const t = tempo + i * 3.1;
+    const salto = (t * 0.9) % 6.3 < 0.18 ? 1 : 0;           // breve calo di corrente
+    const v = 0.5 + 0.3 * Math.sin(t * 11) * Math.sin(t * 3.7) + 0.2 * Math.sin(t * 23);
+    ctx.save();
+    if (salto) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(${colore}, ${0.05 + v * 0.09})`);
+      g.addColorStop(1, `rgba(${colore}, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  });
   // file di formiche: metà vanno, metà tornano (con la briciola)
   for (const [x1, y1, x2, y2] of D.formiche || []) {
     if (!inquadrato((x1 + x2) / 2, (y1 + y2) / 2)) continue;
@@ -109,6 +133,22 @@ export function disegnaDecorazioniAria(ctx, mappa, tempo, inquadrato) {
     ctx.ellipse(x, y - h, 2.6, 2, 0, 0, Math.PI * 2);
     ctx.fill();
   });
+
+  // vapore (caldaia) e fumo (forno): sbuffi che salgono, si allargano e svaniscono
+  for (const [x, y, tipo] of D.vapore || []) {
+    if (!inquadrato(x, y)) continue;
+    const fumo = tipo === 'fumo';
+    for (let i = 0; i < 6; i++) {
+      const f = (tempo * (fumo ? 0.35 : 0.5) + i / 6) % 1;
+      const h = 60 + f * 170;
+      const r = 8 + f * 26;
+      const dx = Math.sin(tempo * 0.8 + i * 1.9) * 10 * f;
+      ctx.fillStyle = fumo ? `rgba(90, 80, 75, ${0.3 * (1 - f)})` : `rgba(235, 240, 245, ${0.28 * (1 - f)})`;
+      ctx.beginPath();
+      ctx.ellipse(x + dx, y - h, r, r * 0.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
   // pulviscolo che fluttua nei fasci di luce delle finestre
   ctx.save();

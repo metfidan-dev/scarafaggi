@@ -15,6 +15,16 @@ import { fumo } from './splatter.js';
 import { suono } from './audio.js';
 
 const caso = (a, b) => a + Math.random() * (b - a);
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// Curva d'ingresso: 1 alla prima ondata/livello, scende a 0 dopo CONFIG.facilita.rampa ondate
+export function quantoFacile(livello) {
+  return Math.max(0, Math.min(1, 1 - (livello - 1) / CONFIG.facilita.rampa));
+}
+// Valore che va da "come all'inizio" (inizio) a "a regime" (regime)
+export function conFacilita(livello, regime, inizio) {
+  return lerp(regime, inizio, quantoFacile(livello));
+}
 const scegli = (lista) => lista[Math.floor(Math.random() * lista.length)];
 const FERMO = { x: 0, y: 0 };
 const COLORI_CAPPELLINO = ['#c0392b', '#f1c40f', '#ecf0f1', '#16a085', '#e67e22'];
@@ -47,11 +57,15 @@ export function creaNemico(tipo, x, y, ondata = 1) {
     comparsa: 0,
   });
   n.tipoNemico = tipo;
-  n.imprecisione = CONFIG.nemici.imprecisione * Math.max(C.precisioneMinima, 1 - (ondata - 1) * C.precisionePerOndata);
+  const F = CONFIG.facilita;
+  n.imprecisione = CONFIG.nemici.imprecisione * Math.max(C.precisioneMinima, 1 - (ondata - 1) * C.precisionePerOndata)
+    * conFacilita(ondata, 1, F.imprecisione);
+  n.moltDanno = conFacilita(ondata, 1, F.danno);       // (combattimento.js) danno che fa ai giocatori
+  n.moltPausa = conFacilita(ondata, 1, F.pausa);
   n.ia = {
     lato: Math.random() < 0.5 ? -1 : 1,       // verso in cui gira intorno al giocatore
     cambioLato: caso(1.5, 3.5),
-    pausa: CONFIG.nemici.ritardoPrimoColpo + Math.random(),
+    pausa: CONFIG.nemici.ritardoPrimoColpo + Math.random() + F.primoColpo * quantoFacile(ondata),
     colpi: 0,                                  // colpi rimasti nella raffica in corso
     deriva: Math.random() * 10,                // per il "tremolio" della mira
     vedeva: false,
@@ -196,7 +210,7 @@ function decidi(n, mondo, dt) {
     ia.pausa -= dt;
     if (ia.pausa <= 0 && d < gittata) {
       ia.colpi = Math.round(caso(T.raffica[0], T.raffica[1]));
-      ia.pausa = caso(T.pausa[0], T.pausa[1]);
+      ia.pausa = caso(T.pausa[0], T.pausa[1]) * (n.moltPausa || 1);
     }
   }
   return { dir, mira, fuoco };

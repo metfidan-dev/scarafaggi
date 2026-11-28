@@ -14,6 +14,9 @@ export const CONFIG = {
     altezzaMuri: 60,           // quanto "si alzano" i muri sullo schermo (più alti = coprono di più chi sta dietro)
     spessoreMuri: 22,
     cellaNavigazione: 40,      // griglia con cui i rivali trovano la strada
+    // il pavimento è pre-disegnato a questa risoluzione (più nitido), ma senza superare maxPixelPavimento
+    dettaglioPavimento: 1.6,
+    maxPixelPavimento: 9e6,
     colori: {
       cima: '#4a3626',
       cimaLuce: '#6a5038',
@@ -37,8 +40,26 @@ export const CONFIG = {
     raggio: 18,                // ingombro sul pavimento (collisione coi muri e coi colpi)
     scala: 0.95,               // dimensione del disegno
     vita: 20,
-    curaFineOndata: 6,         // vita recuperata a ogni ondata superata
+    curaFineOndata: 8,         // vita recuperata a ogni ondata superata
     armaturaMax: 30,           // punti massimi del giubbotto antiproiettile
+    // se non ti colpiscono per un po', recuperi vita piano piano (ma solo fino a una parte)
+    rigenera: { dopo: 5, ogni: 1.5, finoA: 0.6 },
+  },
+
+  // Curva d'ingresso: le prime ondate (o i primi livelli delle tane) sono più facili, poi la difficoltà
+  // sale fino a quella piena all'ondata/livello 1 + rampa. Valori = come sono all'INIZIO
+  // (moltiplicatori su danno, imprecisione e pausa tra le raffiche dei rivali; quantità di rivali).
+  facilita: {
+    rampa: 4,
+    danno: 0.5,                // i rivali fanno metà danno
+    imprecisione: 1.9,         // mirano quasi il doppio peggio
+    pausa: 1.6,                // aspettano di più tra una raffica e l'altra
+    primoColpo: 0.8,           // secondi in più prima del primo colpo
+    maxInsieme: 3,             // ondate: rivali vivi insieme (a regime: ondate.maxInsieme)
+    intervallo: 2.2,           // ondate: secondi tra una comparsa e l'altra
+    taneMax: 4,                // tane: rivali vivi insieme (a regime: tane.maxNemici)
+    taneIntervallo: 1.5,       // tane: le tane sputano più piano
+    taneDifesa: 1.6,           // tane: accelerazione quando ti avvicini (a regime: tane.difesa.fattore)
   },
 
   // Il giubbotto (armatura) assorbe i danni prima della vita. Il veleno dello spray lo ignora.
