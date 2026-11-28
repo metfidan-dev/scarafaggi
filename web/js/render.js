@@ -56,9 +56,13 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
 
   // vista 3/4: tutto ciò che sta sul pavimento si disegna dal fondo verso la camera
   const el = [];
+  const HM = CONFIG.mappa.altezzaMuri;
   for (const p of mappa.pezzi) {
     if (p.x + p.w > vx0 && p.x < vx1 && p.y + p.h > vy0 && p.y < vy1) {
-      el.push({ y: p.y + p.h, d: () => disegnaPezzoMuro(ctx, p) });
+      // I tratti intermedi dei muri verticali (solo cima, niente faccia) si ordinano per dove appare
+      // la cima sullo schermo: così chi cammina accanto al muro non viene "tagliato" dalla colonna.
+      const chiave = p.faccia || p.piatto || p.mobile ? p.y + p.h : p.y + p.h - HM;
+      el.push({ y: chiave, d: () => disegnaPezzoMuro(ctx, p) });
     }
   }
   el.push({ y: g.y, d: () => disegnaScarafaggio(ctx, g) });
