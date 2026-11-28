@@ -54,7 +54,7 @@ export function colpisci(mondo, c, danno, dx, dy, opz = {}) {
     // un giocatore che muore chiede disperato del dottore
     if (c.umano) {
       suono('duktur', c, 0.3);
-      aggiungiTesto(mondo, 'DÜKTUR YOKU DÜKTUR!', c.x, c.y - 10, '#ffffff', undefined, true);
+      aggiungiTesto(mondo, 'DÜKTUR YOKMU DÜKTUR!', c.x, c.y - 10, '#ffffff', undefined, true);
     }
     if (c.squadra === 'nemici') {
       mondo.uccisioni.push({ tipo: c.tipoNemico, x: c.x, y: c.y, daGiocatore: autore?.squadra === 'giocatore' });

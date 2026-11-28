@@ -161,9 +161,9 @@ Modalità originarie del progetto:
 - `web/js/splatter.js` — gocce di succo, macchie dipinte sul pavimento, arti volanti, bossoli, fumo, fiamme.
 - `web/js/particelle.js` — fisica delle particelle; quando toccano terra diventano macchie/arti/bossoli dipinti.
 - `web/js/audio.js` — suoni sintetizzati (Web Audio), volume con la distanza, muto (M / icona). Unica
-  eccezione: le FRASI parlate in `web/audio/` (mp3, caricate al primo tocco): "Düktur yoku düktur!"
+  eccezione: le FRASI parlate in `web/audio/` (mp3, caricate al primo tocco): "Düktur yokmu düktur!"
   (`duktur1/2.mp3`, richiesta dell'utente) quando muore un giocatore, con la scritta grande. Generate in
-  locale con una voce DI SERIE di XTTS-v2 (venv di Audiolibri, `speaker=` "Abrahan Mack" / "Viktor Eka",
+  locale con una voce DI SERIE di XTTS-v2 (venv di Audiolibri, `speaker=` "Abrahan Mack" / "Dionisio Schuyler",
   `language="tr"`), alzate ×1,18 con ffmpeg; MAI copiare/clonare l'audio degli shorts.
 - `web/js/testi.js` — scritte volanti ("+1", "MITRA!").
 - `web/js/hud.js` — vita, soldi, arma/colpi, granate, ondata, nome della stanza, banner, pulsanti toccabili

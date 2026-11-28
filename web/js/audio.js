@@ -15,7 +15,7 @@ const ascoltatore = { x: 0, y: 0 };
 // Frasi parlate (gli unici file audio: tutto il resto è sintetizzato). Generate in locale con una voce
 // di serie di XTTS-v2 (nessuna voce copiata dai video), alzate di tono per la voce da scarafaggio.
 const FRASI = {
-  duktur: ['duktur1.mp3', 'duktur2.mp3'],      // "Düktur yoku düktur!" quando muore un giocatore
+  duktur: ['duktur1.mp3', 'duktur2.mp3'],      // "Düktur yokmu düktur!" quando muore un giocatore
 };
 const frasiCaricate = {};
 
