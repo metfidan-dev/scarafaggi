@@ -40,7 +40,9 @@ export function disegnaScarafaggio(ctx, s) {
   const passo = morto ? Math.sin(s.tempo * 30) : Math.sin(s.fase);
   const sobbalzo = morto ? 0 : Math.abs(passo) * 3 * mov;
   const respiro = morto ? 0 : Math.sin(s.tempo * 2.2) * (1 - mov);
-  const by = -8 - sobbalzo + respiro * 0.8; // busto alzato di 8: gambe più lunghe e slanciate
+  // in festa saltella mentre trilla
+  const saltello = !morto && s.festa > 0 ? Math.abs(Math.sin(s.tempo * 13)) * 4 : 0;
+  const by = -8 - sobbalzo - saltello + respiro * 0.8; // busto alzato di 8: gambe più lunghe e slanciate
 
   // trasparenza: esce dalla tana / svanisce da morto
   let alfa = Math.min(1, s.comparsa * 1.5);
@@ -81,6 +83,7 @@ export function disegnaScarafaggio(ctx, s) {
   testa(ctx, s, by);
   if (morto) bracciaLibere(ctx, by, passo, mov, s.costume);
   else braccia(ctx, s, by, passo, mov);
+  if (!morto && s.stordito > 0) stelline(ctx, s, by);
 
   // avvelenato: alone verdognolo che pulsa
   if (s.veleno > 0 && !morto) {
@@ -190,6 +193,7 @@ function corpo(ctx, by, respiro, costume, giubbotto) {
   if (costume.maglia === 'tuta') tuta(ctx, cy, rx, ry, costume.colore);
   else if (costume.maglia === 'camicia') camicia(ctx, cy, rx, ry, costume.colore, costume.fiori);
   else canottiera(ctx, cy, rx, ry, costume.colore);
+  if (costume.gilet) gilet(ctx, cy, rx, ry, costume.gilet);
   if (giubbotto) giubbottoAntiproiettile(ctx, cy, rx, ry);
   ctx.restore();
 
@@ -282,6 +286,86 @@ function camicia(ctx, cy, rx, ry, colore, fiori) {
   }
 }
 
+// Gilet catarifrangente da operaio: due pannelli fluo aperti sul davanti, bande argentate
+function gilet(ctx, cy, rx, ry, colore) {
+  const alto = cy - ry + 3;
+  const fondo = cy + ry * 0.6;
+  ctx.fillStyle = colore;
+  for (const lato of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(lato * 3, alto + 9);                       // scollo a V
+    ctx.lineTo(lato * 9, alto);
+    ctx.lineTo(lato * (rx + 1), alto + 4);
+    ctx.lineTo(lato * (rx + 1), fondo);
+    ctx.lineTo(lato * 3, fondo);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const luce = ctx.createLinearGradient(-rx, 0, rx, 0);   // un po' di volume
+  luce.addColorStop(0, 'rgba(0, 0, 0, 0.18)');
+  luce.addColorStop(0.4, 'rgba(255, 255, 255, 0.15)');
+  luce.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
+  ctx.fillStyle = luce;
+  ctx.fillRect(-rx - 1, alto, rx * 2 + 2, fondo - alto);
+  // bande catarifrangenti: due orizzontali + una per spalla
+  ctx.fillStyle = '#dfe4ea';
+  for (const y of [cy + 1, cy + 9]) {
+    ctx.fillRect(-rx - 1, y, rx - 2, 3.2);
+    ctx.fillRect(3, y, rx - 2, 3.2);
+  }
+  ctx.fillRect(-12, alto + 2, 3.2, cy - alto - 1);
+  ctx.fillRect(9, alto + 2, 3.2, cy - alto - 1);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';             // luccichio delle bande
+  ctx.fillRect(-rx + 1, cy + 1, 4, 1.2);
+  ctx.fillRect(6, cy + 9, 4, 1.2);
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';                 // bordo dei pannelli
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-3, alto + 9);
+  ctx.lineTo(-3, fondo);
+  ctx.moveTo(3, alto + 9);
+  ctx.lineTo(3, fondo);
+  ctx.stroke();
+}
+
+// Stelline che girano sopra la testa di chi è stordito
+function stelline(ctx, s, by) {
+  const hy = -84 + by - 30;
+  for (let i = 0; i < 3; i++) {
+    const a = s.tempo * 5 + (i / 3) * Math.PI * 2;
+    const x = Math.cos(a) * 20;
+    const y = hy + Math.sin(a) * 5;
+    const k = 0.75 + Math.sin(a) * 0.25;                 // quelle davanti sono più grandi
+    ctx.fillStyle = '#ffe14d';
+    ctx.strokeStyle = '#8a6a00';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let p = 0; p < 10; p++) {
+      const r = (p % 2 ? 2.4 : 5.5) * k;
+      const b = (p / 10) * Math.PI * 2 - Math.PI / 2 + s.tempo * 3;
+      ctx.lineTo(x + Math.cos(b) * r, y + Math.sin(b) * r);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+// Occhio a spirale (stordito, o fatto saltare da un'esplosione): gira piano
+function spirale(ctx, s, ex, ey, lato) {
+  ctx.strokeStyle = COL.pupilla;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  const giro = s.tempo * 6 * lato;
+  for (let k = 0; k <= 40; k++) {
+    const a = giro + (k / 40) * Math.PI * 5;
+    const r = 0.6 + (k / 40) * 7.5;
+    const x = ex + Math.cos(a) * r, y = ey + Math.sin(a) * r;
+    if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
 // Giubbotto antiproiettile grigio-blu con tasche e strappi di velcro
 function giubbottoAntiproiettile(ctx, cy, rx, ry) {
   const alto = cy - ry + 6;
@@ -318,8 +402,9 @@ function pronoto(ctx, by) {
 
 function testa(ctx, s, by) {
   // la testa segue un po' lo sguardo (sguardo in coordinate mondo -> locali con verso)
+  const festa = !s.morto && s.festa > 0;
   const hx = s.sguardo.x * s.verso * 2;
-  const hy = -84 + by + s.sguardo.y * 1.5;
+  const hy = -84 + by + s.sguardo.y * 1.5 - (festa ? 2 : 0);
 
   const g = ctx.createRadialGradient(hx - 5, hy - 5, 1, hx, hy, 19);
   g.addColorStop(0, COL.corpoLuce);
@@ -333,14 +418,26 @@ function testa(ctx, s, by) {
 
   // bocca con un dente solo, storto (da morto: lingua di fuori)
   const my = hy + 9;
-  ctx.fillStyle = COL.pupilla;
-  ellisse(ctx, hx + 1, my, 6, 2.2);
-  ctx.fill();
-  ctx.fillStyle = COL.occhio;
-  ctx.fillRect(hx - 2, my - 0.5, 3.6, 5);
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
-  ctx.lineWidth = 0.6;
-  ctx.strokeRect(hx - 2, my - 0.5, 3.6, 5);
+  if (festa) {
+    // LÜLÜLÜ: bocca spalancata e lingua che sbatte su e giù velocissima
+    ctx.fillStyle = '#2a0f06';
+    ellisse(ctx, hx + 1, my + 1.5, 6.5, 5);
+    ctx.fill();
+    ctx.fillStyle = '#e0727a';
+    ellisse(ctx, hx + 1, my + 1 + Math.sin(s.tempo * 75) * 2.2, 3.2, 2);
+    ctx.fill();
+    ctx.fillStyle = COL.occhio;                          // il dentino resta in vista
+    ctx.fillRect(hx - 2, my - 3.5, 3.6, 3.5);
+  } else {
+    ctx.fillStyle = COL.pupilla;
+    ellisse(ctx, hx + 1, my, 6, 2.2);
+    ctx.fill();
+    ctx.fillStyle = COL.occhio;
+    ctx.fillRect(hx - 2, my - 0.5, 3.6, 5);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
+    ctx.lineWidth = 0.6;
+    ctx.strokeRect(hx - 2, my - 0.5, 3.6, 5);
+  }
   if (s.morto) {
     ctx.fillStyle = '#e0727a';
     ellisse(ctx, hx + 4, my + 3, 2.5, 3.5);
@@ -470,6 +567,15 @@ function occhio(ctx, s, ex, ey, lato) {
   ellisse(ctx, ex, ey, r, r);
   ctx.fill();
 
+  if (s.morto ? s.mortoEsplosione : s.stordito > 0) {
+    spirale(ctx, s, ex, ey, lato);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(70, 40, 20, 0.6)';
+    ctx.lineWidth = 1;
+    ellisse(ctx, ex, ey, r, r);
+    ctx.stroke();
+    return;
+  }
   if (s.morto) {
     // occhi a X
     ctx.strokeStyle = COL.pupilla;
@@ -489,7 +595,8 @@ function occhio(ctx, s, ex, ey, lato) {
   }
 
   ctx.clip();
-  const chiusa = s.battito > 0 ? 1 : s.palpebra;
+  const festa = s.festa > 0;
+  const chiusa = festa ? 0.5 : (s.battito > 0 ? 1 : s.palpebra);   // in festa: occhi socchiusi beati
   // pupilla con riflesso
   const px = ex + s.sguardo.x * s.verso * 5;
   const py = ey + s.sguardo.y * 4 + 1.5;

@@ -8,12 +8,14 @@ import { bruciatura, fumo, fiamme } from './splatter.js';
 import { aggiungiBriciole } from './particelle.js';
 import { suono } from './audio.js';
 import { nuovoUid } from './uid.js';
+import { festeggia } from './festa.js';
 
 export function esplodi(mondo, x, y, { raggio, danno }, autore) {
   const E = CONFIG.esplosioni;
   const muri = mondo.mappa.muri;
   mondo.esplosioni.push({ uid: nuovoUid(), x, y, raggio, vita: 0.35, durata: 0.35 });
 
+  let rivaliFattiFuori = 0;
   for (const c of [...mondo.giocatori, ...mondo.alleati, ...mondo.nemici]) {
     if (c.morto || c.comparsa < 1) continue;
     const d = Math.hypot(c.x - x, c.y - y);
@@ -24,7 +26,10 @@ export function esplodi(mondo, x, y, { raggio, danno }, autore) {
     if (c === autore) dmg *= E.autoDanno;
     else if (c.squadra === 'giocatore' && autore?.squadra === 'nemici') dmg *= CONFIG.nemici.dannoSulGiocatore;
     colpisci(mondo, c, dmg, c.x - x || 0.1, c.y - y, { spinta: E.spinta * vicino, esplosivo: true, autore });
+    if (c.morto && c.squadra === 'nemici') rivaliFattiFuori++;
   }
+  // colpo grosso: chi l'ha fatta esplodere festeggia (dopo il botto)
+  if (rivaliFattiFuori >= CONFIG.festa.uccisiEsplosione) festeggia(mondo, autore, CONFIG.festa.ritardo);
   for (const o of mondo.ostacoli) {
     if (Math.hypot(o.x - x, o.y - y) < raggio + o.r) o.colpito = 0.4;
   }

@@ -67,7 +67,9 @@ export function creaIstantanea(stato, memoria) {
     segna(c);
     return [c.uid, Math.round(c.x), Math.round(c.y), c.verso, angolo(c.mira), ARMI.indexOf(c.arma.tipo), r1(c.arma.rinculo),
       r1(c.vita), c.vitaMax, r1(c.armatura), c.armaturaMax, c.morto ? 1 : 0, r1(c.tempoMorte),
-      c.lampo > 0 ? 1 : 0, c.veleno > 0 ? 1 : 0, r1(c.comparsa)];
+      // bit: 1 colpito (lampeggia), 2 stordito, 4 in festa (LÜLÜLÜ), 8 morto per un'esplosione
+      (c.lampo > 0 ? 1 : 0) | (c.stordito > 0 ? 2 : 0) | (c.festa > 0 ? 4 : 0) | (c.mortoEsplosione ? 8 : 0),
+      c.veleno > 0 ? 1 : 0, r1(c.comparsa)];
   };
   const o = stato.ondate;
   const t = stato.tane;
@@ -92,7 +94,7 @@ export function creaIstantanea(stato, memoria) {
     CA: seCambia('CA', m.cariche.map((x) => [x.uid, Math.round(x.x), Math.round(x.y), x.autore?.id ?? -1, x.detonazione !== undefined ? 1 : 0])),
     E: m.esplosioni.length ? m.esplosioni.map((e) => [e.uid, Math.round(e.x), Math.round(e.y), e.raggio, r1(e.vita)]) : undefined,
     X: m.testi.some((x) => x.vita > x.durata - 0.4)
-      ? m.testi.filter((x) => x.vita > x.durata - 0.4).map((x) => [x.uid, x.testo, Math.round(x.x), Math.round(x.y), x.colore]) : undefined,
+      ? m.testi.filter((x) => x.vita > x.durata - 0.4).map((x) => (x.grande ? [x.uid, x.testo, Math.round(x.x), Math.round(x.y), x.colore, 1] : [x.uid, x.testo, Math.round(x.x), Math.round(x.y), x.colore])) : undefined,
     T: seCambia('T', m.tane.map((x) => [Math.round(x.x), Math.round(x.y), x.aperta ? 1 : 0])),
     S: [stato.punteggio, stato.combo.n, r1(stato.combo.timer), stato.finita ? 1 : 0, stato.vittoria ? 1 : 0,
       stato.negozioAperto ? 1 : 0, m.uccisi, stato.aiutanteInArrivo ? stato.aiutanteInArrivo.id : -1],
@@ -203,7 +205,16 @@ function proxy(vista, riga, squadra) {
 // Copia i dati comuni di un personaggio e ricava gli effetti (colpi, morte)
 function aggiornaPersonaggio(vista, c, riga, nuovo) {
   const mondo = vista.mondo;
-  const [, x, y, verso, mira, arma, rinculo, vita, vitaMax, arm, armMax, morto, tempoMorte, lampo, veleno, comparsa] = riga;
+  const [, x, y, verso, mira, arma, rinculo, vita, vitaMax, arm, armMax, morto, tempoMorte, bit, veleno, comparsa] = riga;
+  const lampo = bit & 1;
+  // festa appena iniziata: trillo e animazione anche qui (la scritta arriva con le istantanee)
+  if (bit & 4 && !c.festaVista && !nuovo) {
+    c.festa = CONFIG.festa.durata;
+    suono('lululu', c);
+  }
+  c.festaVista = !!(bit & 4);
+  c.stordito = bit & 2 ? Math.max(c.stordito || 0, 0.15) : 0;
+  c.mortoEsplosione = !!(bit & 8);
   if (!nuovo) {
     if (arm < c.armatura - 0.05) {
       aggiungiBriciole(mondo, c.x, c.y, 55, '#9fb3c8', 4, 120);
@@ -221,7 +232,7 @@ function aggiornaPersonaggio(vista, c, riga, nuovo) {
       }
     }
     if (morto && !c.morto) {
-      spiaccica(mondo, c, false);
+      spiaccica(mondo, c, !!(bit & 8));
       suono('morte', c);
     }
     if (!morto && c.morto) fumo(mondo, x, y, 20, 8, 1.5);      // rinascita
@@ -431,10 +442,10 @@ export function applicaIstantanea(vista, ist) {
     vista.camera.scossa = Math.max(vista.camera.scossa, 0.25 + vicinanza * 0.75);
   }
   // --- scritte volanti nuove ---
-  for (const [uid, testo, x, y, colore] of ist.X || []) {
+  for (const [uid, testo, x, y, colore, grande] of ist.X || []) {
     if (vista.visti.testi.has(uid)) continue;
     vista.visti.testi.add(uid);
-    aggiungiTesto(mondo, testo, x, y, colore, uid);
+    aggiungiTesto(mondo, testo, x, y, colore, uid, !!grande);
   }
   if (vista.visti.esplosioni.size > 300) vista.visti.esplosioni = new Set([...vista.visti.esplosioni].slice(-100));
   if (vista.visti.testi.size > 300) vista.visti.testi = new Set([...vista.visti.testi].slice(-100));
@@ -502,6 +513,7 @@ export function aggiornaVista(vista, dt, cmd) {
   vista.tempo += dt;
   me.tempo += dt;
   me.lampo = Math.max(0, me.lampo - dt);
+  me.festa = Math.max(0, (me.festa || 0) - dt);
 
   // il mio scarafaggio: si muove subito
   if (!me.morto) {
@@ -525,6 +537,7 @@ export function aggiornaVista(vista, dt, cmd) {
     c.vy = (c.y - oy) / dt;
     c.tempo += dt;
     c.lampo = Math.max(0, c.lampo - dt);
+    c.festa = Math.max(0, (c.festa || 0) - dt);
     c.arma.rinculo = Math.max(0, c.arma.rinculo - dt * 6);
     if (c.morto) { c.tempoMorte += dt; continue; }
     const v = Math.hypot(c.vx, c.vy);

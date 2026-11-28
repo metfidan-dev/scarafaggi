@@ -31,6 +31,7 @@ const log = [];
 const scrivi = (t) => log.push(t);
 window.addEventListener('error', (e) => scrivi('ERRORE: ' + e.message));
 let schermo, stato, input, j1, j2;
+const bot = { campo: null, meta: null, timer: 0, fase: 'vai', piazzataIn: null, segui: null };
 try {
   const q = new URLSearchParams(location.search);
   const durata = +(q.get('t') || 40);
@@ -50,7 +51,6 @@ try {
   const nGiocatori = +(q.get('giocatori') || 1);
   const listaGiocatori = nGiocatori > 1 ? Array.from({ length: nGiocatori }, (_, i) => ({ id: i, nome: `G${i}` })) : null;
   stato = nuovaPartita(q.get('touch') ? { mosso: false, sparato: false } : undefined, profiloProva, modoTane ? 'tane' : 'ondate', listaGiocatori, q.get('mappa') || 'appartamento');
-  const bot = { campo: null, meta: null, timer: 0, fase: 'vai', piazzataIn: null };
   const m = stato.mondo, g = m.giocatore;
   if (q.get('x')) { g.x = +q.get('x'); g.y = +q.get('y'); }
   if (q.get('arma')) g.arma = creaArma(q.get('arma'));
@@ -59,7 +59,7 @@ try {
   if (q.get('posa')) {
     stato.ondate.timer = 9999;
     [[-220, -30, 'teppista'], [230, -20, 'mitragliere'], [-160, 150, 'bombarolo'], [190, 160, 'teppista']]
-      .forEach(([dx, dy, t]) => { const n = creaNemico(t, g.x + dx, g.y + dy); n.comparsa = 1; n.ia.pausa = 0.3; m.nemici.push(n); });
+      .forEach(([dx, dy, t]) => { const n = creaNemico(t, g.x + dx, g.y + dy, +(q.get('ondataRivali') || 1)); n.comparsa = 1; n.ia.pausa = 0.3; m.nemici.push(n); });
   }
   const dt = 1 / 60;
   let armaPrima = g.arma.tipo, ondataPrima = 0, colpiRicevuti = 0, vitaPrima = g.vita, stanzaPrima = '';
@@ -136,7 +136,9 @@ try {
     aggiornaPartita(stato, comandi, dt);
     if (q.get('peso') && i % 30 === 0) {
       const { creaIstantanea } = await import('../js/sincro.js');
-      const peso = JSON.stringify({ t: 'a', a: 'tutti', d: creaIstantanea(stato, new Set()) }).length;
+      const { creaMemoria } = await import('../js/sincro.js');
+      bot.memoria = bot.memoria || creaMemoria();
+      const peso = JSON.stringify({ t: 'a', a: 'tutti', d: creaIstantanea(stato, bot.memoria) }).length;
       bot.pesoMax = Math.max(bot.pesoMax || 0, peso);
       bot.pesoTot = (bot.pesoTot || 0) + peso;
       bot.pesoN = (bot.pesoN || 0) + 1;
@@ -164,7 +166,18 @@ try {
     if (stato.ondate.numero !== ondataPrima) { scrivi(`${stato.tempo.toFixed(1)}s inizia ondata ${stato.ondate.numero} (${stato.ondate.totale} rivali)`); ondataPrima = stato.ondate.numero; }
     if (stato.stanza && stato.stanza.nome !== stanzaPrima) { stanzaPrima = stato.stanza.nome; scrivi(`${stato.tempo.toFixed(1)}s stanza: ${stanzaPrima}`); }
     if (stato.finita && stato.timerFine === 0) scrivi(`${stato.tempo.toFixed(1)}s GIOCATORE MORTO`);
+    // trillo di festa e stordimenti (ferma=festa / ferma=stordito: si ferma lì per la foto)
+    for (const gg of m.giocatori) {
+      if (gg.festa > 0 && !gg.inFestaLog) scrivi(`${stato.tempo.toFixed(1)}s LÜLÜLÜLÜ! (${gg.nome || 'giocatore'})`);
+      gg.inFestaLog = gg.festa > 0;
+    }
+    const storditi = m.nemici.filter((n) => !n.morto && n.stordito > 0).length;
+    if (storditi > (bot.storditi || 0)) scrivi(`${stato.tempo.toFixed(1)}s storditi: ${storditi}`);
+    bot.storditi = storditi;
     aggiornaCamera(stato.camera, g, schermo, dt, m.mappa);
+    if (q.get('ferma') === 'festa' && g.festa > 0 && g.festa < CONFIG.festa.durata - 0.4) break;
+    const stordito = m.nemici.find((n) => !n.morto && n.stordito > 0 && n.stordito < CONFIG.stordimento.durata - 0.3);
+    if (q.get('ferma') === 'stordito' && stordito) { bot.segui = stordito; break; }
   }
   scrivi(`fine: ondata ${stato.ondate.numero} (${stato.ondate.fase}), uccisi ${m.uccisi}, punteggio ${stato.punteggio}, soldi ${g.soldi} (raccolti ${g.soldiRaccolti}), vita ${g.vita.toFixed(0)}/${g.vitaMax}, giubbotto ${g.armatura}, colpi subiti ${colpiRicevuti}, esplosioni ${esplosioni}, granate ${g.granate}, mine ${g.mine} (a terra ${m.mine.length})`);
   if (bot.pesoN) scrivi(`PESO istantanee: media ${Math.round(bot.pesoTot / bot.pesoN)} byte, massimo ${bot.pesoMax} byte (giocatori ${m.giocatori.length})`);
@@ -177,7 +190,7 @@ try {
 const ridisegna = () => {
   try {
     stato.camera.scossa = 0;
-    aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
+    aggiornaCamera(stato.camera, bot.segui || stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
     disegnaScena(schermo, stato, input, j1, j2, { fps: 60, ticks: 60 });
   } catch (e) { scrivi('ECCEZIONE disegno: ' + e.message + '\n' + e.stack); }
 };

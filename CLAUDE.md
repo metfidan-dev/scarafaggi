@@ -46,6 +46,10 @@ Modalità originarie del progetto:
 - Splatter cartoonesco: schizzi di succo giallo/verde, arti che volano, niente sangue realistico o gore crudo.
 - Nessun contenuto offensivo verso gruppi etnici o nazionalità (la tendenza nasce da un insulto riabilitato: qui lo evitiamo del tutto).
 - Video/immagini di riferimento passati dall'utente: solo per tono e stile, mai da copiare.
+- **Trillo "LÜLÜLÜLÜ!" (DECISO con l'utente: è il marchio di questi video, va usato):** è un verso di FESTA
+  dopo un colpo andato a segno (tana chiusa, più rivali fatti fuori da un'esplosione, ondata superata,
+  vittoria). Mai come urlo nel momento in cui si lancia/innesca una bomba, niente valigie/aerei che
+  esplodono: evitare l'accostamento "mediorientale = bomba". Suono sintetizzato, non preso dai video.
 
 ## Stile visivo (dal video di riferimento dell'utente, solo come ispirazione)
 - Scarafaggi antropomorfi IN PIEDI sulle zampe posteriori, gesticolano con quelle anteriori.
@@ -88,6 +92,14 @@ Modalità originarie del progetto:
 - `server-coop/` — server di collegamento del co-op (Node.js, `npm install`, `node server.js`).
 - `web/js/c4.js` — C4: piazzamento, detonazione a distanza a catena, chiusura delle tane, disegno.
 - `web/js/alleati.js` — aiutante "Cugino Rino": ti segue e spara ai rivali per un po'.
+- `web/js/festa.js` — trillo di festa "LÜLÜLÜLÜ!" (`festeggia`, `festeggiaTutti`, `aggiornaFeste`): suono
+  `lululu` in audio.js, bocca spalancata con lingua che vibra e saltelli nel disegno, scritta grande.
+  Pausa minima tra due trilli in `CONFIG.festa`. Nel co-op passa come bit nel campo "lampo" delle istantanee
+  (1 colpito, 2 stordito, 4 festa, 8 morto per esplosione).
+- Stordimento: chi sopravvive a un'esplosione resta `CONFIG.stordimento.durata` s con occhi a spirale e
+  stelline (i rivali intanto non si muovono né sparano); chi muore per un'esplosione ha gli occhi a spirale.
+- Costume "gilet" (disegnoScarafaggio.js): gilet catarifrangente da operaio, ispirato allo short dell'utente.
+  Ce l'hanno lo scavatore (giallo) e una parte dei teppisti (arancione, con cappellino blu).
 - `web/js/partita.js` — TUTTA la logica di una partita (`nuovaPartita()`, `aggiornaPartita(stato, comandi, dt)`),
   indipendente da schermo e input: la usano sia il gioco sia `dev/simulazione.html`.
 - `web/js/ciclo.js` — game loop a passo fisso.
@@ -133,7 +145,8 @@ Modalità originarie del progetto:
 - `web/js/disegnoOggetti.js` — disegno di oggetti, proiettili, granate, esplosioni, particelle.
 - `web/js/render.js` — ordine di disegno: pavimento → elementi ordinati per y (muri compresi) → penombra → interfaccia.
 - `web/dev/simulazione.html` — STRUMENTO DI SVILUPPO: partita accelerata con un bot sulla logica vera
-  (`?t=SECONDI&immortale=1&posa=1&granate=1&touch=1&perf=1&x=..&y=..&arma=..`), stampa gli eventi e
+  (`?t=SECONDI&immortale=1&posa=1&granate=1&touch=1&perf=1&x=..&y=..&arma=..&mappa=..&giocatori=N&peso=1`
+  `&ondataRivali=N&ferma=festa|stordito`), stampa gli eventi e
   disegna il fotogramma finale. Negli screenshot headless il canvas va copiato in un'immagine (la pagina lo
   fa già), altrimenti esce nero; per leggere il log usare `--dump-dom`.
 

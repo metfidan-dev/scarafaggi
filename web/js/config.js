@@ -44,6 +44,11 @@ export const CONFIG = {
   // Il giubbotto (armatura) assorbe i danni prima della vita. Il veleno dello spray lo ignora.
   stimpack: { cura: 8 },
   veleno: { dps: 3, durata: 1.6, ogni: 0.3 },   // danno al secondo, durata, ogni quanto si applica
+  // Chi sopravvive a un'esplosione resta stordito (occhi a spirale, stelline): i rivali non sparano
+  stordimento: { durata: 1.4 },
+  // Trillo di festa "LÜLÜLÜLÜ!" (festa.js): durata dell'animazione, pausa minima tra due trilli,
+  // quanti rivali deve far fuori una sola esplosione per farlo partire, ritardo dopo il botto
+  festa: { durata: 1.5, attesa: 3, uccisiEsplosione: 2, ritardo: 0.45 },
 
   mine: {
     iniziali: 0,
@@ -307,7 +312,8 @@ export const CONFIG = {
         raffica: [1, 2],       // colpi per raffica (min, max)
         pausa: [0.9, 1.7],     // secondi tra le raffiche (min, max)
         soldi: [2, 4],         // monete lasciate (min, max)
-        vestiti: { colori: ['#2e6bd1', '#2f9e5b', '#d1792e'], cappellino: 0.6, occhiali: 0.15 },
+        // gilet: probabilità del gilet catarifrangente da operaio (con cappellino blu)
+        vestiti: { colori: ['#2e6bd1', '#2f9e5b', '#d1792e'], cappellino: 0.6, occhiali: 0.15, gilet: 0.35, coloriGilet: ['#ff8a1e'] },
       },
       mitragliere: {
         arma: 'mitra', vita: 6, velocita: 100,
@@ -322,7 +328,7 @@ export const CONFIG = {
         distanza: 0, raffica: [1, 1], pausa: [1, 1],
         soldi: [5, 8],
         probC4: 0.5,           // spesso lascia una carica di C4
-        vestiti: { colori: ['#8a5a2b', '#b5651d'], cappellino: 0, occhiali: 0, casco: 1 },
+        vestiti: { colori: ['#8a5a2b', '#b5651d'], cappellino: 0, occhiali: 0, casco: 1, gilet: 1, coloriGilet: ['#c8ec2a'] },
       },
       bombarolo: {
         arma: 'lanciarazzi', vita: 5, velocita: 90,

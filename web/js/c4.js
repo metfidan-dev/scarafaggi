@@ -8,6 +8,7 @@ import { suono } from './audio.js';
 import { aggiungiTesto } from './testi.js';
 import { fumo } from './splatter.js';
 import { nuovoUid } from './uid.js';
+import { festeggia } from './festa.js';
 
 export function piazzaC4(mondo, g) {
   if (g.c4 <= 0 || g.attesaC4 > 0) return false;
@@ -48,6 +49,7 @@ export function chiudiTaneVicine(mondo, x, y, autore) {
     aggiungiTesto(mondo, 'TANA CHIUSA!', t.x, t.y, '#9cff8a');
     mondo.taneChiuse.push({ x: t.x, y: t.y, autore });
     suono('vittoria', t);
+    festeggia(mondo, autore, CONFIG.festa.ritardo);
   }
 }
 

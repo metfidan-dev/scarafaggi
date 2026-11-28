@@ -9,6 +9,7 @@ import { creaCampo, calcolaFlusso, cellaLiberaCasuale } from './navigazione.js';
 import { stanzaDi } from './mappa.js';
 import { suono } from './audio.js';
 import { fumo } from './splatter.js';
+import { festeggiaTutti } from './festa.js';
 
 const caso = (a, b) => a + Math.random() * (b - a);
 const mescola = (lista) => lista.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
@@ -92,6 +93,8 @@ export function aggiornaTane(stato, dt) {
     s.vinta = true;
     stato.punteggio += T.bonusVittoria;
     suono('vittoria');
+    for (const g of mondo.giocatori) g.attesaFesta = 0;   // la vittoria si festeggia sempre
+    festeggiaTutti(mondo, 0.9);
     // gli scavatori rimasti scappano (niente tane riaperte dopo la vittoria)
     for (const n of mondo.nemici) {
       if (n.scavo && !n.morto) { n.rimuovi = true; fumo(mondo, n.x, n.y, 20, 8, 1.5); }

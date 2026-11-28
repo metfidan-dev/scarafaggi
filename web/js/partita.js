@@ -38,6 +38,7 @@ import { piazzaC4, detonaC4, aggiornaC4 } from './c4.js';
 import { creaCamera } from './camera.js';
 import { impostaAscoltatore, suono } from './audio.js';
 import { fumo } from './splatter.js';
+import { aggiornaFeste } from './festa.js';
 
 const FERMO = { x: 0, y: 0 };
 const COMANDO_VUOTO = { dir: FERMO, mira: null, fuoco: false };
@@ -178,6 +179,8 @@ function rinasci(mondo, g) {
   g.vx = 0;
   g.vy = 0;
   g.morto = false;
+  g.mortoEsplosione = false;
+  g.stordito = 0;
   g.tempoMorte = 0;
   g.vita = Math.round(g.vitaMax * CONFIG.coop.vitaRinascita);
   g.veleno = 0;
@@ -254,6 +257,7 @@ export function aggiornaPartita(stato, comandi, dt) {
   aggiornaTesti(mondo, dt);
   if (stato.modalita === 'tane') aggiornaTane(stato, dt);
   else aggiornaOndate(stato, dt);
+  aggiornaFeste(mondo, dt);
   contaUccisioni(stato, dt);
   if (faseprima === 'pausa' && stato.ondate.fase === 'combattimento') consegnaAiutante(stato);
 

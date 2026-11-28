@@ -38,10 +38,13 @@ export function colpisci(mondo, c, danno, dx, dy, opz = {}) {
       suono('splat', c);
     }
   }
+  // sopravvissuto a un'esplosione: stordito (occhi a spirale)
+  if (esplosivo && c.vita > 0) c.stordito = CONFIG.stordimento.durata;
   if (c.vita <= 0) {
     c.vita = 0;
     c.morto = true;
     c.tempoMorte = 0;
+    c.mortoEsplosione = esplosivo;             // occhi a spirale invece della X
     spiaccica(mondo, c, esplosivo);
     suono('morte', c);
     if (c.squadra === 'nemici') {

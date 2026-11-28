@@ -5,6 +5,7 @@ import { CONFIG } from './config.js';
 import { creaNemico } from './nemici.js';
 import { lineaLibera } from './collisioni.js';
 import { suono } from './audio.js';
+import { festeggiaTutti } from './festa.js';
 
 export function creaOndate() {
   return {
@@ -100,6 +101,7 @@ export function aggiornaOndate(stato, dt) {
     o.timer = O.attesaNegozio;
     banner(o, `Ondata ${o.numero} superata!`, `+${bonus} punti · si apre il negozio`, 2.5);
     suono('vittoria');
+    festeggiaTutti(mondo, 0.55);
   }
 }
 

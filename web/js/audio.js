@@ -78,6 +78,72 @@ function soffio(dest, t, filtro, f0, f1, durata, vol, q = 1) {
   return s;
 }
 
+// Trillo di festa "lü-lü-lü-lü...": vocina acuta con la lingua che sbatte veloce.
+// Ogni sillaba: "l" (suono chiuso e più basso) che si apre in "ü" (filtro che sale, volume pieno);
+// il tono sale piano durante il trillo e finisce con una "üüü" tenuta che vibra.
+function trillo(dest, t) {
+  const sillabe = 12 + Math.floor(Math.random() * 4);
+  const passo = 0.085;                               // ~12 sillabe al secondo
+  const base = 820 + Math.random() * 120;            // ogni scarafaggio ha la sua voce
+  const coda = 0.4;
+  const fine = t + sillabe * passo + coda;
+
+  const voce = ac.createOscillator();                // corda vocale: ricca di armoniche
+  voce.type = 'sawtooth';
+  const voce2 = ac.createOscillator();               // seconda voce appena stonata: più "viva"
+  voce2.type = 'square';
+  voce2.detune.value = 14;
+  const g2 = ac.createGain();
+  g2.gain.value = 0.35;
+  const bocca = ac.createBiquadFilter();             // la bocca: si apre e si chiude
+  bocca.type = 'lowpass';
+  bocca.Q.value = 5;
+  const formante = ac.createBiquadFilter();          // timbro nasale della "ü"
+  formante.type = 'peaking';
+  formante.frequency.value = 2200;
+  formante.gain.value = 9;
+  formante.Q.value = 2;
+  const vol = ac.createGain();
+  vol.gain.setValueAtTime(0.0001, t);
+
+  voce.connect(bocca);
+  voce2.connect(g2).connect(bocca);
+  bocca.connect(formante).connect(vol).connect(dest);
+
+  for (let i = 0; i < sillabe; i++) {
+    const ti = t + i * passo;
+    const f = base * (1 + (i / sillabe) * 0.12);     // sale piano
+    for (const o of [voce, voce2]) {
+      o.frequency.setValueAtTime(f * 0.9, ti);       // "l": attacco un po' più basso
+      o.frequency.linearRampToValueAtTime(f, ti + passo * 0.35);
+    }
+    bocca.frequency.setValueAtTime(900, ti);
+    bocca.frequency.linearRampToValueAtTime(3600, ti + passo * 0.3);
+    bocca.frequency.linearRampToValueAtTime(1600, ti + passo);
+    vol.gain.setValueAtTime(0.05, ti);
+    vol.gain.linearRampToValueAtTime(0.22, ti + passo * 0.25);
+    vol.gain.linearRampToValueAtTime(0.12, ti + passo * 0.9);
+  }
+  // coda tenuta, con vibrato, che cala alla fine
+  const tc = t + sillabe * passo;
+  const fc = base * 1.14;
+  for (const o of [voce, voce2]) {
+    o.frequency.setValueAtTime(fc, tc);
+    for (let k = 0; k < 6; k++) o.frequency.linearRampToValueAtTime(fc * (k % 2 ? 1.03 : 0.97), tc + (k + 1) * (coda / 7));
+    o.frequency.linearRampToValueAtTime(fc * 0.8, fine);
+  }
+  bocca.frequency.setValueAtTime(3400, tc);
+  vol.gain.setValueAtTime(0.2, tc);
+  vol.gain.linearRampToValueAtTime(0.16, tc + coda * 0.6);
+  vol.gain.exponentialRampToValueAtTime(0.001, fine);
+
+  voce.start(t);
+  voce2.start(t);
+  voce.stop(fine + 0.02);
+  voce2.stop(fine + 0.02);
+  return [voce2, voce];
+}
+
 // ---- ricette ----
 const RICETTE = {
   fionda: (d, t) => [tono(d, t, 'triangle', 900, 300, 0.08, 0.25), soffio(d, t, 'highpass', 2500, 1500, 0.05, 0.15)],
@@ -120,6 +186,7 @@ const RICETTE = {
     tono(d, t + 0.2, 'sawtooth', 660, 880, 0.18, 0.08),
   ],
   pala: (d, t) => [soffio(d, t, 'bandpass', 1400, 600, 0.12, 0.4, 2)],
+  lululu: (d, t) => trillo(d, t),
   vittoria: (d, t) => [
     tono(d, t, 'triangle', 784, 784, 0.12, 0.18),
     tono(d, t + 0.12, 'triangle', 988, 988, 0.12, 0.18),
