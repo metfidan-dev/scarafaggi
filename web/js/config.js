@@ -48,7 +48,7 @@ export const CONFIG = {
   stordimento: { durata: 1.4 },
   // Trillo di festa "LÜLÜLÜLÜ!" (festa.js): durata dell'animazione, pausa minima tra due trilli,
   // quanti rivali deve far fuori una sola esplosione per farlo partire, ritardo dopo il botto
-  festa: { durata: 1.5, attesa: 3, uccisiEsplosione: 2, ritardo: 0.45 },
+  festa: { durata: 1.15, attesa: 3, uccisiEsplosione: 2, ritardo: 0.45 },
 
   mine: {
     iniziali: 0,

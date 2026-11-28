@@ -33,6 +33,6 @@ export function aggiornaFeste(mondo, dt) {
     g.festa = CONFIG.festa.durata;
     suono('lululu', g);
     // di lato alla testa, come un fumetto (sopra c'è spesso il banner dell'ondata)
-    aggiungiTesto(mondo, 'LÜLÜLÜLÜ!', g.x + (g.verso || 1) * 75, g.y, '#ffe14d', undefined, true);
+    aggiungiTesto(mondo, 'LÜLÜLÜÜÜ!', g.x + (g.verso || 1) * 75, g.y, '#ffe14d', undefined, true);
   }
 }

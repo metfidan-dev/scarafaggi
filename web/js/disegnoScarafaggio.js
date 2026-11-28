@@ -419,13 +419,23 @@ function testa(ctx, s, by) {
   // bocca con un dente solo, storto (da morto: lingua di fuori)
   const my = hy + 9;
   if (festa) {
-    // LÜLÜLÜ: bocca spalancata e lingua che sbatte su e giù velocissima
+    // LÜ-LÜ-LÜÜÜ: prima bocca aperta con la lingua che batte (~8 volte al secondo, come le sillabe),
+    // poi la bocca si stringe a "ü" per la nota tenuta
+    const trascorso = CONFIG.festa.durata - s.festa;
     ctx.fillStyle = '#2a0f06';
-    ellisse(ctx, hx + 1, my + 1.5, 6.5, 5);
-    ctx.fill();
-    ctx.fillStyle = '#e0727a';
-    ellisse(ctx, hx + 1, my + 1 + Math.sin(s.tempo * 75) * 2.2, 3.2, 2);
-    ctx.fill();
+    if (trascorso < 0.48) {
+      ellisse(ctx, hx + 1, my + 1.5, 6.5, 5);
+      ctx.fill();
+      ctx.fillStyle = '#e0727a';
+      ellisse(ctx, hx + 1, my + 1 - Math.abs(Math.sin(trascorso * Math.PI * 8.3)) * 3, 3.2, 2);
+      ctx.fill();
+    } else {
+      ellisse(ctx, hx + 1, my + 2, 4, 4.8);
+      ctx.fill();
+      ctx.strokeStyle = COL.corpoOmbra;                  // labbra a cerchio
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
     ctx.fillStyle = COL.occhio;                          // il dentino resta in vista
     ctx.fillRect(hx - 2, my - 3.5, 3.6, 3.5);
   } else {

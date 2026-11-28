@@ -50,6 +50,9 @@ Modalità originarie del progetto:
   dopo un colpo andato a segno (tana chiusa, più rivali fatti fuori da un'esplosione, ondata superata,
   vittoria). Mai come urlo nel momento in cui si lancia/innesca una bomba, niente valigie/aerei che
   esplodono: evitare l'accostamento "mediorientale = bomba". Suono sintetizzato, non preso dai video.
+  Deve suonare COME NEI VIDEO (correzione dell'utente), NON come il trillo acuto e velocissimo delle donne:
+  voce ~450-500 Hz, 3-4 "lü" lenti (~8 al secondo, arco del tono + colpo di lingua), poi "üüüü" tenuta
+  ~0,35 s a ~395 Hz che cala alla fine; ~1 s in tutto (profilo misurato sullo short, vedi `trillo()` in audio.js).
 
 ## Stile visivo (dal video di riferimento dell'utente, solo come ispirazione)
 - Scarafaggi antropomorfi IN PIEDI sulle zampe posteriori, gesticolano con quelle anteriori.
