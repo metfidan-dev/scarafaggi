@@ -52,6 +52,9 @@ export function connetti(url) {
   return {
     pronto,
     invia: (msg) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg)); },
+    // messaggi veloci già pronti (vedi protocollo in server-coop/server.js)
+    agliOspiti: (dest, d) => { if (ws.readyState === WebSocket.OPEN) ws.send(`A${dest}|${JSON.stringify({ t: 'd', d })}`); },
+    allHost: (d) => { if (ws.readyState === WebSocket.OPEN) ws.send(`H${JSON.stringify(d)}`); },
     chiudi: () => { chiusoDaMe = true; ws.close(); },
     suMessaggio: (fn) => { alMessaggio = fn; },
     suChiusura: (fn) => { allaChiusura = fn; },

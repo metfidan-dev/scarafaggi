@@ -95,8 +95,9 @@ export const CONFIG = {
     server: 'wss://scarafaggi-coop.onrender.com',
     portaLocale: 8560,
     maxGiocatori: 5,           // tu + 4 amici
-    istantaneeAlSecondo: 15,   // quante volte al secondo l'host manda la situazione
-    inputAlSecondo: 20,        // quante volte al secondo gli ospiti mandano i comandi
+    istantaneeAlSecondo: 10,   // quante volte al secondo l'host manda la situazione
+    inputAlSecondo: 15,        // quante volte al secondo gli ospiti mandano i comandi
+    ripasso: 1.5,              // le parti che cambiano poco si rimandano comunque ogni tot secondi
     rinascita: 8,              // secondi da morto prima di rinascere accanto a un compagno
     vitaRinascita: 0.6,        // si rinasce con questa frazione della vita
     attesaNegozio: 40,         // ondate: secondi massimi di negozio se qualcuno non preme "pronto"

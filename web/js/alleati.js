@@ -42,7 +42,7 @@ function decidi(a, mondo, dt) {
 
   // il rivale visibile più vicino
   let bersaglio = null;
-  let dMin = CONFIG.visione.raggio;
+  let dMin = mondo.mappa.ambiente.raggio;
   for (const n of mondo.nemici) {
     if (n.morto || n.comparsa < 1) continue;
     const d = Math.hypot(n.x - a.x, n.y - a.y);

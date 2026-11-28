@@ -141,7 +141,7 @@ function decidi(n, mondo, dt) {
   const uy = dy / d;
 
   // Ti vede? (stessa distanza della tua vista e nessun muro in mezzo)
-  const vede = d < CONFIG.visione.raggio && lineaLibera(n.x, n.y, b.x, b.y, mondo.mappa.muri);
+  const vede = d < mondo.mappa.ambiente.raggio && lineaLibera(n.x, n.y, b.x, b.y, mondo.mappa.muri);
   if (!vede) {
     ia.vedeva = false;
     ia.colpi = 0;

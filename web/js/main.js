@@ -21,7 +21,7 @@ import { creaInterfaccia } from './interfaccia.js';
 import { disegnaScena } from './render.js';
 import { indirizzoServer, svegliaServer, connetti } from './rete.js';
 import {
-  creaIstantanea, leggiComando, consumaComando, creaVista, applicaIstantanea, aggiornaVista, preparaInput,
+  creaIstantanea, creaMemoria, azzeraMemoria, leggiComando, consumaComando, creaVista, applicaIstantanea, aggiornaVista, preparaInput,
 } from './sincro.js';
 
 const schermo = creaSchermo(document.getElementById('gioco'));
@@ -36,15 +36,15 @@ window.addEventListener('keydown', sbloccaAudio);
 const profilo = caricaProfilo();
 // Suggerimenti sui comandi: una volta imparati non tornano, nemmeno dopo il riavvio
 const aiuti = { mosso: false, sparato: false };
-let stato = nuovaPartita(aiuti, profilo, profilo.modalita);    // sullo sfondo del menu si vede già la casa
+let stato = nuovaPartita(aiuti, profilo, profilo.modalita, null, profilo.mappa);    // sullo sfondo del menu si vede già la casa
 let modalita = 'menu';
 let ruolo = 'solo';
 let rete = null;
 let lobby = null;            // { codice, mioId, modalita, giocatori: [{ id, nome, profilo }] }
 let tempoFine = 0;
 let fineMostrata = false;
-// host: ultimi comandi degli ospiti, costumi già mandati, chi è pronto al negozio
-const host = { comandi: {}, costumi: new Set(), timerIst: 0, timerCostumi: 0, pronti: new Set(), timerNegozio: 0, negozioMostrato: false };
+// host: ultimi comandi degli ospiti, memoria delle istantanee (cosa è già stato mandato), chi è pronto al negozio
+const host = { comandi: {}, memoria: creaMemoria(), timerIst: 0, pronti: new Set(), timerNegozio: 0, negozioMostrato: false };
 // ospite: invio dei comandi e azioni "una tantum" accumulate tra un invio e l'altro
 const ospite = { timerInput: 0, azioni: {}, prontoInviato: false, timerNegozioUi: 0 };
 
@@ -60,6 +60,19 @@ const ui = creaInterfaccia(document.getElementById('interfaccia'), {
   entraCoop: (codice, nome) => collegati(() => rete.invia({ t: 'entra', codice, dati: { nome, profilo: datiProfilo() } })),
   iniziaCoop: () => iniziaCoop(),
   esciCoop: () => tornaAlMenu(),
+  // nel menu: cambiando ambiente, sullo sfondo si vede subito quello nuovo
+  anteprima: (id) => {
+    stato = nuovaPartita(aiuti, profilo, profilo.modalita, null, id);
+    aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
+    ui.imposta(profilo, stato);
+  },
+  mappaCoop: (id) => {
+    lobby.mappa = id;
+    profilo.mappa = id;
+    salvaProfilo(profilo);
+    inviaLobby();
+    mostraLobby();
+  },
   modalitaCoop: (id) => {
     lobby.modalita = id;
     profilo.modalita = id;
@@ -75,7 +88,7 @@ if (stanzaInvito) ui.mostra('coop', { codice: stanzaInvito.toUpperCase().slice(0
 else ui.mostra('menu');
 
 function avviaPartita() {
-  stato = nuovaPartita(aiuti, profilo, profilo.modalita);
+  stato = nuovaPartita(aiuti, profilo, profilo.modalita, null, profilo.mappa);
   aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
   ui.imposta(profilo, stato);
   ui.chiudi();
@@ -88,7 +101,7 @@ function tornaAlMenu(errore) {
   if (rete) { rete.chiudi(); rete = null; }
   ruolo = 'solo';
   lobby = null;
-  stato = nuovaPartita(aiuti, profilo, profilo.modalita);
+  stato = nuovaPartita(aiuti, profilo, profilo.modalita, null, profilo.mappa);
   aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
   ui.imposta(profilo, stato);
   modalita = 'menu';
@@ -189,21 +202,21 @@ function mostraLobby() {
 
 function inviaLobby() {
   if (ruolo !== 'host') return;
-  rete.invia({ t: 'a', a: 'tutti', d: { k: 'lobby', codice: lobby.codice, modalita: lobby.modalita, giocatori: lobby.giocatori.map(({ id, nome }) => ({ id, nome })) } });
+  rete.invia({ t: 'a', a: 'tutti', d: { k: 'lobby', codice: lobby.codice, modalita: lobby.modalita, mappa: lobby.mappa, giocatori: lobby.giocatori.map(({ id, nome }) => ({ id, nome })) } });
 }
 
 const partitaInCorso = () => ruolo === 'host' && stato.coop && ['gioco', 'pausa', 'negozio'].includes(modalita);
 const infoGiocatori = () => stato.mondo.giocatori.map((g) => ({ id: g.id, nome: g.nome, indice: g.indice }));
 
 function inviaInizio(a = 'tutti') {
-  rete.invia({ t: 'a', a, d: { k: 'inizia', modalita: stato.modalita, giocatori: infoGiocatori() } });
+  rete.invia({ t: 'a', a, d: { k: 'inizia', modalita: stato.modalita, mappa: stato.mondo.mappa.id, giocatori: infoGiocatori() } });
 }
 
 function iniziaCoop() {
   stato = nuovaPartita(aiuti, profilo, lobby.modalita,
-    lobby.giocatori.map((g) => ({ id: g.id, nome: g.nome, profilo: g.id === 0 ? profilo : g.profilo })));
+    lobby.giocatori.map((g) => ({ id: g.id, nome: g.nome, profilo: g.id === 0 ? profilo : g.profilo })), lobby.mappa);
   host.comandi = {};
-  host.costumi.clear();
+  azzeraMemoria(host.memoria);
   host.pronti.clear();
   host.timerIst = 0;
   host.negozioMostrato = false;
@@ -217,7 +230,7 @@ function iniziaCoop() {
 }
 
 function avviaVista(d) {
-  stato = creaVista(d.modalita, lobby.mioId, d.giocatori);
+  stato = creaVista(d.modalita, lobby.mioId, d.giocatori, d.mappa);
   ospite.azioni = {};
   ospite.prontoInviato = false;
   fineMostrata = false;
@@ -231,7 +244,7 @@ function avviaVista(d) {
 function gestisciMessaggio(m) {
   if (m.t === 'creata') {
     ruolo = 'host';
-    lobby = { codice: m.codice, mioId: 0, modalita: profilo.modalita, giocatori: [{ id: 0, nome: profilo.nome || 'Host', profilo: datiProfilo() }] };
+    lobby = { codice: m.codice, mioId: 0, modalita: profilo.modalita, mappa: profilo.mappa, giocatori: [{ id: 0, nome: profilo.nome || 'Host', profilo: datiProfilo() }] };
     mostraLobby();
   } else if (m.t === 'entrato') {
     ruolo = 'ospite';
@@ -247,7 +260,7 @@ function gestisciMessaggio(m) {
     inviaLobby();
     if (partitaInCorso()) {
       aggiungiGiocatore(stato, info);
-      host.costumi.clear();                                   // così riceve anche i costumi di chi c'è già
+      azzeraMemoria(host.memoria);                            // così il nuovo arrivato riceve tutto
       inviaInizio(m.id);
     } else if (modalita === 'lobby') {
       mostraLobby();
@@ -269,7 +282,7 @@ function gestisciMessaggio(m) {
       } else if (d.k === 'pronto') host.pronti.add(m.da);
     } else if (ruolo === 'ospite') {
       if (d.k === 'lobby') {
-        lobby = { ...lobby, codice: d.codice, modalita: d.modalita, giocatori: d.giocatori };
+        lobby = { ...lobby, codice: d.codice, modalita: d.modalita, mappa: d.mappa, giocatori: d.giocatori };
         if (modalita === 'lobby') mostraLobby();
       } else if (d.k === 'inizia') {
         avviaVista(d);
@@ -425,11 +438,9 @@ function aggiornaHostOSolo(dt, cmd) {
   }
   // istantanee agli ospiti
   host.timerIst += dt;
-  host.timerCostumi += dt;
-  if (host.timerCostumi > 5) { host.timerCostumi = 0; host.costumi.clear(); }
   if (host.timerIst >= 1 / CONFIG.coop.istantaneeAlSecondo && rete) {
     host.timerIst = 0;
-    rete.invia({ t: 'a', a: 'tutti', d: creaIstantanea(stato, host.costumi) });
+    rete.agliOspiti('tutti', creaIstantanea(stato, host.memoria));
   }
   // negozio tra le ondate nel co-op: si riparte quando tutti sono pronti (o dopo un po')
   if (stato.negozioAperto) {
@@ -457,7 +468,7 @@ function aggiornaOspite(dt, cmd) {
   ospite.timerInput += dt;
   if (ospite.timerInput >= 1 / CONFIG.coop.inputAlSecondo && rete) {
     ospite.timerInput = 0;
-    rete.invia({ t: 'h', d: preparaInput(stato, { ...cmd, ...ospite.azioni }) });
+    rete.allHost(preparaInput(stato, { ...cmd, ...ospite.azioni }));
     ospite.azioni = {};
   }
   // negozio tra le ondate: si apre per tutti, si chiude quando l'host riparte

@@ -10,6 +10,7 @@ function vuoto() {
     armiSbloccate: ['fionda'],
     armaIniziale: 'fionda',
     modalita: 'ondate',                      // ultima modalità scelta nel menu
+    mappa: 'appartamento',                   // ultimo ambiente scelto
     record: { punteggio: 0, ondata: 0, uccisi: 0 },
     recordTane: { punteggio: 0, vittorie: 0, tempoMigliore: 0 },
     partite: 0,

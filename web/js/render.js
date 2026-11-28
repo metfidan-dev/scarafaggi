@@ -12,6 +12,7 @@ import {
 } from './disegnoOggetti.js';
 import { disegnaPezzoMuro, disegnaTana, disegnaScavo } from './disegnoMappa.js';
 import { disegnaCarica } from './c4.js';
+import { disegnaDecorazioniTerra, disegnaDecorazioniAria } from './decorazioni.js';
 import { disegnaBottino } from './bottino.js';
 import { disegnaTesti } from './testi.js';
 import { disegnaJoystick } from './joystick.js';
@@ -60,6 +61,7 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
     if (!s || n.morto || s.progresso <= 0 || !inquadrato(s.x, s.y) || !visibile(s.x, s.y)) continue;
     disegnaScavo(ctx, s.x, s.y, Math.min(1, s.progresso / CONFIG.tane.scavatore.durataScavo), stato.tempo);
   }
+  disegnaDecorazioniTerra(ctx, mappa, stato.tempo, inquadrato);
 
   // vista 3/4: tutto ciò che sta sul pavimento si disegna dal fondo verso la camera
   const el = [];
@@ -89,6 +91,7 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
   for (const q of mondo.particelle) if (inquadrato(q.x, q.y) && visibile(q.x, q.y)) el.push({ y: q.y, d: () => disegnaParticella(ctx, q) });
   el.sort((a, b) => a.y - b.y);
   for (const e of el) e.d();
+  disegnaDecorazioniAria(ctx, mappa, stato.tempo, inquadrato);
 
   // lampi delle esplosioni, barre vita dei rivali feriti, scritte volanti
   const espVisibili = mondo.esplosioni.filter((e) => inquadrato(e.x, e.y) && visibile(e.x, e.y));

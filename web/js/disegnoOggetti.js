@@ -70,6 +70,100 @@ export function disegnaOstacolo(ctx, o, tempo) {
     s.addColorStop(1, 'rgba(20, 12, 6, 0)');
     ctx.fillStyle = s;
     ctx.fillRect(-o.r * 1.5, -o.altezza - 60, o.r * 3, 70);
+  } else if (o.tipo === 'botte') {
+    // botte di vino: doghe di legno e cerchi di ferro, la cima si perde nel buio
+    cilindro(ctx, o.r, o.altezza, '#8a5a2e', '#5a3818', '#6e4522', o.r * 0.92);
+    ctx.strokeStyle = 'rgba(50, 30, 12, 0.5)';
+    ctx.lineWidth = 1.5;
+    for (let x = -o.r + 12; x < o.r; x += 14) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x * 0.92, -o.altezza);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#3d4148';
+    ctx.lineWidth = 5;
+    for (const h of [18, o.altezza - 25]) {
+      ctx.beginPath();
+      ctx.ellipse(0, -h, o.r * (1 - 0.08 * h / o.altezza), o.r * K, 0, 0, Math.PI);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(110, 20, 40, 0.5)';                     // goccia di vino dal rubinetto
+    ctx.beginPath();
+    ctx.ellipse(10, 6, 14, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (o.tipo === 'sacco') {
+    // sacco di farina afflosciato
+    ctx.fillStyle = '#efe6d2';
+    ctx.strokeStyle = 'rgba(120, 100, 70, 0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-o.r, 0);
+    ctx.quadraticCurveTo(-o.r * 1.1, -o.altezza * 0.8, -o.r * 0.4, -o.altezza);
+    ctx.quadraticCurveTo(0, -o.altezza * 1.15, o.r * 0.4, -o.altezza);
+    ctx.quadraticCurveTo(o.r * 1.1, -o.altezza * 0.8, o.r, 0);
+    ctx.quadraticCurveTo(0, o.r * K, -o.r, 0);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(160, 40, 30, 0.75)';
+    ctx.font = '900 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('FARINA', 0, -o.altezza * 0.45);
+    ctx.fillStyle = 'rgba(250, 248, 240, 0.6)';
+    ctx.beginPath();
+    ctx.ellipse(o.r * 0.6, 4, 18, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (o.tipo === 'bidone') {
+    cilindro(ctx, o.r, o.altezza, '#7d858d', '#4a5056', '#9aa1a9', o.r * 1.04);
+    ctx.strokeStyle = 'rgba(30, 30, 30, 0.35)';
+    ctx.lineWidth = 2;
+    for (const h of [25, 55, 85]) {
+      ctx.beginPath();
+      ctx.ellipse(0, -h, o.r, o.r * K, 0, 0, Math.PI);
+      ctx.stroke();
+    }
+  } else if (o.tipo === 'bottiglia') {
+    // bottiglia di vetro verde: alta e stretta, si vede solo la parte bassa
+    cilindro(ctx, o.r, o.altezza, '#2f6b2a', '#1d4419', '#3d8a36');
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fillRect(-o.r * 0.55, -o.altezza + 14, 4, o.altezza - 24);
+    ctx.fillStyle = '#efe6d2';                                     // etichetta
+    ctx.fillRect(-o.r, -60, o.r * 2, 24);
+  } else if (o.tipo === 'ruota') {
+    // ruota dell'auto vista di fronte: battistrada e cerchione
+    ctx.fillStyle = '#1d1d1f';
+    ctx.beginPath();
+    ctx.roundRect(-o.r, -o.altezza, o.r * 2, o.altezza, 18);
+    ctx.fill();
+    ctx.strokeStyle = '#3a3a3e';
+    ctx.lineWidth = 3;
+    for (let y = -o.altezza + 12; y < -6; y += 14) {
+      ctx.beginPath();
+      ctx.moveTo(-o.r + 4, y);
+      ctx.lineTo(o.r - 4, y + 6);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#9aa1a9';
+    ctx.beginPath();
+    ctx.ellipse(0, -o.altezza / 2, o.r * 0.45, o.altezza * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const s = ctx.createLinearGradient(0, -o.altezza, 0, -o.altezza + 50);   // sale nel buio sotto l'auto
+    s.addColorStop(0, 'rgba(10, 10, 12, 1)');
+    s.addColorStop(1, 'rgba(10, 10, 12, 0)');
+    ctx.fillStyle = s;
+    ctx.fillRect(-o.r - 1, -o.altezza, o.r * 2 + 2, 50);
+  } else if (o.tipo === 'barattolo') {
+    cilindro(ctx, o.r, o.altezza, '#c9ccd1', '#80858d', '#5a5f68');
+    ctx.fillStyle = '#d9534f';                                     // etichetta e colata di vernice
+    ctx.fillRect(-o.r, -o.altezza * 0.75, o.r * 2, o.altezza * 0.45);
+    ctx.fillStyle = '#2e6bd1';
+    ctx.beginPath();
+    ctx.roundRect(o.r * 0.2, -o.altezza, 8, o.altezza * 0.6, 4);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(o.r * 0.35, 4, 16, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
   } else if (o.tipo === 'calzino') {
     // calzino perso a righe, afflosciato
     ctx.fillStyle = '#e9e4da';

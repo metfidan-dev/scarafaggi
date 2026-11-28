@@ -10,6 +10,7 @@ import { disegnaStimpack, disegnaFormaGranata, disegnaIconaMina } from './disegn
 import { creaScarafaggio } from './scarafaggio.js';
 import { disegnaScarafaggio } from './disegnoScarafaggio.js';
 import { disegnaIconaC4 } from './c4.js';
+import { ELENCO_MAPPE } from './mappa.js';
 
 const MODALITA = {
   ondate: { nome: 'Ondate', spiega: 'resisti a ondate sempre più toste; negozio tra un\'ondata e l\'altra' },
@@ -132,6 +133,19 @@ export function creaInterfaccia(radice, azioni) {
     corrente = null;
   }
 
+  // chip per scegliere l'ambiente + la sua descrizione
+  function sceltaAmbiente(attuale, scegli) {
+    const box = el('div', '');
+    const riga = el('div', 'scelta');
+    riga.append(el('span', 'etichetta', 'Ambiente:'));
+    for (const m of ELENCO_MAPPE) {
+      riga.append(bottone(m.nome, () => scegli(m.id), `chip ${attuale === m.id ? 'scelto' : ''}`));
+    }
+    const desc = ELENCO_MAPPE.find((m) => m.id === attuale)?.descrizione || '';
+    box.append(riga, el('p', 'sottotitolo', desc));
+    return box;
+  }
+
   function rigaAudio() {
     return bottone(audioAttivo() ? '🔊 Audio sì' : '🔇 Audio no', () => { alternaAudio(); ridisegna(); }, 'piccolo');
   }
@@ -155,6 +169,14 @@ export function creaInterfaccia(radice, azioni) {
       }, `chip ${profilo.modalita === id ? 'scelto' : ''}`));
     }
     s.append(sceltaModo, el('p', 'sottotitolo', MODALITA[profilo.modalita].spiega));
+
+    // scelta dell'ambiente
+    s.append(sceltaAmbiente(profilo.mappa, (id) => {
+      profilo.mappa = id;
+      salvaProfilo(profilo);
+      azioni.anteprima?.(id);
+      ridisegna();
+    }));
 
     const info = el('div', 'info');
     if (profilo.modalita === 'tane') {
@@ -341,12 +363,13 @@ export function creaInterfaccia(radice, azioni) {
       for (const [id, m] of Object.entries(MODALITA)) {
         sceltaModo.append(bottone(m.nome, () => azioni.modalitaCoop(id), `chip ${dati.modalita === id ? 'scelto' : ''}`));
       }
-      s.append(sceltaModo);
+      s.append(sceltaModo, sceltaAmbiente(dati.mappa || 'appartamento', (id) => azioni.mappaCoop(id)));
       const a = el('div', 'azioni colonna');
       a.append(bottone('▶ INIZIA', azioni.iniziaCoop, 'grande'), bottone('🚪 Chiudi la partita', azioni.esciCoop));
       s.append(a);
     } else {
-      s.append(el('p', 'sottotitolo', `Modalità: ${MODALITA[dati.modalita]?.nome || ''} · aspetta che chi ha creato la partita la faccia iniziare…`));
+      const ambiente = ELENCO_MAPPE.find((m) => m.id === dati.mappa)?.nome || '';
+      s.append(el('p', 'sottotitolo', `Modalità: ${MODALITA[dati.modalita]?.nome || ''} · Ambiente: ${ambiente} · aspetta che chi ha creato la partita la faccia iniziare…`));
       const a = el('div', 'azioni');
       a.append(bottone('🚪 Esci', azioni.esciCoop));
       s.append(a);

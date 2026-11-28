@@ -34,18 +34,38 @@ const daAngolo = (a) => (a === null ? null : { x: Math.cos(a / 100), y: Math.sin
 // HOST
 // =====================================================================================
 
-// costumi: Set di uid di cui l'host ha già mandato costume e nome (si azzera ogni tanto per chi arriva dopo)
-export function creaIstantanea(stato, costumi) {
+// Memoria dell'host per alleggerire le istantanee: costumi già mandati e ultime versioni delle
+// parti che cambiano poco (si azzera quando arriva qualcuno, così riceve tutto)
+export function creaMemoria() {
+  return { costumi: new Set(), ultimi: new Map(), quando: new Map() };
+}
+
+export function azzeraMemoria(memoria) {
+  memoria.costumi.clear();
+  memoria.ultimi.clear();
+  memoria.quando.clear();
+}
+
+export function creaIstantanea(stato, memoria) {
   const m = stato.mondo;
   const C = {};
   const segna = (c) => {
-    if (costumi.has(c.uid)) return;
-    costumi.add(c.uid);
+    if (memoria.costumi.has(c.uid)) return;
+    memoria.costumi.add(c.uid);
     C[c.uid] = { c: c.costume, n: c.nome || null };
+  };
+  // le parti lente vanno solo se sono cambiate (o ogni tanto, per sicurezza)
+  const seCambia = (campo, valore) => {
+    const testo = JSON.stringify(valore);
+    const ultimo = memoria.quando.get(campo) ?? -Infinity;
+    if (memoria.ultimi.get(campo) === testo && stato.tempo - ultimo < CONFIG.coop.ripasso) return undefined;
+    memoria.ultimi.set(campo, testo);
+    memoria.quando.set(campo, stato.tempo);
+    return valore;
   };
   const pers = (c) => {
     segna(c);
-    return [c.uid, r1(c.x), r1(c.y), c.verso, angolo(c.mira), ARMI.indexOf(c.arma.tipo), r1(c.arma.rinculo),
+    return [c.uid, Math.round(c.x), Math.round(c.y), c.verso, angolo(c.mira), ARMI.indexOf(c.arma.tipo), r1(c.arma.rinculo),
       r1(c.vita), c.vitaMax, r1(c.armatura), c.armaturaMax, c.morto ? 1 : 0, r1(c.tempoMorte),
       c.lampo > 0 ? 1 : 0, c.veleno > 0 ? 1 : 0, r1(c.comparsa)];
   };
@@ -53,28 +73,33 @@ export function creaIstantanea(stato, costumi) {
   const t = stato.tane;
   return {
     k: 'i',
+    tt: r2(stato.tempo),
     G: m.giocatori.map((g) => [...pers(g), g.id, Number.isFinite(g.arma.colpi) ? g.arma.colpi : -1,
       g.granate, g.mine, g.c4, g.soldi, g.soldiRaccolti,
       g.armaVicina ? ARMI.indexOf(g.armaVicina.arma) : -1, g.vicinoFrigo ? 1 : 0,
       r1(g.attesaGranata), r1(g.attesaMina), r1(g.attesaC4), g.ack || 0]),
     N: m.nemici.map((n) => [...pers(n), NEMICI.indexOf(n.tipoNemico),
-      n.scavo ? [r1(n.scavo.x), r1(n.scavo.y), r1(n.scavo.progresso)] : 0]),
+      n.scavo ? [Math.round(n.scavo.x), Math.round(n.scavo.y), r1(n.scavo.progresso)] : 0]),
     A: m.alleati.map((a) => [...pers(a), r1(a.alleato.scadenza), a.alleato.durata]),
-    P: m.proiettili.map((p) => [p.uid, PROIETTILI.indexOf(p.tipo), r1(p.x), r1(p.y), r1(p.h),
-      Math.round(p.vx), Math.round(p.vy), p.tipo === 'nube' ? r2(p.vita / p.durata) : 0, p.tiratore?.uid || 0]),
-    B: m.bottino.map((b) => [b.uid, BOTTINO.indexOf(b.tipo), r1(b.x), r1(b.y), r1(b.h), b.arma ? ARMI.indexOf(b.arma) : -1, r1(b.vita)]),
-    GR: m.granate.map((b) => [b.uid, r1(b.x), r1(b.y), r1(b.h), r1(b.miccia), r1(b.rot)]),
-    MI: m.mine.map((x) => [x.uid, r1(x.x), r1(x.y), x.armamento > 0 ? 0 : 1, x.innesco !== undefined ? 1 : 0]),
-    CA: m.cariche.map((x) => [x.uid, r1(x.x), r1(x.y), x.autore?.id ?? -1, x.detonazione !== undefined ? 1 : 0]),
-    E: m.esplosioni.map((e) => [e.uid, r1(e.x), r1(e.y), e.raggio, r2(e.vita)]),
-    X: m.testi.filter((x) => x.vita > x.durata - 0.4).map((x) => [x.uid, x.testo, r1(x.x), r1(x.y), x.colore]),
-    T: m.tane.map((x) => [r1(x.x), r1(x.y), x.aperta ? 1 : 0]),
+    P: m.proiettili.map((p) => [p.uid, PROIETTILI.indexOf(p.tipo), Math.round(p.x), Math.round(p.y), Math.round(p.h),
+      Math.round(p.vx), Math.round(p.vy), p.tipo === 'nube' ? r1(p.vita / p.durata) : 0, p.tiratore?.uid || 0]),
+    B: seCambia('B', m.bottino.map((b) => [b.uid, BOTTINO.indexOf(b.tipo), Math.round(b.x), Math.round(b.y), Math.round(b.h), b.arma ? ARMI.indexOf(b.arma) : -1, Math.round(b.vita)])),
+    // granate in volo: sempre; quando non ce ne sono più si manda una volta la lista vuota
+    GR: m.granate.length
+      ? (memoria.ultimi.delete('GR'), m.granate.map((b) => [b.uid, Math.round(b.x), Math.round(b.y), Math.round(b.h), r1(b.miccia), r1(b.rot)]))
+      : seCambia('GR', []),
+    MI: seCambia('MI', m.mine.map((x) => [x.uid, Math.round(x.x), Math.round(x.y), x.armamento > 0 ? 0 : 1, x.innesco !== undefined ? 1 : 0])),
+    CA: seCambia('CA', m.cariche.map((x) => [x.uid, Math.round(x.x), Math.round(x.y), x.autore?.id ?? -1, x.detonazione !== undefined ? 1 : 0])),
+    E: m.esplosioni.length ? m.esplosioni.map((e) => [e.uid, Math.round(e.x), Math.round(e.y), e.raggio, r1(e.vita)]) : undefined,
+    X: m.testi.some((x) => x.vita > x.durata - 0.4)
+      ? m.testi.filter((x) => x.vita > x.durata - 0.4).map((x) => [x.uid, x.testo, Math.round(x.x), Math.round(x.y), x.colore]) : undefined,
+    T: seCambia('T', m.tane.map((x) => [Math.round(x.x), Math.round(x.y), x.aperta ? 1 : 0])),
     S: [stato.punteggio, stato.combo.n, r1(stato.combo.timer), stato.finita ? 1 : 0, stato.vittoria ? 1 : 0,
       stato.negozioAperto ? 1 : 0, m.uccisi, stato.aiutanteInArrivo ? stato.aiutanteInArrivo.id : -1],
-    O: [o.numero, FASI.indexOf(o.fase), o.daGenerare, o.totale || 0,
-      o.banner ? o.banner.titolo : null, o.banner ? o.banner.sotto : null, o.banner ? r1(o.banner.vita) : 0, o.banner ? o.banner.durata : 0],
-    TA: t ? [r1(t.tempo), t.livello, t.avviso ? t.avviso.testo : null, t.avviso ? r1(t.avviso.vita) : 0, t.avviso ? t.avviso.durata : 0, t.vinta ? 1 : 0] : null,
-    C,
+    O: seCambia('O', [o.numero, FASI.indexOf(o.fase), o.daGenerare, o.totale || 0,
+      o.banner ? o.banner.titolo : null, o.banner ? o.banner.sotto : null, o.banner ? o.banner.durata : 0]),
+    TA: t ? [Math.round(t.tempo), t.livello, t.avviso ? t.avviso.testo : null, t.avviso ? r1(t.avviso.vita) : 0, t.avviso ? t.avviso.durata : 0, t.vinta ? 1 : 0] : undefined,
+    C: Object.keys(C).length ? C : undefined,
   };
 }
 
@@ -110,8 +135,8 @@ export function consumaComando(cmd) {
 // OSPITE
 // =====================================================================================
 
-export function creaVista(modalita, mioId, giocatori) {
-  const mappa = creaMappa();
+export function creaVista(modalita, mioId, giocatori, mappaId) {
+  const mappa = creaMappa(mappaId);
   const vista = {
     ospite: true,
     coop: true,
@@ -202,9 +227,18 @@ function aggiornaPersonaggio(vista, c, riga, nuovo) {
     if (!morto && c.morto) fumo(mondo, x, y, 20, 8, 1.5);      // rinascita
   }
   if (!c.eMio) {
+    // velocità tra un'istantanea e l'altra: serve a proiettarli in avanti (movimento fluido)
+    const salto = Math.hypot(x - c.tx, y - c.ty);
+    if (nuovo || salto > 150 || morto) {
+      c.svx = 0;
+      c.svy = 0;
+      if (nuovo || salto > 150) { c.x = x; c.y = y; }
+    } else {
+      c.svx = (x - c.tx) / vista.dtIst;
+      c.svy = (y - c.ty) / vista.dtIst;
+    }
     c.tx = x;
     c.ty = y;
-    if (nuovo) { c.x = x; c.y = y; }
     c.mira = daAngolo(mira);
     if (c.mira && Math.abs(c.mira.x) > 0.15) c.verso = Math.sign(c.mira.x);
     else if (!c.mira) c.verso = verso;
@@ -224,6 +258,9 @@ function aggiornaPersonaggio(vista, c, riga, nuovo) {
 
 export function applicaIstantanea(vista, ist) {
   const mondo = vista.mondo;
+  vista.dtIst = Math.min(0.5, Math.max(0.03, ist.tt - (vista.ultimoTt ?? ist.tt - 0.1)));
+  vista.ultimoTt = ist.tt;
+  vista.tIst = vista.tempo;
   for (const [uid, info] of Object.entries(ist.C || {})) {
     vista.costumi.set(Number(uid), info);
     const c = vista.personaggi.get(Number(uid));
@@ -343,36 +380,44 @@ export function applicaIstantanea(vista, ist) {
     if (p.tipo === 'briciola' || p.tipo === 'pallottola') aggiungiBriciole(mondo, p.x, p.y, p.h, p.colore, 5);
   }
 
-  // --- bottino, granate, mine, cariche ---
-  const bott = new Map(mondo.bottino.map((b) => [b.uid, b]));
-  mondo.bottino = ist.B.map(([uid, tipo, x, y, h, arma, vita]) => {
-    const b = bott.get(uid) || { uid, x, y, fase: Math.random() * 6 };
-    Object.assign(b, { tipo: BOTTINO[tipo], tx: x, ty: y, h, arma: arma >= 0 ? ARMI[arma] : undefined, vita });
-    return b;
-  });
-  const gran = new Map(mondo.granate.map((b) => [b.uid, b]));
-  mondo.granate = ist.GR.map(([uid, x, y, h, miccia, rot]) => {
-    const b = gran.get(uid);
-    if (!b) suono('lancio', { x, y });
-    return Object.assign(b || { uid, x, y }, { tx: x, ty: y, h, miccia, rot });
-  });
-  const mine = new Map(mondo.mine.map((x) => [x.uid, x]));
-  mondo.mine = ist.MI.map(([uid, x, y, armata, innesco]) => {
-    const m = mine.get(uid) || { uid, x, y, fase: 0 };
-    m.armamento = armata ? 0 : 1;
-    if (innesco) m.innesco = 1; else delete m.innesco;
-    return m;
-  });
-  const cariche = new Map(mondo.cariche.map((x) => [x.uid, x]));
-  mondo.cariche = ist.CA.map(([uid, x, y, autore, det]) => {
-    const c = cariche.get(uid) || { uid, x, y, fase: 0 };
-    c.autore = autore === vista.mioId ? mondo.giocatore : { id: autore };
-    c.detonazione = det ? 1 : undefined;
-    return c;
-  });
+  // --- bottino, granate, mine, cariche (le parti lente arrivano solo quando cambiano) ---
+  if (ist.B) {
+    const bott = new Map(mondo.bottino.map((b) => [b.uid, b]));
+    mondo.bottino = ist.B.map(([uid, tipo, x, y, h, arma, vita]) => {
+      const b = bott.get(uid) || { uid, x, y, fase: Math.random() * 6 };
+      Object.assign(b, { tipo: BOTTINO[tipo], tx: x, ty: y, h, arma: arma >= 0 ? ARMI[arma] : undefined, vita });
+      return b;
+    });
+  }
+  if (ist.GR) {
+    const gran = new Map(mondo.granate.map((b) => [b.uid, b]));
+    mondo.granate = ist.GR.map(([uid, x, y, h, miccia, rot]) => {
+      const b = gran.get(uid);
+      if (!b) suono('lancio', { x, y });
+      return Object.assign(b || { uid, x, y }, { tx: x, ty: y, h, miccia, rot });
+    });
+  }
+  if (ist.MI) {
+    const mine = new Map(mondo.mine.map((x) => [x.uid, x]));
+    mondo.mine = ist.MI.map(([uid, x, y, armata, innesco]) => {
+      const m = mine.get(uid) || { uid, x, y, fase: 0 };
+      m.armamento = armata ? 0 : 1;
+      if (innesco) m.innesco = 1; else delete m.innesco;
+      return m;
+    });
+  }
+  if (ist.CA) {
+    const cariche = new Map(mondo.cariche.map((x) => [x.uid, x]));
+    mondo.cariche = ist.CA.map(([uid, x, y, autore, det]) => {
+      const c = cariche.get(uid) || { uid, x, y, fase: 0 };
+      c.autore = autore === vista.mioId ? mondo.giocatore : { id: autore };
+      c.detonazione = det ? 1 : undefined;
+      return c;
+    });
+  }
 
   // --- esplosioni nuove: fiamme, fumo, bruciatura, botto, scossa ---
-  for (const [uid, x, y, raggio, vita] of ist.E) {
+  for (const [uid, x, y, raggio, vita] of ist.E || []) {
     if (vista.visti.esplosioni.has(uid)) continue;
     vista.visti.esplosioni.add(uid);
     mondo.esplosioni.push({ uid, x, y, raggio, vita, durata: 0.35 });
@@ -386,7 +431,7 @@ export function applicaIstantanea(vista, ist) {
     vista.camera.scossa = Math.max(vista.camera.scossa, 0.25 + vicinanza * 0.75);
   }
   // --- scritte volanti nuove ---
-  for (const [uid, testo, x, y, colore] of ist.X) {
+  for (const [uid, testo, x, y, colore] of ist.X || []) {
     if (vista.visti.testi.has(uid)) continue;
     vista.visti.testi.add(uid);
     aggiungiTesto(mondo, testo, x, y, colore, uid);
@@ -395,13 +440,15 @@ export function applicaIstantanea(vista, ist) {
   if (vista.visti.testi.size > 300) vista.visti.testi = new Set([...vista.visti.testi].slice(-100));
 
   // --- tane: chiuse = fumo e festa ---
-  const tanePrima = mondo.tane;
-  mondo.tane = ist.T.map(([x, y, aperta], i) => {
-    const prima = tanePrima[i];
-    if (prima && prima.aperta && !aperta) { fumo(mondo, x, y, 10, 12, 2); suono('vittoria', { x, y }); }
-    if (!prima && tanePrima.length) fumo(mondo, x, y, 10, 10, 1.8);
-    return { x, y, aperta: !!aperta };
-  });
+  if (ist.T) {
+    const tanePrima = mondo.tane;
+    mondo.tane = ist.T.map(([x, y, aperta], i) => {
+      const prima = tanePrima[i];
+      if (prima && prima.aperta && !aperta) { fumo(mondo, x, y, 10, 12, 2); suono('vittoria', { x, y }); }
+      if (!prima && tanePrima.length) fumo(mondo, x, y, 10, 10, 1.8);
+      return { x, y, aperta: !!aperta };
+    });
+  }
 
   // --- stato generale ---
   const [punti, comboN, comboT, finita, vittoria, negozio, uccisi, aiutante] = ist.S;
@@ -413,9 +460,14 @@ export function applicaIstantanea(vista, ist) {
   vista.negozioAperto = !!negozio;
   mondo.uccisi = uccisi;
   vista.aiutanteInArrivo = aiutante >= 0 ? { id: aiutante } : null;
-  const [numero, fase, daGenerare, totale, bt, bs, bv, bd] = ist.O;
-  if (numero > vista.ondate.numero) suono('ondata');
-  vista.ondate = { numero, fase: FASI[fase], daGenerare, totale, banner: bt ? { titolo: bt, sotto: bs, vita: bv, durata: bd } : null };
+  if (ist.O) {
+    const [numero, fase, daGenerare, totale, bt, bs, bd] = ist.O;
+    if (numero > vista.ondate.numero) suono('ondata');
+    // il banner nuovo parte da pieno; poi il suo tempo scorre sull'ospite
+    const prima = vista.ondate.banner;
+    const banner = !bt ? null : (prima && prima.titolo === bt ? prima : { titolo: bt, sotto: bs, vita: bd, durata: bd });
+    vista.ondate = { numero, fase: FASI[fase], daGenerare, totale, banner };
+  }
   if (ist.TA) {
     const [tempo, livello, at, av, ad, vinta] = ist.TA;
     if (at && (!vista.tane.avviso || vista.tane.avviso.testo !== at)) suono('allarme');
@@ -459,14 +511,16 @@ export function aggiornaVista(vista, dt, cmd) {
     me.mira = null;
   }
 
-  // gli altri: verso la posizione dell'istantanea, con le zampe che si muovono in proporzione
+  // gli altri: verso la posizione dell'istantanea proiettata in avanti con la loro velocità
+  // (con 10 istantanee al secondo il movimento resta fluido), zampe in proporzione
   const k = Math.min(1, dt * 12);
+  const avanti = Math.min(0.15, vista.tempo - (vista.tIst ?? vista.tempo));
   for (const c of [...mondo.giocatori, ...mondo.nemici, ...mondo.alleati]) {
     if (c === me) continue;
     const ox = c.x;
     const oy = c.y;
-    c.x += (c.tx - c.x) * k;
-    c.y += (c.ty - c.y) * k;
+    c.x += (c.tx + (c.svx || 0) * avanti - c.x) * k;
+    c.y += (c.ty + (c.svy || 0) * avanti - c.y) * k;
     c.vx = (c.x - ox) / dt;
     c.vy = (c.y - oy) / dt;
     c.tempo += dt;

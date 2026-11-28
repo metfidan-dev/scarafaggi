@@ -5,7 +5,7 @@ import { CONFIG } from './config.js';
 import { intersezioneRett } from './collisioni.js';
 
 export function calcolaVisione(mappa, ox, oy) {
-  const R = CONFIG.visione.raggio;
+  const R = mappa.ambiente.raggio;
   const vicini = mappa.muri.filter((m) =>
     m.x < ox + R && m.x + m.w > ox - R && m.y < oy + R && m.y + m.h > oy - R);
 
@@ -32,14 +32,14 @@ export function calcolaVisione(mappa, ox, oy) {
     }
     punti.push(ox + dx * tMin, oy + dy * tMin);
   }
-  return { x: ox, y: oy, punti, vicini };
+  return { x: ox, y: oy, punti, vicini, R, buio: mappa.ambiente.buio };
 }
 
 // Il punto (x, y) del pavimento è visibile?
 export function inVista(vis, x, y) {
   const dx = x - vis.x;
   const dy = y - vis.y;
-  if (dx * dx + dy * dy > CONFIG.visione.raggio ** 2) return false;
+  if (dx * dx + dy * dy > vis.R * vis.R) return false;
   for (const m of vis.vicini) if (intersezioneRett(vis.x, vis.y, dx, dy, m) !== null) return false;
   return true;
 }
@@ -70,7 +70,7 @@ export function disegnaBuio(ctx, W, H, cam, ox, oy, vis, luci) {
   tc.setTransform(1, 0, 0, 1, 0, 0);
   tc.globalCompositeOperation = 'source-over';
   tc.clearRect(0, 0, bw, bh);
-  tc.fillStyle = `rgba(12, 8, 5, ${V.buio})`;
+  tc.fillStyle = `rgba(12, 8, 5, ${vis.buio})`;
   tc.fillRect(0, 0, bw, bh);
 
   tc.globalCompositeOperation = 'destination-out';
@@ -80,7 +80,7 @@ export function disegnaBuio(ctx, W, H, cam, ox, oy, vis, luci) {
   // il pavimento visibile + lo stesso poligono alzato dell'altezza dei muri (così le facce
   // dei muri che guardi si vedono illuminate)
   for (const sposta of [0, -HM]) {
-    const g = tc.createRadialGradient(vis.x, vis.y + sposta, V.raggio * (1 - V.sfumatura), vis.x, vis.y + sposta, V.raggio);
+    const g = tc.createRadialGradient(vis.x, vis.y + sposta, vis.R * (1 - V.sfumatura), vis.x, vis.y + sposta, vis.R);
     g.addColorStop(0, 'rgba(0, 0, 0, 1)');
     g.addColorStop(1, 'rgba(0, 0, 0, 0)');
     tc.fillStyle = g;

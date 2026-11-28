@@ -70,8 +70,8 @@ export function creaGiocatore(mappa, modalita, info, indice) {
 
 // profilo: dati permanenti (potenziamenti) del giocatore di questo schermo.
 // giocatori (co-op): [{ id, nome, profilo }]; senza = partita da soli.
-export function nuovaPartita(aiuti = { mosso: true, sparato: true }, profilo = null, modalita = 'ondate', giocatori = null) {
-  const mappa = creaMappa();
+export function nuovaPartita(aiuti = { mosso: true, sparato: true }, profilo = null, modalita = 'ondate', giocatori = null, mappaId = 'appartamento') {
+  const mappa = creaMappa(mappaId);
   const infos = giocatori || [{ id: 0, nome: 'Tu', profilo }];
   const lista = infos.map((info, i) => creaGiocatore(mappa, modalita, info, i));
   const tane = modalita === 'tane'

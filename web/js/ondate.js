@@ -26,7 +26,7 @@ function scegliTana(mondo) {
   const vivi = mondo.giocatori.filter((g) => !g.morto);
   const muri = mondo.mappa.muri;
   const dist = (t) => Math.min(...vivi.map((g) => Math.hypot(t.x - g.x, t.y - g.y)));
-  const vista = (t) => vivi.some((g) => Math.hypot(t.x - g.x, t.y - g.y) < CONFIG.visione.raggio
+  const vista = (t) => vivi.some((g) => Math.hypot(t.x - g.x, t.y - g.y) < mondo.mappa.ambiente.raggio
     && lineaLibera(g.x, g.y, t.x, t.y, muri));
   const buone = mondo.tane.filter((t) => dist(t) > CONFIG.ondate.distanzaMinimaComparsa && !vista(t));
   if (buone.length) return buone[Math.floor(Math.random() * buone.length)];

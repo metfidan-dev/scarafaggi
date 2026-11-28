@@ -18,11 +18,16 @@ Nel menu si sceglie tra due modalità top-down (stesso motore, `stato.modalita`)
   o entra col codice; fino a 5 giocatori (tu + 4); vale per entrambe le modalità. Architettura:
   - `server-coop/server.js` (Node + `ws`): solo stanze e inoltro messaggi, non conosce il gioco. Su Render come
     secondo servizio `scarafaggi-coop`; in locale porta 8560 (il client lo usa da solo su localhost/LAN).
-  - L'HOST (chi crea) esegue partita.js con tutti i giocatori (`mondo.giocatori`) e manda 15 istantanee/s
-    (`sincro.js: creaIstantanea`). Gli OSPITI mandano i comandi 20 volte/s (`preparaInput`), disegnano una
-    "vista" con la stessa forma di `stato` (`creaVista/applicaIstantanea/aggiornaVista`): movimenti fluidi,
-    effetti ricavati dai cambiamenti (colpi, morti, esplosioni, scritte), il proprio scarafaggio previsto
-    localmente e corretto con l'ack dell'host.
+  - L'HOST (chi crea) esegue partita.js con tutti i giocatori (`mondo.giocatori`) e manda 10 istantanee/s
+    (`sincro.js: creaIstantanea`). Gli OSPITI mandano i comandi 15 volte/s (`preparaInput`), disegnano una
+    "vista" con la stessa forma di `stato` (`creaVista/applicaIstantanea/aggiornaVista`): movimenti fluidi
+    (proiezione in avanti con la velocità svx/svy), effetti ricavati dai cambiamenti (colpi, morti, esplosioni,
+    scritte), il proprio scarafaggio previsto localmente e corretto con l'ack dell'host.
+  - Ottimizzazioni di banda (misurate: 2 giocatori ~4 MB/ora, 5 giocatori ~21 MB/ora sul server): posizioni
+    intere; campi che cambiano poco (B, MI, CA, T, O) mandati solo se cambiano (`memoria` dell'host, ripasso
+    ogni 1,5 s, `azzeraMemoria` quando entra qualcuno); liste vuote omesse; messaggi veloci `A<dest>|...`
+    (host→ospiti) e `H...` (ospite→host) inoltrati dal server senza JSON.parse; compressione permessage-deflate.
+    `GET /statistiche` sul server: partite, connessioni, MB inviati/ricevuti.
   - Ogni giocatore ha soldi/inventario suoi; punteggio di squadra; chi muore rinasce dopo 8 s accanto a un
     compagno; fine quando cadete tutti. Il negozio delle ondate riparte quando tutti sono pronti (max 40 s);
     nel co-op il gioco non si ferma mai (pausa = solo menu). Se l'host chiude l'app la partita si ferma.
@@ -89,8 +94,15 @@ Modalità originarie del progetto:
 - `web/js/schermo.js` — canvas, ridimensionamento, devicePixelRatio.
 - `web/js/input.js` — tocchi/puntatori e tastiera (`tasti` tenuti, `appenaPremuti` una tantum).
 - `web/js/joystick.js` — joystick virtuale flottante.
-- `web/js/mappa.js` — pianta dell'appartamento: stanze, muri con porte, mobili (gambe di tavolo/sedia/letto,
-  frigorifero, water, vasca, lavatrice: si comportano come muri), oggetti, tappeti, ombre, luci, tane, partenza.
+- `web/js/mappe.js` — DATI degli ambienti (`MAPPE`): Appartamento, Pizzeria (2080×1480),
+  Cantina (2200×1600, buia: `ambiente.raggio` 470, `buio` 0.88). Per ognuno: stanze con pavimento e tinta,
+  muri, mobili `[tipo,x,y,w,h,etichetta?]`, ostacoli, tappeti, ombre, luci, lampadine, sporco, tane, partenza,
+  frigo (= negozio della modalità tane), decorazioni. L'ambiente si sceglie nel menu (anteprima sullo sfondo)
+  e nella lobby co-op dall'host (`mappa` nel messaggio 'inizia'); ricordato nel profilo.
+- `web/js/mappa.js` — `creaMappa(id)`: costruisce muri con porte, pezzi da disegnare, ostacoli (`FORME`),
+  pavimento pre-disegnato e griglia di navigazione a partire da mappe.js.
+- `web/js/decorazioni.js` — animazioni d'ambiente che dipendono solo dal tempo (formiche, gocce con cerchi,
+  mosche/falene, pulviscolo nei raggi di luce): niente da sincronizzare nel co-op.
 - `web/js/disegnoMappa.js` — pavimenti pre-disegnati su un canvas (con tappeti, briciole, polvere, pozzanghera,
   luce delle finestre; ci si dipingono anche le macchie), pezzi di muro e mobili in 3/4, prese, tane.
 - `web/js/collisioni.js` — impronte ellittiche degli oggetti + muri rettangolari (intersezioni, linea di vista,
@@ -212,7 +224,8 @@ Alla fine di ogni passo: breve riepilogo e attendi conferma.
 - Prima di grandi scelte (stack, struttura), chiedere conferma.
 
 ## Prossimo passo
-Online su https://scarafaggi.onrender.com (Render, sito statico da `web/`, si aggiorna a ogni push su
-github.com/metfidan-dev/scarafaggi). Co-op fatto e provato in locale: l'utente deve creare su Render il Web
-Service `scarafaggi-coop` (guida in ONLINE.md, sezione 4b); poi provare il co-op online coi telefoni.
+Online su https://scarafaggi.onrender.com (Render, sito statico da `web/`) e server co-op su
+https://scarafaggi-coop.onrender.com: entrambi si aggiornano a ogni push su github.com/metfidan-dev/scarafaggi.
+Valutate le alternative a Render (Cloudflare Pages + Durable Objects, Oracle Always Free, VPS Hetzner):
+per ora si resta su Render; se il traffico cresce, la prima scelta è Cloudflare (serve riscrivere server.js).
 Poi passo 7 (power-up temporanei), 8 (boss), 9 (umorismo), 10 (PWA + favicon).

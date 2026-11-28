@@ -46,7 +46,10 @@ try {
   } : null;
   // modalita=tane: il bot va a chiudere le tane col C4 (c4inf=1: cariche infinite)
   const modoTane = q.get('modalita') === 'tane';
-  stato = nuovaPartita(q.get('touch') ? { mosso: false, sparato: false } : undefined, profiloProva, modoTane ? 'tane' : 'ondate');
+  // giocatori=N: partita co-op con N giocatori (il bot guida il primo, gli altri lo seguono sparando)
+  const nGiocatori = +(q.get('giocatori') || 1);
+  const listaGiocatori = nGiocatori > 1 ? Array.from({ length: nGiocatori }, (_, i) => ({ id: i, nome: `G${i}` })) : null;
+  stato = nuovaPartita(q.get('touch') ? { mosso: false, sparato: false } : undefined, profiloProva, modoTane ? 'tane' : 'ondate', listaGiocatori, q.get('mappa') || 'appartamento');
   const bot = { campo: null, meta: null, timer: 0, fase: 'vai', piazzataIn: null };
   const m = stato.mondo, g = m.giocatore;
   if (q.get('x')) { g.x = +q.get('x'); g.y = +q.get('y'); }
@@ -116,7 +119,28 @@ try {
     const taneAperteprima = m.tane.filter((t) => t.aperta).length;
     const espPrima = m.esplosioni.length;
     const mina = !!(vicini.length && i % 240 === 0);
-    aggiornaPartita(stato, { dir, mira, fuoco, scambia, granata, mina, c4, detona }, dt);
+    const comandi = { [g.id]: { dir, mira, fuoco, scambia, granata, mina, c4, detona } };
+    for (const altro of m.giocatori) {
+      if (altro === g) continue;
+      // gli altri: vanno verso il primo e sparano al rivale visibile più vicino
+      const dd = Math.hypot(g.x - altro.x, g.y - altro.y) || 1;
+      const visti = vivi.filter((n) => lineaLibera(altro.x, altro.y, n.x, n.y, m.mappa.muri));
+      const n = visti[0];
+      const dn = n ? Math.hypot(n.x - altro.x, n.y - altro.y) || 1 : 1;
+      comandi[altro.id] = {
+        dir: dd > 90 ? { x: (g.x - altro.x) / dd, y: (g.y - altro.y) / dd } : { x: 0, y: 0 },
+        mira: n ? { x: (n.x - altro.x) / dn, y: (n.y - altro.y) / dn } : null,
+        fuoco: !!n,
+      };
+    }
+    aggiornaPartita(stato, comandi, dt);
+    if (q.get('peso') && i % 30 === 0) {
+      const { creaIstantanea } = await import('../js/sincro.js');
+      const peso = JSON.stringify({ t: 'a', a: 'tutti', d: creaIstantanea(stato, new Set()) }).length;
+      bot.pesoMax = Math.max(bot.pesoMax || 0, peso);
+      bot.pesoTot = (bot.pesoTot || 0) + peso;
+      bot.pesoN = (bot.pesoN || 0) + 1;
+    }
     if (modoTane) {
       const ora = m.tane.filter((t) => t.aperta).length;
       if (ora !== taneAperteprima) scrivi(`${stato.tempo.toFixed(1)}s tane aperte: ${taneAperteprima} -> ${ora}`);
@@ -143,6 +167,7 @@ try {
     aggiornaCamera(stato.camera, g, schermo, dt, m.mappa);
   }
   scrivi(`fine: ondata ${stato.ondate.numero} (${stato.ondate.fase}), uccisi ${m.uccisi}, punteggio ${stato.punteggio}, soldi ${g.soldi} (raccolti ${g.soldiRaccolti}), vita ${g.vita.toFixed(0)}/${g.vitaMax}, giubbotto ${g.armatura}, colpi subiti ${colpiRicevuti}, esplosioni ${esplosioni}, granate ${g.granate}, mine ${g.mine} (a terra ${m.mine.length})`);
+  if (bot.pesoN) scrivi(`PESO istantanee: media ${Math.round(bot.pesoTot / bot.pesoN)} byte, massimo ${bot.pesoMax} byte (giocatori ${m.giocatori.length})`);
   scrivi(`rivali col giubbotto in scena: ${m.nemici.filter((n) => n.armaturaMax > 0).length} · alleati: ${m.alleati.length}`);
   scrivi(`tipi di rivali visti: ${Object.keys(tipiVisti).join(', ') || 'nessuno'} | in scena: ${m.nemici.map((n) => n.tipoNemico + (n.morto ? '†' : '')).join(', ')}`);
   scrivi(`a terra: ${m.bottino.map((b) => b.tipo + (b.arma ? ':' + b.arma : '')).join(', ') || 'niente'} | particelle ${m.particelle.length}`);

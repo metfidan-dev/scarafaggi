@@ -56,6 +56,77 @@ const PAVIMENTI = {
       c.fillRect(s.x + rnd() * s.w, s.y + rnd() * s.h, 2, 2);
     }
   },
+  parquetScuro: (c, s) => {
+    PAVIMENTI.parquet(c, s);
+    c.fillStyle = 'rgba(40, 18, 5, 0.38)';                 // stesso parquet, più scuro e caldo
+    c.fillRect(s.x, s.y, s.w, s.h);
+  },
+  cucinaRossa: (c, s) => piastrelle(c, s, 48, '#f1ece4', '#c9483a', '#b9b1a5'),
+  cemento: (c, s) => {
+    c.fillStyle = '#8f8b84';
+    c.fillRect(s.x, s.y, s.w, s.h);
+    const rnd = generatore(s.x + s.y + 3);
+    for (let i = 0; i < (s.w * s.h) / 60; i++) {           // grana
+      c.fillStyle = rnd() < 0.5 ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.07)';
+      c.fillRect(s.x + rnd() * s.w, s.y + rnd() * s.h, 2, 2);
+    }
+    for (let i = 0; i < 18; i++) {                         // chiazze
+      c.fillStyle = `rgba(0, 0, 0, ${0.03 + rnd() * 0.05})`;
+      c.beginPath();
+      c.ellipse(s.x + rnd() * s.w, s.y + rnd() * s.h, 40 + rnd() * 90, 30 + rnd() * 60, rnd() * 3, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.strokeStyle = 'rgba(40, 35, 30, 0.35)';              // crepe
+    c.lineWidth = 1.5;
+    for (let i = 0; i < 6; i++) {
+      let x = s.x + rnd() * s.w;
+      let y = s.y + rnd() * s.h;
+      c.beginPath();
+      c.moveTo(x, y);
+      for (let k = 0; k < 5; k++) { x += (rnd() - 0.5) * 70; y += (rnd() - 0.5) * 50; c.lineTo(x, y); }
+      c.stroke();
+    }
+    c.strokeStyle = 'rgba(0, 0, 0, 0.12)';                 // giunti delle lastre
+    c.lineWidth = 2;
+    for (let x = s.x + 200; x < s.x + s.w; x += 200) { c.beginPath(); c.moveTo(x, s.y); c.lineTo(x, s.y + s.h); c.stroke(); }
+    for (let y = s.y + 200; y < s.y + s.h; y += 200) { c.beginPath(); c.moveTo(s.x, y); c.lineTo(s.x + s.w, y); c.stroke(); }
+  },
+  asfalto: (c, s) => {
+    PAVIMENTI.cemento(c, s);
+    c.fillStyle = 'rgba(30, 30, 34, 0.55)';
+    c.fillRect(s.x, s.y, s.w, s.h);
+    const rnd = generatore(s.x * 3 + 1);
+    for (let i = 0; i < (s.w * s.h) / 40; i++) {
+      c.fillStyle = rnd() < 0.5 ? 'rgba(200, 200, 200, 0.07)' : 'rgba(0, 0, 0, 0.12)';
+      c.fillRect(s.x + rnd() * s.w, s.y + rnd() * s.h, 1.5, 1.5);
+    }
+  },
+  pietra: (c, s) => {
+    c.fillStyle = '#4a433b';                               // malta
+    c.fillRect(s.x, s.y, s.w, s.h);
+    const rnd = generatore(s.x + 17);
+    const colori = ['#8a7f70', '#7d7364', '#958a79', '#6f675a'];
+    const passo = 58;
+    for (let y = s.y, r = 0; y < s.y + s.h + passo; y += passo * 0.8, r++) {
+      for (let x = s.x - (r % 2) * passo / 2; x < s.x + s.w + passo; x += passo) {
+        const cx = x + (rnd() - 0.5) * 12;
+        const cy = y + (rnd() - 0.5) * 10;
+        c.fillStyle = colori[Math.floor(rnd() * colori.length)];
+        c.beginPath();
+        for (let k = 0; k < 7; k++) {                       // ciottolo irregolare
+          const a = (k / 7) * Math.PI * 2;
+          const rr = passo * (0.38 + rnd() * 0.1);
+          c.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.78);
+        }
+        c.closePath();
+        c.fill();
+        c.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        c.beginPath();
+        c.ellipse(cx - 6, cy - 6, 10, 6, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+  },
 };
 
 export function creaPavimento(mappa) {
@@ -72,6 +143,12 @@ export function creaPavimento(mappa) {
     c.rect(s.x, s.y, s.w, s.h);
     c.clip();
     PAVIMENTI[s.pavimento](c, s);
+    if (s.tinta) {                                          // colore d'ambiente della stanza
+      c.globalAlpha = s.tinta[1];
+      c.fillStyle = s.tinta[0];
+      c.fillRect(s.x, s.y, s.w, s.h);
+      c.globalAlpha = 1;
+    }
     c.restore();
   }
 
@@ -82,12 +159,21 @@ export function creaPavimento(mappa) {
     c.roundRect(o.x, o.y, o.w, o.h, 30);
     c.fill();
   }
-  cianfrusaglie(c, mappa);
+  SPORCO[mappa.sporco]?.(c, mappa);
   for (const l of mappa.luci) lucefinestra(c, mappa, l);
+  for (const l of mappa.lampadine) bagliore(c, l);
 
+  // ombra morbida lungo tutti i muri (gli angoli e i bordi si scuriscono un po')
+  for (const m of mappa.muri) {
+    if (m.mobile) continue;
+    for (let i = 1; i <= 3; i++) {
+      c.fillStyle = 'rgba(0, 0, 0, 0.05)';
+      c.fillRect(m.x - i * 7, m.y - i * 7, m.w + i * 14, m.h + i * 14);
+    }
+  }
   // ombra dei muri sul pavimento (sotto i muri orizzontali)
   for (const m of mappa.muri) {
-    if (m.w < m.h || m.piatto) continue;
+    if (m.w < m.h || m.piatto || m.mobile) continue;
     const g = c.createLinearGradient(0, m.y + m.h, 0, m.y + m.h + 34);
     g.addColorStop(0, 'rgba(0, 0, 0, 0.22)');
     g.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -97,10 +183,25 @@ export function creaPavimento(mappa) {
   return tela;
 }
 
+// Lampadina nuda o bagliore del forno: pozza di luce calda sul pavimento
+function bagliore(c, [x, y, r, colore]) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, colore + '55');
+  g.addColorStop(1, colore + '00');
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  c.fillStyle = g;
+  c.beginPath();
+  c.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+}
+
 // ---------- decorazioni del pavimento ----------
 
 function tappeto(c, t) {
   c.save();
+  c.globalAlpha = t.alfa ?? 1;
   c.beginPath();
   if (t.forma === 'tondo') c.ellipse(t.x, t.y, t.r, t.r * 0.8, 0, 0, Math.PI * 2);
   else c.roundRect(t.x, t.y, t.w, t.h, 10);
@@ -151,61 +252,160 @@ function tappeto(c, t) {
   }
 }
 
-// Briciole in cucina, batuffoli di polvere sotto letto e divano, una pozzanghera in bagno, capelli
-function cianfrusaglie(c, mappa) {
-  const rnd = generatore(2024);
-  const sparsi = (x, y, w, h, n, disegna) => {
-    for (let i = 0; i < n; i++) disegna(x + rnd() * w, y + rnd() * h);
-  };
-  // briciole sotto il tavolo
-  sparsi(260, 300, 340, 280, 60, (x, y) => {
-    c.fillStyle = ['#e2b86c', '#c99a50', '#f0d49a'][Math.floor(rnd() * 3)];
+// ---------- sporco: dettagli dipinti sul pavimento, diversi per ogni ambiente ----------
+
+function sparsore(rnd) {
+  return (x, y, w, h, n, disegna) => { for (let i = 0; i < n; i++) disegna(x + rnd() * w, y + rnd() * h); };
+}
+
+function briciole(c, rnd, x, y, w, h, n, colori = ['#e2b86c', '#c99a50', '#f0d49a']) {
+  sparsore(rnd)(x, y, w, h, n, (px, py) => {
+    c.fillStyle = colori[Math.floor(rnd() * colori.length)];
     c.beginPath();
-    c.ellipse(x, y, 2 + rnd() * 4, 1.5 + rnd() * 3, rnd() * 3, 0, Math.PI * 2);
+    c.ellipse(px, py, 2 + rnd() * 4, 1.5 + rnd() * 3, rnd() * 3, 0, Math.PI * 2);
     c.fill();
   });
-  // anelli di cereali
-  sparsi(80, 120, 600, 450, 7, (x, y) => {
-    c.strokeStyle = ['#e9a23b', '#d9534f', '#7cc36e'][Math.floor(rnd() * 3)];
-    c.lineWidth = 5;
-    c.beginPath();
-    c.ellipse(x, y, 9, 6.5, 0, 0, Math.PI * 2);
-    c.stroke();
-  });
-  // batuffoli di polvere
-  const batuffolo = (x, y) => {
+}
+
+function batuffoli(c, rnd, x, y, w, h, n) {
+  sparsore(rnd)(x, y, w, h, n, (px, py) => {
     c.fillStyle = 'rgba(160, 155, 150, 0.55)';
     for (let i = 0; i < 9; i++) {
       c.beginPath();
-      c.arc(x + (rnd() - 0.5) * 22, y + (rnd() - 0.5) * 12, 5 + rnd() * 7, 0, Math.PI * 2);
+      c.arc(px + (rnd() - 0.5) * 22, py + (rnd() - 0.5) * 12, 5 + rnd() * 7, 0, Math.PI * 2);
       c.fill();
     }
-  };
-  sparsi(150, 1010, 520, 300, 6, batuffolo);
-  sparsi(900, 40, 400, 110, 4, batuffolo);
-  // capelli
-  sparsi(1540, 40, 660, 560, 14, (x, y) => {
-    c.strokeStyle = 'rgba(50, 35, 25, 0.5)';
-    c.lineWidth = 1;
-    c.beginPath();
-    c.moveTo(x, y);
-    c.quadraticCurveTo(x + 20 * (rnd() - 0.5) * 3, y + 20 * (rnd() - 0.5) * 3, x + 60 * (rnd() - 0.5), y + 60 * (rnd() - 0.5));
-    c.stroke();
   });
-  // pozzanghera vicino alla vasca
-  const g = c.createRadialGradient(1960, 340, 10, 1960, 340, 90);
-  g.addColorStop(0, 'rgba(170, 215, 240, 0.55)');
-  g.addColorStop(1, 'rgba(170, 215, 240, 0.15)');
+}
+
+function pozzanghera(c, x, y, rx, ry, colore = '170, 215, 240') {
+  const g = c.createRadialGradient(x, y, 10, x, y, rx);
+  g.addColorStop(0, `rgba(${colore}, 0.55)`);
+  g.addColorStop(1, `rgba(${colore}, 0.15)`);
   c.fillStyle = g;
   c.beginPath();
-  c.ellipse(1960, 340, 90, 50, 0.2, 0, Math.PI * 2);
-  c.ellipse(1900, 380, 40, 22, 0, 0, Math.PI * 2);
+  c.ellipse(x, y, rx, ry, 0.2, 0, Math.PI * 2);
+  c.ellipse(x - rx * 0.65, y + ry * 0.8, rx * 0.45, ry * 0.45, 0, 0, Math.PI * 2);
   c.fill();
   c.fillStyle = 'rgba(255, 255, 255, 0.35)';
   c.beginPath();
-  c.ellipse(1935, 320, 30, 6, 0.2, 0, Math.PI * 2);
+  c.ellipse(x - rx * 0.28, y - ry * 0.4, rx * 0.33, ry * 0.12, 0.2, 0, Math.PI * 2);
   c.fill();
 }
+
+// Ragnatela in un angolo (centro in x, y; verso = da quale parte si apre)
+function ragnatela(c, x, y, r, angolo) {
+  c.strokeStyle = 'rgba(230, 230, 230, 0.35)';
+  c.lineWidth = 1;
+  for (let k = 0; k <= 4; k++) {
+    const a = angolo + (k / 4) * (Math.PI / 2);
+    c.beginPath();
+    c.moveTo(x, y);
+    c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8);
+    c.stroke();
+  }
+  for (let d = r * 0.3; d <= r; d += r * 0.23) {
+    c.beginPath();
+    for (let k = 0; k <= 4; k++) {
+      const a = angolo + (k / 4) * (Math.PI / 2);
+      c.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8);
+    }
+    c.stroke();
+  }
+}
+
+const SPORCO = {
+  // briciole e cereali in cucina, polvere sotto letto e divano, capelli in bagno, pozzanghera
+  casa: (c) => {
+    const rnd = generatore(2024);
+    const sparsi = sparsore(rnd);
+    briciole(c, rnd, 260, 300, 340, 280, 60);
+    sparsi(80, 120, 600, 450, 7, (x, y) => {
+      c.strokeStyle = ['#e9a23b', '#d9534f', '#7cc36e'][Math.floor(rnd() * 3)];
+      c.lineWidth = 5;
+      c.beginPath();
+      c.ellipse(x, y, 9, 6.5, 0, 0, Math.PI * 2);
+      c.stroke();
+    });
+    batuffoli(c, rnd, 150, 1010, 520, 300, 6);
+    batuffoli(c, rnd, 900, 40, 400, 110, 4);
+    sparsi(1540, 40, 660, 560, 14, (x, y) => {
+      c.strokeStyle = 'rgba(50, 35, 25, 0.5)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.quadraticCurveTo(x + 30 * (rnd() - 0.5), y + 30 * (rnd() - 0.5), x + 60 * (rnd() - 0.5), y + 60 * (rnd() - 0.5));
+      c.stroke();
+    });
+    pozzanghera(c, 1960, 340, 90, 50);
+  },
+  // farina sparsa in magazzino e cucina, salsa di pomodoro, tovaglioli, pozzanghera nel cortile
+  pizzeria: (c) => {
+    const rnd = generatore(77);
+    const sparsi = sparsore(rnd);
+    sparsi(40, 1000, 780, 440, 14, (x, y) => {             // nuvolette di farina
+      c.fillStyle = 'rgba(250, 248, 240, 0.45)';
+      for (let i = 0; i < 6; i++) {
+        c.beginPath();
+        c.ellipse(x + (rnd() - 0.5) * 50, y + (rnd() - 0.5) * 30, 12 + rnd() * 22, 8 + rnd() * 14, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+    });
+    sparsi(1330, 450, 700, 280, 7, (x, y) => {              // schizzi di pomodoro
+      c.fillStyle = 'rgba(196, 40, 28, 0.7)';
+      c.beginPath();
+      c.ellipse(x, y, 8 + rnd() * 10, 5 + rnd() * 7, rnd() * 3, 0, Math.PI * 2);
+      c.fill();
+      for (let i = 0; i < 4; i++) {
+        c.beginPath();
+        c.arc(x + (rnd() - 0.5) * 40, y + (rnd() - 0.5) * 30, 2 + rnd() * 3, 0, Math.PI * 2);
+        c.fill();
+      }
+    });
+    briciole(c, rnd, 100, 100, 1100, 600, 120, ['#e8c27a', '#d9a95b', '#b5342a', '#f2e6c8']);
+    sparsi(150, 120, 1000, 520, 5, (x, y) => {              // tovaglioli appallottolati
+      c.fillStyle = '#f4f0e8';
+      c.strokeStyle = 'rgba(120, 110, 95, 0.6)';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      for (let k = 0; k < 9; k++) {
+        const a = (k / 9) * Math.PI * 2;
+        const rr = 14 + rnd() * 8;
+        c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.7);
+      }
+      c.closePath();
+      c.fill();
+      c.stroke();
+    });
+    pozzanghera(c, 1560, 1150, 110, 55, '120, 140, 170');
+    batuffoli(c, rnd, 900, 1000, 360, 440, 3);
+  },
+  // polvere ovunque, macchie di vino, olio nel garage, ragnatele negli angoli, segatura
+  cantina: (c, mappa) => {
+    const rnd = generatore(1313);
+    const sparsi = sparsore(rnd);
+    batuffoli(c, rnd, 60, 60, 2080, 1480, 22);
+    sparsi(700, 60, 780, 520, 6, (x, y) => {                // vino rovesciato
+      c.fillStyle = 'rgba(110, 20, 40, 0.5)';
+      c.beginPath();
+      c.ellipse(x, y, 20 + rnd() * 30, 12 + rnd() * 16, rnd() * 3, 0, Math.PI * 2);
+      c.fill();
+    });
+    sparsi(1000, 900, 1150, 650, 10, (x, y) => {            // gocce d'olio
+      c.fillStyle = 'rgba(15, 15, 18, 0.45)';
+      c.beginPath();
+      c.ellipse(x, y, 6 + rnd() * 14, 4 + rnd() * 8, 0, 0, Math.PI * 2);
+      c.fill();
+    });
+    briciole(c, rnd, 60, 900, 860, 640, 80, ['#c9a46a', '#b08a55', '#d8bb85']);   // segatura
+    for (const s of mappa.stanze) {                          // ragnatele negli angoli in alto
+      ragnatela(c, s.x + 30, s.y + 30, 70, 0);
+      ragnatela(c, s.x + s.w - 30, s.y + 30, 70, Math.PI / 2);
+    }
+    pozzanghera(c, 1320, 590, 60, 26, '90, 110, 120');
+    pozzanghera(c, 1950, 230, 70, 30, '90, 110, 120');
+  },
+};
 
 // Fascio di luce dalla finestra (muro in alto), obliquo, limitato alla sua stanza
 function lucefinestra(c, mappa, [nomeStanza, x1, x2, sposta, lungo]) {
@@ -248,6 +448,124 @@ const MOBILI_STILE = {
   lavatrice: { alto: 220, colori: ['#e6e9ec', '#f7f8f9', '#c9ced3'] },
   water: { alto: 170, colori: ['#eef1f2', '#ffffff', '#cfd6d9'] },
   vasca: { alto: 150, colori: ['#e8eef0', '#fbfdfd', '#c8d3d7'] },
+  cella: { alto: 250, colori: ['#a9b0b8', '#dde2e7', '#8b939c'] },        // cella frigorifera in acciaio
+  forno: { alto: 230, colori: ['#a8452a', '#c9603d', '#7e3220'] },        // forno a legna in mattoni
+  bancone: { alto: 150, colori: ['#6e4522', '#8a5a2e', '#4e2f16'] },
+  scaffale: { alto: 280, colori: ['#6d737b', '#9aa1a9', '#50565d'] },
+  cassa: { alto: 160, colori: ['#a8783f', '#c99a5e', '#7e5629'] },
+  cassonetto: { alto: 210, colori: ['#2f6b45', '#3f8a5a', '#24543a'] },
+  caldaia: { alto: 240, colori: ['#d9d4c9', '#efebe2', '#b5ae9f'] },
+  scala: { alto: 200, colori: ['#6f675a', '#8a7f70', '#5a5348'] },
+};
+
+// Dettagli in basso, diversi per ogni mobile (quello che uno scarafaggio vede davvero)
+const DETTAGLI_MOBILI = {
+  cella: (ctx, p, fondo) => {                                   // maniglione e guarnizione
+    ctx.fillStyle = '#3a3f45';
+    ctx.fillRect(p.x, fondo - 12, p.w, 12);
+    ctx.fillStyle = '#c9ced3';
+    ctx.fillRect(p.x + p.w - 40, fondo - 150, 12, 90);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    ctx.fillRect(p.x + p.w / 2, fondo - 250, 2, 238);
+  },
+  forno: (ctx, p, fondo) => {                                   // mattoni e bocca del forno che arde
+    ctx.strokeStyle = 'rgba(60, 20, 10, 0.45)';
+    ctx.lineWidth = 1.5;
+    for (let y = fondo - 12, r = 0; y > fondo - 230; y -= 16, r++) {
+      ctx.beginPath();
+      ctx.moveTo(p.x, y);
+      ctx.lineTo(p.x + p.w, y);
+      ctx.stroke();
+      for (let x = p.x + (r % 2) * 20; x < p.x + p.w; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y - 16);
+        ctx.stroke();
+      }
+    }
+    const g = ctx.createRadialGradient(p.x + p.w / 2, fondo - 60, 5, p.x + p.w / 2, fondo - 60, 70);
+    g.addColorStop(0, '#ffe27a');
+    g.addColorStop(0.5, '#ff7a2e');
+    g.addColorStop(1, 'rgba(120, 20, 0, 0.9)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(p.x + p.w / 2, fondo - 40, 70, 60, 0, Math.PI, 0);
+    ctx.fill();
+  },
+  bancone: (ctx, p, fondo) => {
+    ctx.fillStyle = '#c9ced3';                                  // piano d'acciaio che sporge in alto
+    ctx.fillRect(p.x - 4, fondo - 150, p.w + 8, 10);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    for (let x = p.x + 60; x < p.x + p.w; x += 120) ctx.fillRect(x, fondo - 140, 3, 140);   // ante
+  },
+  scaffale: (ctx, p, fondo) => {                                // ripiano basso con bottiglie
+    ctx.fillStyle = '#50565d';
+    ctx.fillRect(p.x, fondo - 10, p.w, 10);
+    ctx.fillRect(p.x, fondo - 120, p.w, 8);
+    const colori = ['#2f5a2a', '#5a1f2a', '#2a3f5a', '#6b5a2a'];
+    for (let x = p.x + 6, i = 0; x < p.x + p.w - 10; x += 18, i++) {
+      ctx.fillStyle = colori[i % colori.length];
+      ctx.beginPath();
+      ctx.roundRect(x, fondo - 100, 12, 90, [6, 6, 2, 2]);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.fillRect(x + 2, fondo - 90, 2, 60);
+    }
+  },
+  cassa: (ctx, p, fondo) => {                                   // assi di legno della cassa
+    ctx.strokeStyle = 'rgba(70, 40, 15, 0.6)';
+    ctx.lineWidth = 2;
+    for (let y = fondo - 4; y > fondo - 160; y -= 26) {
+      ctx.beginPath();
+      ctx.moveTo(p.x, y);
+      ctx.lineTo(p.x + p.w, y);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(p.x + 4, fondo - 4);
+    ctx.lineTo(p.x + p.w - 4, fondo - 104);
+    ctx.stroke();
+    if (p.etichetta) {
+      ctx.fillStyle = 'rgba(40, 20, 5, 0.55)';
+      ctx.font = '900 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.etichetta, p.x + p.w / 2, fondo - 60);
+    }
+  },
+  cassonetto: (ctx, p, fondo) => {
+    ctx.fillStyle = '#1d1d1d';                                  // ruote
+    for (const x of [p.x + 20, p.x + p.w - 20]) {
+      ctx.beginPath();
+      ctx.arc(x, fondo - 8, 10, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    for (let x = p.x + 30; x < p.x + p.w - 20; x += 30) ctx.fillRect(x, fondo - 200, 4, 180);
+  },
+  caldaia: (ctx, p, fondo) => {
+    ctx.fillStyle = '#3a3f45';
+    ctx.fillRect(p.x, fondo - 12, p.w, 12);
+    ctx.fillStyle = '#b06a3a';                                  // tubi di rame
+    ctx.fillRect(p.x + 30, fondo - 240, 10, 228);
+    ctx.fillRect(p.x + p.w - 45, fondo - 240, 10, 228);
+    ctx.fillStyle = Math.floor(performance.now() / 600) % 2 ? '#3dff5a' : '#1a7a2a';   // spia
+    ctx.beginPath();
+    ctx.arc(p.x + p.w / 2, fondo - 70, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(120, 70, 30, 0.35)';                  // ruggine
+    ctx.beginPath();
+    ctx.ellipse(p.x + p.w * 0.7, fondo - 30, 30, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+  },
+  scala: (ctx, p, fondo) => {                                   // gradini che salgono
+    for (let i = 0; i < 6; i++) {
+      const y = fondo - i * 34;
+      ctx.fillStyle = i % 2 ? '#7d7364' : '#958a79';
+      ctx.fillRect(p.x + i * 4, y - 34, p.w - i * 8, 34);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      ctx.fillRect(p.x + i * 4, y - 4, p.w - i * 8, 4);
+    }
+  },
 };
 
 function disegnaMobile(ctx, p) {
@@ -261,15 +579,11 @@ function disegnaMobile(ctx, p) {
   g.addColorStop(1, S.colori[0]);
   ctx.fillStyle = g;
   ctx.fillRect(p.x, fondo - alto, p.w, alto);
-  // sfumatura verso l'alto (il mobile continua fuori scena)
-  const s = ctx.createLinearGradient(0, fondo - alto, 0, fondo - alto + 120);
-  s.addColorStop(0, 'rgba(20, 13, 8, 1)');
-  s.addColorStop(1, 'rgba(20, 13, 8, 0)');
-  ctx.fillStyle = s;
-  ctx.fillRect(p.x - 1, fondo - alto, p.w + 2, 120);
   // dettagli in basso
   ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-  if (p.mobile === 'gamba' || p.mobile === 'metallo') {
+  if (DETTAGLI_MOBILI[p.mobile]) {
+    DETTAGLI_MOBILI[p.mobile](ctx, p, fondo);
+  } else if (p.mobile === 'gamba' || p.mobile === 'metallo') {
     ctx.fillRect(p.x, fondo - 6, p.w, 6);                         // piedino
     if (p.mobile === 'gamba') {
       ctx.fillStyle = 'rgba(60, 35, 15, 0.25)';                   // venature
@@ -298,6 +612,12 @@ function disegnaMobile(ctx, p) {
       ctx.fill();
     }
   }
+  // sfumatura verso l'alto (il mobile continua fuori scena)
+  const s = ctx.createLinearGradient(0, fondo - alto, 0, fondo - alto + 120);
+  s.addColorStop(0, 'rgba(20, 13, 8, 1)');
+  s.addColorStop(1, 'rgba(20, 13, 8, 0)');
+  ctx.fillStyle = s;
+  ctx.fillRect(p.x - 1, fondo - alto, p.w + 2, 120);
   ctx.strokeStyle = 'rgba(40, 25, 10, 0.35)';
   ctx.lineWidth = 1;
   ctx.strokeRect(p.x + 0.5, fondo - alto + 60, p.w - 1, alto - 60);
