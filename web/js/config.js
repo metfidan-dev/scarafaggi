@@ -55,6 +55,39 @@ export const CONFIG = {
     esplosione: { raggio: 120, danno: 12 },
   },
 
+  // Modalità "Chiudi le tane": vinci quando chiudi tutte le tane col C4; gli scavatori ne aprono altre
+  tane: {
+    iniziali: 6,               // tane aperte all'inizio (scelte a caso tra le crepe della casa)
+    distanzaPartenza: 450,     // le tane iniziali non sono troppo vicine al punto di partenza
+    intervalloComparsa: [7, 11], // ogni tana fa uscire un rivale ogni tot secondi (min, max)
+    accelerazione: 0.06,       // a ogni livello le tane sputano rivali il 6% più spesso
+    difesa: { raggio: 300, fattore: 2.5 }, // se ti avvicini, la tana sputa rivali molto più in fretta
+    maxNemici: 8,              // rivali vivi al massimo contemporaneamente
+    livelloOgni: 60,           // ogni quanti secondi i rivali diventano più tosti (come un'ondata)
+    raggioChiusura: 75,        // il C4 chiude le tane entro questa distanza dall'esplosione
+    punteggioChiusura: 200,
+    bonusVittoria: 1000,
+    salvadanaioVittoria: 50,   // monete extra nel salvadanaio se vinci
+    scavatore: {
+      primo: 25,               // secondi prima del primo scavatore
+      ogni: [30, 45],          // poi uno ogni tot secondi (min, max)
+      durataScavo: 12,         // secondi di scavo prima che si apra la nuova tana
+      distanzaMinima: 350,     // scava lontano dal giocatore...
+      distanzaTane: 160,       // ...e non attaccato a un'altra tana
+    },
+  },
+
+  c4: {
+    iniziali: 2,
+    massimo: 6,
+    attesa: 0.4,
+    esplosione: { raggio: 130, danno: 14 },
+    ritardoCatena: 0.12,       // detonando più cariche, scoppiano una dopo l'altra
+  },
+
+  // Negozio al frigorifero (modalità "Chiudi le tane"): ci si avvicina e si apre
+  frigo: { raggio: 110 },
+
   // Aiutante comprato al negozio: ti segue e spara ai rivali per un po'
   alleato: {
     nome: 'Cugino Rino',
@@ -70,7 +103,7 @@ export const CONFIG = {
 
   punteggio: {
     combo: 2.5,                // secondi entro cui un'altra uccisione fa salire la combo
-    valori: { teppista: 10, mitragliere: 20, bombarolo: 30 },
+    valori: { teppista: 10, mitragliere: 20, bombarolo: 30, scavatore: 40 },
     bonusOndata: 50,           // per ogni ondata superata (moltiplicato per il numero)
   },
 
@@ -85,6 +118,7 @@ export const CONFIG = {
     munizioni: 8,              // due scatole per l'arma che hai in mano
     granate: { prezzo: 9, quante: 2 },
     mine: { prezzo: 9, quante: 2 },
+    c4: { prezzo: 14, quante: 1 },   // solo nella modalità "Chiudi le tane"
     armi: { pistola: 12, spray: 20, mitra: 28, lanciarazzi: 40 },
     aiutante: 35,
   },
@@ -191,6 +225,14 @@ export const CONFIG = {
       munizioniDrop: 3,
       munizioniScatola: 2,
     },
+    pala: {
+      nome: 'Pala',            // arma da mischia degli scavatori (non si raccoglie)
+      proiettile: null,
+      cadenza: 0.9,
+      danno: 3,
+      portata: 46,
+      colpi: Infinity,
+    },
     spray: {
       nome: 'Spray anti-scarafaggi',
       proiettile: 'nube',      // nuvola che avvelena: attraversa i rivali e ignora i giubbotti
@@ -258,6 +300,13 @@ export const CONFIG = {
         soldi: [4, 7],
         vestiti: { colori: ['#2b2b2f', '#7d3fc4'], cappellino: 0.3, occhiali: 0.8 },
       },
+      scavatore: {
+        arma: 'pala', vita: 7, velocita: 125,
+        distanza: 0, raffica: [1, 1], pausa: [1, 1],
+        soldi: [5, 8],
+        probC4: 0.5,           // spesso lascia una carica di C4
+        vestiti: { colori: ['#8a5a2b', '#b5651d'], cappellino: 0, occhiali: 0, casco: 1 },
+      },
       bombarolo: {
         arma: 'lanciarazzi', vita: 5, velocita: 90,
         distanza: 340,         // sta lontano: il razzo esplode anche vicino a lui
@@ -293,6 +342,7 @@ export const CONFIG = {
     granatePerScatola: 2,
     probMine: 0.08,            // in più: una scatola di mine
     minePerScatola: 2,
+    probC4: 0.1,               // modalità tane: una carica di C4 (gli scavatori molto di più)
     probStimpack: 0.15,        // in più: uno stimpack...
     probStimpackFerito: 0.4,   // ...molto più facile se hai meno del 40% di vita
     valoreMoneta: 1,

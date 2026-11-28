@@ -10,7 +10,8 @@ import { disegnaScarafaggio } from './disegnoScarafaggio.js';
 import {
   disegnaOstacolo, disegnaProiettile, disegnaParticella, disegnaGranata, disegnaEsplosione,
 } from './disegnoOggetti.js';
-import { disegnaPezzoMuro, disegnaTana } from './disegnoMappa.js';
+import { disegnaPezzoMuro, disegnaTana, disegnaScavo } from './disegnoMappa.js';
+import { disegnaCarica } from './c4.js';
 import { disegnaBottino } from './bottino.js';
 import { disegnaTesti } from './testi.js';
 import { disegnaJoystick } from './joystick.js';
@@ -53,6 +54,12 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
   const ey = Math.min(mappa.altezza, Math.ceil(cam.y + H / z) + 1);
   if (ex > sx && ey > sy) ctx.drawImage(mappa.pavimento, sx, sy, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy);
   for (const t of mondo.tane) if (inquadrato(t.x, t.y)) disegnaTana(ctx, t);
+  // scavi in corso (si vedono solo se sono nella tua vista)
+  for (const n of mondo.nemici) {
+    const s = n.scavo;
+    if (!s || n.morto || s.progresso <= 0 || !inquadrato(s.x, s.y) || !visibile(s.x, s.y)) continue;
+    disegnaScavo(ctx, s.x, s.y, Math.min(1, s.progresso / CONFIG.tane.scavatore.durataScavo), stato.tempo);
+  }
 
   // vista 3/4: tutto ciò che sta sul pavimento si disegna dal fondo verso la camera
   const el = [];
@@ -71,6 +78,7 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
   const alleatiVisti = mondo.alleati.filter((a) => inquadrato(a.x, a.y) && visibile(a.x, a.y));
   for (const a of alleatiVisti) el.push({ y: a.y, d: () => disegnaScarafaggio(ctx, a) });
   for (const m of mondo.mine) if (inquadrato(m.x, m.y)) el.push({ y: m.y - 10, d: () => disegnaMina(ctx, m) });
+  for (const c of mondo.cariche) if (inquadrato(c.x, c.y)) el.push({ y: c.y - 10, d: () => disegnaCarica(ctx, c) });
   for (const o of mondo.ostacoli) if (inquadrato(o.x, o.y)) el.push({ y: o.y, d: () => disegnaOstacolo(ctx, o, stato.tempo) });
   for (const b of mondo.bottino) if (inquadrato(b.x, b.y)) el.push({ y: b.y, d: () => disegnaBottino(ctx, b) });
   for (const p of mondo.proiettili) if (inquadrato(p.x, p.y) && visibile(p.x, p.y)) el.push({ y: p.y, d: () => disegnaProiettile(ctx, p) });

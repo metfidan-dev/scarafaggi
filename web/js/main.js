@@ -27,7 +27,7 @@ window.addEventListener('keydown', sbloccaAudio);
 const profilo = caricaProfilo();
 // Suggerimenti sui comandi: una volta imparati non tornano, nemmeno dopo il riavvio
 const aiuti = { mosso: false, sparato: false };
-let stato = nuovaPartita(aiuti, profilo);    // sullo sfondo del menu si vede già la casa
+let stato = nuovaPartita(aiuti, profilo, profilo.modalita);    // sullo sfondo del menu si vede già la casa
 let modalita = 'menu';
 
 // ---------- menu ----------
@@ -36,13 +36,18 @@ const ui = creaInterfaccia(document.getElementById('interfaccia'), {
   ricomincia: () => avviaPartita(),
   riprendi: () => { ui.chiudi(); modalita = 'gioco'; },
   menu: () => { modalita = 'menu'; ui.imposta(profilo, stato); ui.mostra('menu'); },
-  chiudiNegozio: () => { chiudiNegozio(stato); ui.chiudi(); modalita = 'gioco'; },
+  // con le ondate si passa all'ondata dopo; al frigo (modalità tane) si torna semplicemente a giocare
+  chiudiNegozio: () => {
+    if (stato.modalita === 'ondate') chiudiNegozio(stato);
+    ui.chiudi();
+    modalita = 'gioco';
+  },
 });
 ui.imposta(profilo, stato);
 ui.mostra('menu');
 
 function avviaPartita() {
-  stato = nuovaPartita(aiuti, profilo);
+  stato = nuovaPartita(aiuti, profilo, profilo.modalita);
   aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
   ui.imposta(profilo, stato);
   ui.chiudi();
@@ -56,28 +61,49 @@ function pausa() {
   ui.mostra('pausa');
 }
 
-// A fine partita: salvadanaio e record
+// A fine partita: salvadanaio e record (separati per modalità)
 function finePartita() {
   modalita = 'fine';
-  const salvato = Math.floor(stato.soldiRaccolti * CONFIG.salvadanaio.quota);
+  let salvato = Math.floor(stato.soldiRaccolti * CONFIG.salvadanaio.quota);
+  if (stato.vittoria) salvato += CONFIG.tane.salvadanaioVittoria;
   profilo.salvadanaio += salvato;
   profilo.partite++;
-  const r = profilo.record;
-  const nuovoRecord = stato.punteggio > r.punteggio;
-  r.punteggio = Math.max(r.punteggio, stato.punteggio);
-  r.ondata = Math.max(r.ondata, stato.ondate.numero);
-  r.uccisi = Math.max(r.uccisi, stato.mondo.uccisi);
+  let nuovoRecord;
+  if (stato.modalita === 'tane') {
+    const r = profilo.recordTane;
+    nuovoRecord = stato.punteggio > r.punteggio;
+    r.punteggio = Math.max(r.punteggio, stato.punteggio);
+    if (stato.vittoria) {
+      r.vittorie++;
+      if (!r.tempoMigliore || stato.tane.tempo < r.tempoMigliore) r.tempoMigliore = Math.round(stato.tane.tempo);
+    }
+  } else {
+    const r = profilo.record;
+    nuovoRecord = stato.punteggio > r.punteggio;
+    r.punteggio = Math.max(r.punteggio, stato.punteggio);
+    r.ondata = Math.max(r.ondata, stato.ondate.numero);
+    r.uccisi = Math.max(r.uccisi, stato.mondo.uccisi);
+  }
   salvaProfilo(profilo);
   ui.mostra('fine', {
+    modalita: stato.modalita, vittoria: stato.vittoria,
     punteggio: stato.punteggio, ondata: stato.ondate.numero, uccisi: stato.mondo.uccisi,
+    tempo: stato.tane?.tempo || 0, taneAperte: stato.mondo.tane.filter((t) => t.aperta).length,
     soldiRaccolti: stato.soldiRaccolti, salvato, nuovoRecord,
   });
+}
+
+// Frigo (modalità tane): apre il negozio; da soli la partita si ferma mentre fai la spesa
+function apriFrigo() {
+  if (!stato.vicinoFrigo || modalita !== 'gioco') return;
+  modalita = 'negozio';
+  ui.mostra('negozio');
 }
 
 // ---------- input ----------
 
 // Richieste "una tantum" arrivate dai tocchi, consumate al prossimo tick
-const richieste = { scambia: false, granata: false, mina: false };
+const richieste = { scambia: false, granata: false, mina: false, c4: false, detona: false };
 
 // Pulsanti dell'HUD (pausa, granata, mina, audio, prendi): hanno la precedenza sui joystick
 const toccoInterfaccia = {
@@ -87,6 +113,7 @@ const toccoInterfaccia = {
     if (!p) return false;
     if (p.id === 'audio') alternaAudio();
     else if (p.id === 'pausa') pausa();
+    else if (p.id === 'frigo') apriFrigo();
     else richieste[p.id] = true;
     return true;
   },
@@ -156,17 +183,21 @@ function aggiorna(dt) {
   if (tasti.has('Space')) granata = puntoGranata(true);
   else if (richieste.granata) granata = puntoGranata(false);
 
+  // E: prende l'arma a terra se ce n'è una, altrimenti apre il frigo se ci sei davanti
+  const tastoE = tasti.has('KeyE');
+  if (tastoE && !stato.armaVicina && stato.vicinoFrigo) apriFrigo();
+
   aggiornaPartita(stato, {
     dir, mira, fuoco,
-    scambia: tasti.has('KeyE') || richieste.scambia,
+    scambia: (tastoE && !!stato.armaVicina) || richieste.scambia,
     granata,
     mina: tasti.has('KeyQ') || richieste.mina,
+    c4: tasti.has('KeyF') || richieste.c4,
+    detona: tasti.has('KeyG') || richieste.detona,
   }, dt);
 
   tasti.clear();
-  richieste.scambia = false;
-  richieste.granata = false;
-  richieste.mina = false;
+  for (const k of Object.keys(richieste)) richieste[k] = false;
   aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, dt, stato.mondo.mappa);
 
   if (stato.negozioAperto) {

@@ -7,6 +7,18 @@ insetticidi e aspirapolvere. Tono: umorismo assurdo, dialoghi parlati in stile "
 comporta da persona" (ispirato alla tendenza virale turca, ma con personaggi 100% originali).
 
 ## Modalità di gioco
+Nel menu si sceglie tra due modalità top-down (stesso motore, `stato.modalita`):
+- **Ondate** (`'ondate'`): ondate sempre più toste, negozio tra un'ondata e l'altra.
+- **Chiudi le tane** (`'tane'`, DECISO con l'utente come SECONDA modalità): all'inizio 6 tane aperte che sputano
+  rivali di continuo (più in fretta se ti avvicini); ogni 30-45 s uno SCAVATORE (casco giallo, pala) va a scavarne
+  una nuova in un punto a caso (avviso + minimappa); le tane si chiudono col C4 piazzato vicino (F/pulsante) e fatto
+  esplodere a distanza (G/pulsante "BOOM"); il C4 fa male anche a te. Negozio fisso al FRIGO in cucina (E /
+  "Apri il frigo"), da soli la partita si ferma mentre compri. Vinci chiudendo l'ultima tana.
+- **Co-op online (PROSSIMO, deciso con l'utente):** creare una partita e invitare fino a 4 amici, server di
+  collegamento Node.js (WebSocket) come secondo servizio Render; chi crea la partita fa da "arbitro" (il suo
+  browser esegue partita.js), gli altri mandano i comandi e ricevono lo stato. Vale per entrambe le modalità.
+
+Modalità originarie del progetto:
 1. **Top-down tutti contro tutti** (tempo reale, twin-stick): è il PRIMO prototipo, segue il piano qui sotto.
 2. **A turni stile artiglieria** (genere "Worms-like", ma meccaniche e grafica nostre): terreno 2D di profilo
    distruttibile, mira con angolo/potenza, vento, squadre di scarafaggi. Si fa DOPO, riusando
@@ -53,6 +65,8 @@ comporta da persona" (ispirato alla tendenza virale turca, ma con personaggi 100
 - `web/js/negozio.js` — logica di negozio tra le ondate, potenziamenti permanenti, applicazione a inizio partita.
 - `web/js/salvataggio.js` — profilo permanente in localStorage (salvadanaio, livelli, armi sbloccate, record).
 - `web/js/mine.js` — mine: piazzamento, innesco (rivali o esplosioni vicine), disegno.
+- `web/js/tane.js` — modalità "Chiudi le tane": tane iniziali, comparse, scavatori, livello, vittoria.
+- `web/js/c4.js` — C4: piazzamento, detonazione a distanza a catena, chiusura delle tane, disegno.
 - `web/js/alleati.js` — aiutante "Cugino Rino": ti segue e spara ai rivali per un po'.
 - `web/js/partita.js` — TUTTA la logica di una partita (`nuovaPartita()`, `aggiornaPartita(stato, comandi, dt)`),
   indipendente da schermo e input: la usano sia il gioco sia `dev/simulazione.html`.
@@ -183,5 +197,6 @@ Alla fine di ogni passo: breve riepilogo e attendi conferma.
 - Prima di grandi scelte (stack, struttura), chiedere conferma.
 
 ## Prossimo passo
-Conferma del passo 6 dall'utente; messa online (l'utente ha chiesto Render: sito statico che pubblica la
-cartella `web/`); poi passo 7 (armi e power-up: buona parte già fatta, mancano i power-up temporanei).
+Online su https://scarafaggi.onrender.com (Render, sito statico da `web/`, si aggiorna a ogni push su
+github.com/metfidan-dev/scarafaggi). Dopo la conferma della modalità "Chiudi le tane": CO-OP ONLINE (vedi
+"Modalità di gioco"). Poi passo 7 (power-up temporanei), 8 (boss), 9 (umorismo), 10 (PWA + favicon).

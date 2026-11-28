@@ -28,12 +28,16 @@ export function vociNegozio(stato) {
     g.granate < CONFIG.granate.massimo, 'tasche piene');
   aggiungi('mine', 'Mine', `+${N.mine.quante} mine`, N.mine.prezzo, 'mine',
     g.mine < CONFIG.mine.massimo, 'tasche piene');
+  if (stato.modalita === 'tane') {
+    aggiungi('c4', 'C4', `+${N.c4.quante} carica: chiude le tane`, N.c4.prezzo, 'c4',
+      g.c4 < CONFIG.c4.massimo, 'tasche piene');
+  }
   for (const [tipo, prezzo] of Object.entries(N.armi)) {
     const A = CONFIG.armi[tipo];
     aggiungi(`arma:${tipo}`, A.nome, `${A.colpi} colpi`, prezzo, `arma:${tipo}`,
       g.arma.tipo !== tipo, 'ce l\'hai già in mano');
   }
-  const attivo = stato.mondo.alleati.some((a) => !a.morto);
+  const attivo = stato.mondo.alleati.some((a) => !a.morto) || stato.aiutanteInArrivo;
   aggiungi('aiutante', `Aiutante: ${CONFIG.alleato.nome}`, `ti copre per ${CONFIG.alleato.durata} secondi col mitra`,
     N.aiutante, 'aiutante', !attivo, 'è già con te');
   return voci;
@@ -52,7 +56,9 @@ export function compra(stato, id) {
   else if (id === 'munizioni') g.arma.colpi += (CONFIG.armi[g.arma.tipo].munizioniScatola || 0) * 2;
   else if (id === 'granate') g.granate = Math.min(CONFIG.granate.massimo, g.granate + N.granate.quante);
   else if (id === 'mine') g.mine = Math.min(CONFIG.mine.massimo, g.mine + N.mine.quante);
-  else if (id === 'aiutante') stato.aiutanteInArrivo = true;
+  else if (id === 'c4') g.c4 = Math.min(CONFIG.c4.massimo, g.c4 + N.c4.quante);
+  // l'aiutante: con le ondate arriva all'ondata dopo; nella modalità tane arriva subito
+  else if (id === 'aiutante') { if (stato.modalita === 'tane') creaAlleato(stato.mondo); else stato.aiutanteInArrivo = true; }
   else if (id.startsWith('arma:')) g.arma = creaArma(id.slice(5));
   suono('acquisto');
   return true;

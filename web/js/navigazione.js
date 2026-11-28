@@ -33,9 +33,14 @@ function indice(g, x, y) {
   return r * g.colonne + k;
 }
 
-// Distanze a passi da (x, y) verso tutte le celle raggiungibili
-export function calcolaFlusso(g, x, y) {
-  const { colonne, righe, libera, dist, coda } = g;
+// Un campo di distanze in più (es. verso il punto dove scava uno scavatore)
+export function creaCampo(g) {
+  return new Int32Array(g.colonne * g.righe).fill(-1);
+}
+
+// Distanze a passi da (x, y) verso tutte le celle raggiungibili (in g.dist, o nel campo indicato)
+export function calcolaFlusso(g, x, y, dist = g.dist) {
+  const { colonne, righe, libera, coda } = g;
   dist.fill(-1);
   const inizio = indice(g, x, y);
   dist[inizio] = 0;
@@ -54,9 +59,29 @@ export function calcolaFlusso(g, x, y) {
   }
 }
 
-// Direzione (vettore unitario) verso il giocatore seguendo il flusso, o null se non c'è strada
-export function direzioneFlusso(g, x, y) {
-  const { colonne, righe, libera, dist, cella } = g;
+// Una cella libera a caso (per i nuovi scavi)
+export function cellaLiberaCasuale(g) {
+  for (let tentativi = 0; tentativi < 200; tentativi++) {
+    const i = Math.floor(Math.random() * g.libera.length);
+    if (!g.libera[i]) continue;
+    // anche le 8 vicine libere: niente scavi attaccati ai muri
+    const k = i % g.colonne;
+    const r = (i - k) / g.colonne;
+    let ok = true;
+    for (let dr = -1; dr <= 1 && ok; dr++) {
+      for (let dk = -1; dk <= 1 && ok; dk++) {
+        const kk = k + dk, rr = r + dr;
+        if (kk < 0 || rr < 0 || kk >= g.colonne || rr >= g.righe || !g.libera[rr * g.colonne + kk]) ok = false;
+      }
+    }
+    if (ok) return { x: (k + 0.5) * g.cella, y: (r + 0.5) * g.cella };
+  }
+  return null;
+}
+
+// Direzione (vettore unitario) verso l'origine del campo seguendo il flusso, o null se non c'è strada
+export function direzioneFlusso(g, x, y, dist = g.dist) {
+  const { colonne, righe, libera, cella } = g;
   const i = indice(g, x, y);
   const k = i % colonne;
   const r = (i - k) / colonne;

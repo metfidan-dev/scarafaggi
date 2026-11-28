@@ -25,6 +25,7 @@ import { lineaLibera } from '../js/collisioni.js';
 import { disegnaScena } from '../js/render.js';
 import { chiudiNegozio } from '../js/ondate.js';
 import { compra, vociNegozio } from '../js/negozio.js';
+import { creaCampo, calcolaFlusso, direzioneFlusso } from '../js/navigazione.js';
 
 const log = [];
 const scrivi = (t) => log.push(t);
@@ -43,7 +44,10 @@ try {
   const profiloProva = q.get('profilo') ? {
     livelli: { vita: 1, giubbotto: 1, granate: 1, mine: 1 }, armiSbloccate: ['fionda', 'mitra'], armaIniziale: 'mitra',
   } : null;
-  stato = nuovaPartita(q.get('touch') ? { mosso: false, sparato: false } : undefined, profiloProva);
+  // modalita=tane: il bot va a chiudere le tane col C4 (c4inf=1: cariche infinite)
+  const modoTane = q.get('modalita') === 'tane';
+  stato = nuovaPartita(q.get('touch') ? { mosso: false, sparato: false } : undefined, profiloProva, modoTane ? 'tane' : 'ondate');
+  const bot = { campo: null, meta: null, timer: 0, fase: 'vai', piazzataIn: null };
   const m = stato.mondo, g = m.giocatore;
   if (q.get('x')) { g.x = +q.get('x'); g.y = +q.get('y'); }
   if (q.get('arma')) g.arma = creaArma(q.get('arma'));
@@ -78,9 +82,47 @@ try {
     }
     const scambia = !!(stato.armaVicina && g.arma.colpi < 8);
     if (q.get('posa')) dir = { x: 0, y: 0 };
+    let c4 = false, detona = false;
+    if (modoTane && !g.morto) {
+      if (q.get('c4inf')) g.c4 = Math.max(g.c4, 1);
+      // senza C4: lo "compra" al frigo se ha i soldi (scorciatoia: non ci va davvero)
+      if (g.c4 === 0 && compra(stato, 'c4')) scrivi(`${stato.tempo.toFixed(1)}s compra C4 (restano ${stato.soldi} monete)`);
+      const aperte = m.tane.filter((t) => t.aperta);
+      // fase "vai": verso la tana aperta più vicina (seguendo le stanze); piazza il C4 quando ci arriva
+      // fase "scappa": si allontana dalla carica e detona
+      bot.timer -= dt;
+      if (bot.fase === 'vai' && aperte.length) {
+        const t = aperte.reduce((a, b) => (Math.hypot(a.x - g.x, a.y - g.y) < Math.hypot(b.x - g.x, b.y - g.y) ? a : b));
+        if (bot.meta !== t || bot.timer <= 0) {
+          bot.meta = t; bot.timer = 0.5;
+          bot.campo = bot.campo || creaCampo(m.mappa.griglia);
+          calcolaFlusso(m.mappa.griglia, t.x, t.y, bot.campo);
+        }
+        const d = Math.hypot(t.x - g.x, t.y - g.y);
+        if (d < 40 && g.c4 > 0) { c4 = true; bot.fase = 'scappa'; bot.piazzataIn = { x: g.x, y: g.y }; bot.timer = 0; }
+        else dir = direzioneFlusso(m.mappa.griglia, g.x, g.y, bot.campo) || { x: (t.x - g.x) / d, y: (t.y - g.y) / d };
+      } else if (bot.fase === 'scappa') {
+        const p = bot.piazzataIn;
+        const d = Math.hypot(g.x - p.x, g.y - p.y) || 1;
+        if (d > 190) { detona = true; bot.fase = 'vai'; bot.timer = 0; }
+        else {
+          // si allontana seguendo il flusso verso la partenza
+          if (bot.timer <= 0) { bot.timer = 0.5; calcolaFlusso(m.mappa.griglia, m.mappa.partenza.x, m.mappa.partenza.y, bot.campo); }
+          dir = direzioneFlusso(m.mappa.griglia, g.x, g.y, bot.campo) || { x: (g.x - p.x) / d, y: (g.y - p.y) / d };
+          if (Math.hypot(g.x - m.mappa.partenza.x, g.y - m.mappa.partenza.y) < 60) dir = { x: (g.x - p.x) / d, y: (g.y - p.y) / d };
+        }
+      }
+    }
+    const taneAperteprima = m.tane.filter((t) => t.aperta).length;
     const espPrima = m.esplosioni.length;
     const mina = !!(vicini.length && i % 240 === 0);
-    aggiornaPartita(stato, { dir, mira, fuoco, scambia, granata, mina }, dt);
+    aggiornaPartita(stato, { dir, mira, fuoco, scambia, granata, mina, c4, detona }, dt);
+    if (modoTane) {
+      const ora = m.tane.filter((t) => t.aperta).length;
+      if (ora !== taneAperteprima) scrivi(`${stato.tempo.toFixed(1)}s tane aperte: ${taneAperteprima} -> ${ora}`);
+      if (stato.tane.avviso && stato.tane.avviso.vita === stato.tane.avviso.durata) scrivi(`${stato.tempo.toFixed(1)}s AVVISO: ${stato.tane.avviso.testo}`);
+      if (stato.vittoria && stato.timerFine < 0) { scrivi(`${stato.tempo.toFixed(1)}s VITTORIA! punteggio ${stato.punteggio}`); stato.timerFine = 0; }
+    }
     if (stato.negozioAperto) {
       // il bot fa la spesa: aiutante se può, poi giubbotto, stimpack, munizioni
       const comprati = [];

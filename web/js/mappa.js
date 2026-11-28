@@ -91,6 +91,8 @@ const TANE = [
 ];
 
 const PARTENZA = { x: 1120, y: 775 };
+// Davanti al frigorifero (cucina): nella modalità "Chiudi le tane" è il negozio
+const FRIGO = { x: 660, y: 130 };
 
 // Muro orizzontale lungo y, da x1 a x2, con le porte [[da, a], ...] lasciate libere
 function orizzontale(y, x1, x2, porte, T) {
@@ -175,6 +177,7 @@ export function creaMappa() {
     ostacoli: OSTACOLI.map(([tipo, x, y]) => ({ tipo, x, y, ...FORME[tipo], colpito: 0 })),
     tane: TANE.map(([x, y]) => ({ x, y })),
     partenza: { ...PARTENZA },
+    frigo: { ...FRIGO },
   };
   // pavimento pre-disegnato: ci finiscono sopra anche le macchie di succo (restano per tutta la partita)
   mappa.pavimento = creaPavimento(mappa);

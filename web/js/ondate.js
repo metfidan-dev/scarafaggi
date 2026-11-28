@@ -32,7 +32,8 @@ function scegliTana(mondo) {
   return mondo.tane.reduce((a, b) => (dist(a) > dist(b) ? a : b));
 }
 
-function scegliTipo(numero) {
+// Tipo di rivale in base all'ondata (o al livello, nella modalità "Chiudi le tane")
+export function scegliTipo(numero) {
   const O = CONFIG.ondate;
   const quotaMitra = Math.min(O.quotaMitraMax, (numero - 1) * O.quotaMitraPerOndata);
   const quotaBombe = numero < O.bombaroliDa ? 0

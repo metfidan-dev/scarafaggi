@@ -9,6 +9,7 @@ import { creaArma } from './armi.js';
 import { aggiungiTesto } from './testi.js';
 import { disegnaArma } from './disegnoArmi.js';
 import { disegnaFormaGranata, disegnaIconaMina, disegnaStimpack } from './disegnoOggetti.js';
+import { disegnaIconaC4 } from './c4.js';
 import { spingiFuoriMuri } from './collisioni.js';
 import { suono } from './audio.js';
 
@@ -129,6 +130,13 @@ function raccogli(stato, b) {
     suono('munizioni');
     return true;
   }
+  if (b.tipo === 'c4') {
+    if (g.c4 >= CONFIG.c4.massimo) return false;
+    g.c4++;
+    aggiungiTesto(mondo, '+1 C4', g.x, g.y, '#ffcf40');
+    suono('munizioni');
+    return true;
+  }
   if (b.tipo === 'stimpack') {
     if (g.vita >= g.vitaMax) return false;               // già in forma: resta a terra
     const cura = Math.min(CONFIG.stimpack.cura, g.vitaMax - g.vita);
@@ -201,6 +209,8 @@ export function disegnaBottino(ctx, b) {
     disegnaIconaMina(ctx, b.x, y - 6, 0.8);
   } else if (b.tipo === 'stimpack') {
     disegnaStimpack(ctx, b.x, y - 9, 1);
+  } else if (b.tipo === 'c4') {
+    disegnaIconaC4(ctx, b.x, y - 8, 0.8);
   } else if (b.tipo === 'arma') {
     // alone che pulsa: "raccoglimi"
     const p = 0.5 + Math.sin(b.fase * 5) * 0.5;

@@ -8,7 +8,11 @@
 //   scambia:  true = prendi l'arma a terra proposta (pulsante "Prendi" / tasto E)
 //   granata:  null, oppure { x, y } punto a terra dove lanciarla
 //   mina:     true = piazza una mina dove sei
+//   c4:       true = piazza una carica di C4 dove sei     (modalità "tane")
+//   detona:   true = fai scoppiare le tue cariche          (modalità "tane")
 // }
+// Modalità: 'ondate' (ondate + negozio tra un'ondata e l'altra) o 'tane' (chiudi tutte le tane col C4,
+// negozio al frigo).
 
 import { CONFIG } from './config.js';
 import { creaMappa, stanzaDi, aggiornaOstacoli } from './mappa.js';
@@ -25,21 +29,32 @@ import { creaOndate, aggiornaOndate } from './ondate.js';
 import { lanciaGranata, aggiornaGranate, aggiornaEsplosioni } from './esplosioni.js';
 import { piazzaMina, aggiornaMine } from './mine.js';
 import { applicaPotenziamenti, consegnaAiutante } from './negozio.js';
+import { preparaTane, creaStatoTane, aggiornaTane } from './tane.js';
+import { piazzaC4, detonaC4, aggiornaC4 } from './c4.js';
 import { creaCamera } from './camera.js';
 import { impostaAscoltatore, suono } from './audio.js';
 
 const FERMO = { x: 0, y: 0 };
 
 // profilo: dati permanenti (potenziamenti); senza profilo si parte "nudi"
-export function nuovaPartita(aiuti = { mosso: true, sparato: true }, profilo = null) {
+export function nuovaPartita(aiuti = { mosso: true, sparato: true }, profilo = null, modalita = 'ondate') {
   const mappa = creaMappa();
   const giocatore = creaScarafaggio(mappa.partenza.x, mappa.partenza.y, { vita: CONFIG.giocatore.vita });
   giocatore.granate = CONFIG.granate.iniziali;
   giocatore.mine = CONFIG.mine.iniziali;
+  giocatore.c4 = modalita === 'tane' ? CONFIG.c4.iniziali : 0;
   giocatore.attesaGranata = 0;
   giocatore.attesaMina = 0;
+  giocatore.attesaC4 = 0;
   if (profilo) applicaPotenziamenti(giocatore, profilo);
+  const tane = modalita === 'tane'
+    ? preparaTane(mappa)
+    : mappa.tane.map((t) => ({ ...t, aperta: true }));
   return {
+    modalita,
+    tane: modalita === 'tane' ? creaStatoTane() : null,
+    vittoria: false,
+    vicinoFrigo: false,
     tempo: 0,
     aiuti,
     soldi: 0,                    // spendibili in questa partita
@@ -56,12 +71,16 @@ export function nuovaPartita(aiuti = { mosso: true, sparato: true }, profilo = n
     camera: creaCamera(),
     ondate: creaOndate(),
     mondo: {
+      modalita,
       mappa,
       giocatore,
       nemici: [],
       alleati: [],
       ostacoli: mappa.ostacoli,
-      tane: mappa.tane,
+      tane,                      // { x, y, aperta, timer }
+      taneChiuse: [],            // eventi del tick (C4)
+      taneAperteOra: [],         // eventi del tick (scavatori)
+      cariche: [],               // C4 piazzato
       proiettili: [],
       granate: [],
       mine: [],
@@ -130,7 +149,13 @@ export function aggiornaPartita(stato, cmd, dt) {
     g.attesaGranata = CONFIG.granate.attesa;
   }
   if (vivo && cmd.mina) piazzaMina(mondo, g);
+  g.attesaC4 = Math.max(0, g.attesaC4 - dt);
+  if (vivo && cmd.c4) piazzaC4(mondo, g);
+  if (vivo && cmd.detona) detonaC4(mondo, g);
   impostaAscoltatore(g.x, g.y);
+  // vicino al frigo (negozio della modalità tane)?
+  const f = mondo.mappa.frigo;
+  stato.vicinoFrigo = stato.modalita === 'tane' && vivo && Math.hypot(g.x - f.x, g.y - f.y) < CONFIG.frigo.raggio;
 
   // --- resto del mondo ---
   const faseprima = stato.ondate.fase;
@@ -141,12 +166,14 @@ export function aggiornaPartita(stato, cmd, dt) {
   aggiornaProiettili(mondo, dt);
   aggiornaGranate(mondo, dt);
   aggiornaMine(mondo, dt);
+  aggiornaC4(mondo, dt);
   aggiornaEsplosioni(mondo, dt);
   aggiornaParticelle(mondo, dt);
   aggiornaOstacoli(mondo.ostacoli, dt);
   aggiornaBottino(stato, dt);
   aggiornaTesti(mondo, dt);
-  aggiornaOndate(stato, dt);
+  if (stato.modalita === 'tane') aggiornaTane(stato, dt);
+  else aggiornaOndate(stato, dt);
   contaUccisioni(stato, dt);
   if (faseprima === 'pausa' && stato.ondate.fase === 'combattimento') consegnaAiutante(stato);
 
@@ -166,5 +193,11 @@ export function aggiornaPartita(stato, cmd, dt) {
   if (g.morto && !stato.finita && g.tempoMorte > 1.2) {
     stato.finita = true;
     stato.timerFine = 0;
+  }
+  // modalità tane: tutte chiuse = vittoria (con un attimo per goderselo)
+  if (stato.tane?.vinta && !stato.finita) {
+    stato.finita = true;
+    stato.vittoria = true;
+    stato.timerFine = -1;
   }
 }

@@ -7,6 +7,8 @@ import { rivaliRimasti } from './ondate.js';
 import { audioAttivo } from './audio.js';
 import { disegnaFormaGranata, disegnaIconaMina } from './disegnoOggetti.js';
 import { disegnaArma } from './disegnoArmi.js';
+import { disegnaIconaC4 } from './c4.js';
+import { taneAperte } from './tane.js';
 
 // Margine superiore per notch/barra di stato (letto una volta da CSS env())
 let _alto = null;
@@ -74,6 +76,34 @@ function scudo(ctx, x, y, s) {
   ctx.fill();
 }
 
+// Minimappa (modalità tane): stanze, tane aperte (rosse), scavi in corso (arancio), frigo, giocatori
+function minimappa(ctx, stato, x, y, largo) {
+  const mondo = stato.mondo;
+  const mappa = mondo.mappa;
+  const k = largo / mappa.larghezza;
+  const alto = mappa.altezza * k;
+  pannello(ctx, x - 4, y - 4, largo + 8, alto + 8, 8);
+  ctx.strokeStyle = 'rgba(255, 240, 210, 0.35)';
+  ctx.lineWidth = 1;
+  for (const s of mappa.stanze) ctx.strokeRect(x + s.x * k, y + s.y * k, s.w * k, s.h * k);
+  const punto = (px, py, r, colore) => {
+    ctx.fillStyle = colore;
+    ctx.beginPath();
+    ctx.arc(x + px * k, y + py * k, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  punto(mappa.frigo.x, mappa.frigo.y, 3, '#cfe6ff');
+  for (const t of mondo.tane) if (t.aperta) punto(t.x, t.y, 3.2, '#ff4d3a');
+  const lampeggia = Math.floor(stato.tempo * 4) % 2 === 0;
+  for (const n of mondo.nemici) {
+    if (n.scavo && !n.morto && lampeggia) punto(n.scavo.x, n.scavo.y, 3.5, '#ff9a2e');
+  }
+  for (const c of mondo.cariche) punto(c.x, c.y, 2, '#ffcf40');
+  for (const a of mondo.alleati) if (!a.morto) punto(a.x, a.y, 2.5, '#ffe066');
+  const g = mondo.giocatore;
+  punto(g.x, g.y, 3.5, '#7bff6a');
+}
+
 // Pulsante rotondo con icona e numerino (touch)
 function pulsanteTondo(ctx, stato, id, cx, cy, r, attivo, icona, numero) {
   ctx.globalAlpha = attivo ? 0.95 : 0.45;
@@ -125,9 +155,24 @@ export function disegnaHud(ctx, W, H, stato, touch) {
     barra(ctx, x0 + 4, top + 84, 80, 4, stato.combo.timer / CONFIG.punteggio.combo, '#ffcf40');
   }
 
-  // ---------- in alto al centro: ondata, rivali, stanza ----------
+  // ---------- in alto al centro: ondata (o tane aperte), rivali, stanza ----------
   const o = stato.ondate;
-  if (o.numero > 0) {
+  if (stato.modalita === 'tane') {
+    const t = stato.tane;
+    const mm = Math.floor(t.tempo / 60);
+    const ss = String(Math.floor(t.tempo % 60)).padStart(2, '0');
+    testo(ctx, `Tane aperte: ${taneAperte(stato.mondo)}`, W / 2, top + 9, {
+      font: 'bold 15px system-ui, sans-serif', allinea: 'center', colore: '#ffb38a',
+    });
+    testo(ctx, `${mm}:${ss} · livello ${t.livello}`, W / 2, top + 28, { font: '12px system-ui, sans-serif', allinea: 'center', bordo: 3 });
+    if (t.avviso) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, t.avviso.vita * 2);
+      testo(ctx, t.avviso.testo, W / 2, H * 0.24, { font: '900 17px system-ui, sans-serif', allinea: 'center', colore: '#ffcf40', bordo: 5 });
+      ctx.restore();
+    }
+    minimappa(ctx, stato, 50, top + 96, Math.min(130, W * 0.3));
+  } else if (o.numero > 0) {
     testo(ctx, `Ondata ${o.numero}`, W / 2, top + 9, { font: 'bold 15px system-ui, sans-serif', allinea: 'center' });
     if (o.fase === 'combattimento') {
       testo(ctx, `rivali: ${rivaliRimasti(stato)}`, W / 2, top + 28, { font: '12px system-ui, sans-serif', allinea: 'center', bordo: 3 });
@@ -168,12 +213,19 @@ export function disegnaHud(ctx, W, H, stato, touch) {
     testo(ctx, `${g.granate} [Spazio]`, W - 126, top + 86, { font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: g.granate ? '#d8f0b0' : '#9a8f80' });
     disegnaIconaMina(ctx, W - 136, top + 108, 0.7);
     testo(ctx, `${g.mine} [Q]`, W - 126, top + 108, { font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: g.mine ? '#d8f0b0' : '#9a8f80' });
+    if (stato.modalita === 'tane') {
+      const piazzate = stato.mondo.cariche.filter((c) => c.autore === g).length;
+      disegnaIconaC4(ctx, W - 136, top + 132, 0.6);
+      testo(ctx, `${g.c4} [F]${piazzate ? ` · ${piazzate} piazzate [G]` : ''}`, W - 126, top + 132, {
+        font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: g.c4 || piazzate ? '#ffcf40' : '#9a8f80',
+      });
+    }
   }
 
   // pulsante audio
   {
     const x = W - 34;
-    const y = touch ? top + 76 : top + 124;
+    const y = touch ? top + 76 : stato.modalita === 'tane' ? top + 148 : top + 124;
     pannello(ctx, x - 2, y, 24, 22, 6);
     ctx.fillStyle = '#fff6dc';
     ctx.beginPath();
@@ -209,12 +261,34 @@ export function disegnaHud(ctx, W, H, stato, touch) {
     pulsanteTondo(ctx, stato, 'mina', W - 124, cy, 30, g.mine > 0 && g.attesaMina <= 0, () => {
       disegnaIconaMina(ctx, W - 124, cy + 3, 1.5);
     }, g.mine);
+    if (stato.modalita === 'tane') {
+      const piazzate = stato.mondo.cariche.filter((c) => c.autore === g && c.detonazione === undefined).length;
+      pulsanteTondo(ctx, stato, 'c4', W - 124, cy - 72, 30, g.c4 > 0 && g.attesaC4 <= 0, () => {
+        disegnaIconaC4(ctx, W - 124, cy - 70, 1.4);
+      }, g.c4);
+      if (piazzate) {
+        pulsanteTondo(ctx, stato, 'detona', W - 52, cy - 72, 30, true, () => {
+          ctx.fillStyle = '#d9342b';                         // pulsantone rosso del detonatore
+          ctx.strokeStyle = '#5a0f0a';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(W - 52, cy - 72, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fff6dc';
+          ctx.font = '900 9px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('BOOM', W - 52, cy - 72);
+        }, piazzate);
+      }
+    }
   }
 
-  // ---------- pulsante "Prendi <arma>" quando sei sopra un'arma diversa dalla tua ----------
-  if (stato.armaVicina) {
-    const nome = CONFIG.armi[stato.armaVicina.arma].nome.toUpperCase();
-    const etichetta = touch ? `Prendi ${nome}` : `Prendi ${nome}  [E]`;
+  // ---------- pulsante "Prendi <arma>" / "Apri il frigo" ----------
+  if (stato.armaVicina || stato.vicinoFrigo) {
+    const nome = stato.armaVicina ? `Prendi ${CONFIG.armi[stato.armaVicina.arma].nome.toUpperCase()}` : 'Apri il frigo 🛒';
+    const etichetta = touch ? nome : `${nome}  [E]`;
     ctx.font = 'bold 16px system-ui, sans-serif';
     const w = ctx.measureText(etichetta).width + 36;
     const h = 46;
@@ -231,7 +305,7 @@ export function disegnaHud(ctx, W, H, stato, touch) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(etichetta, W / 2, r.y + h / 2 + 1);
-    stato.pulsanti.push({ id: 'scambia', ...r });
+    stato.pulsanti.push({ id: stato.armaVicina ? 'scambia' : 'frigo', ...r });
   }
 
   // ---------- banner centrale (inizio/fine ondata) ----------

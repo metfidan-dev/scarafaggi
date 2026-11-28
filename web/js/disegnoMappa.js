@@ -354,8 +354,48 @@ export function disegnaPezzoMuro(ctx, p) {
   ctx.fillRect(p.x, p.y - HM, p.w, 3);
 }
 
-// Crepa nel pavimento da cui escono i rivali
-export function disegnaTana(ctx, t) {
+// Scavo in corso: la crepa cresce col progresso (0..1), con un anello che mostra quanto manca
+export function disegnaScavo(ctx, x, y, progresso, tempo) {
+  ctx.save();
+  ctx.globalAlpha = 0.35 + progresso * 0.65;
+  disegnaTana(ctx, { x, y, aperta: true }, 0.3 + progresso * 0.7);
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(30, 15, 5, 0.6)';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.ellipse(x, y, 40, 22, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = Math.floor(tempo * 4) % 2 ? '#ff8a3d' : '#ffcf40';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.ellipse(x, y, 40, 22, 0, -Math.PI / 2, -Math.PI / 2 + progresso * Math.PI * 2);
+  ctx.stroke();
+}
+
+// Crepa nel pavimento da cui escono i rivali (chiusa: toppa di cemento crepata)
+export function disegnaTana(ctx, t, scala = 1) {
+  if (t.aperta === false) {
+    ctx.fillStyle = '#9a958c';
+    ctx.strokeStyle = 'rgba(50, 45, 40, 0.6)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(t.x, t.y + 1, 30, 15, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(50, 45, 40, 0.5)';
+    ctx.beginPath();
+    ctx.moveTo(t.x - 14, t.y - 4); ctx.lineTo(t.x - 2, t.y + 2); ctx.lineTo(t.x + 6, t.y - 3); ctx.lineTo(t.x + 16, t.y + 5);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(30, 20, 10, 0.35)';                 // bruciacchiato dall'esplosione
+    ctx.beginPath();
+    ctx.ellipse(t.x + 8, t.y + 6, 10, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  ctx.save();
+  ctx.translate(t.x, t.y);
+  ctx.scale(scala, scala);
+  ctx.translate(-t.x, -t.y);
   ctx.fillStyle = 'rgba(60, 40, 20, 0.35)';
   ctx.beginPath();
   ctx.ellipse(t.x, t.y + 1, 30, 14, 0, 0, Math.PI * 2);
@@ -366,4 +406,5 @@ export function disegnaTana(ctx, t) {
   punti.forEach(([dx, dy], i) => (i ? ctx.lineTo(t.x + dx, t.y + dy) : ctx.moveTo(t.x + dx, t.y + dy)));
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
 }

@@ -9,6 +9,10 @@ import { aggiornaArma } from './armi.js';
 import { creaBottino } from './bottino.js';
 import { lineaLibera } from './collisioni.js';
 import { calcolaFlusso, direzioneFlusso } from './navigazione.js';
+import { colpisci } from './combattimento.js';
+import { aggiungiBriciole } from './particelle.js';
+import { fumo } from './splatter.js';
+import { suono } from './audio.js';
 
 const caso = (a, b) => a + Math.random() * (b - a);
 const scegli = (lista) => lista[Math.floor(Math.random() * lista.length)];
@@ -30,6 +34,7 @@ export function creaNemico(tipo, x, y, ondata = 1) {
     cappellino: Math.random() < v.cappellino ? scegli(COLORI_CAPPELLINO) : null,
     occhiali: Math.random() < v.occhiali,
     elmetto: Math.random() < (v.elmetto || 0),
+    casco: Math.random() < (v.casco || 0),
   };
   const n = creaScarafaggio(x, y, {
     squadra: 'nemici',
@@ -68,10 +73,61 @@ function scegliBersaglio(n, mondo) {
   return migliore;
 }
 
+// Scavatore: va al punto da scavare seguendo la sua strada, scava, e intanto prende a palate
+// chi gli si avvicina. Finito lo scavo si apre una nuova tana e lui ci si tuffa dentro.
+function decidiScavatore(n, mondo, dt) {
+  const s = n.scavo;
+  const P = CONFIG.armi.pala;
+  const ia = n.ia;
+  n.scavando = false;
+  if (n.comparsa < 1) return { dir: FERMO, mira: null };
+
+  // palata a chi è a portata
+  ia.pausa -= dt;
+  const b = scegliBersaglio(n, mondo);
+  const db = Math.hypot(b.x - n.x, b.y - n.y) || 1;
+  if (!b.morto && db < P.portata + CONFIG.giocatore.raggio) {
+    const mira = { x: (b.x - n.x) / db, y: (b.y - n.y) / db };
+    if (ia.pausa <= 0) {
+      ia.pausa = P.cadenza;
+      n.arma.rinculo = 1;
+      colpisci(mondo, b, P.danno, mira.x, mira.y, { spinta: 220, autore: n });
+      suono('pala', n);
+    }
+    return { dir: FERMO, mira };
+  }
+
+  const d = Math.hypot(s.x - n.x, s.y - n.y);
+  if (d > 14) {
+    const via = direzioneFlusso(mondo.mappa.griglia, n.x, n.y, s.campo);
+    return { dir: via || { x: (s.x - n.x) / d, y: (s.y - n.y) / d }, mira: null };
+  }
+
+  // scava: la pala va su e giù, la terra vola
+  n.scavando = true;
+  s.progresso += dt;
+  s.suono -= dt;
+  if (s.suono <= 0) {
+    s.suono = 0.55;
+    suono('scavo', n);
+    aggiungiBriciole(mondo, s.x + n.verso * 18, s.y, 6, '#6b4a2b', 5, 110);
+  }
+  const a = 1.15 + Math.sin(n.tempo * 7) * 0.55;
+  if (s.progresso >= CONFIG.tane.scavatore.durataScavo) {
+    const tana = { x: s.x, y: s.y, aperta: true, timer: caso(2, 4) };
+    mondo.tane.push(tana);
+    mondo.taneAperteOra.push(tana);
+    fumo(mondo, s.x, s.y, 10, 10, 1.8);
+    n.rimuovi = true;                           // si tuffa nella tana
+  }
+  return { dir: FERMO, mira: { x: Math.cos(a) * n.verso, y: Math.sin(a) } };
+}
+
 function decidi(n, mondo, dt) {
   const T = CONFIG.nemici.tipi[n.tipoNemico];
   const ia = n.ia;
   const g = mondo.giocatore;
+  if (n.scavo) return { ...decidiScavatore(n, mondo, dt), fuoco: false };
   if (n.comparsa < 1 || g.morto) return { dir: FERMO, mira: null, fuoco: false };
 
   const b = scegliBersaglio(n, mondo);
@@ -149,8 +205,14 @@ function lasciaBottino(mondo, n) {
   const monete = Math.round(caso(T.soldi[0], T.soldi[1]));
   for (let i = 0; i < monete; i++) mondo.bottino.push(creaBottino('soldi', n.x, n.y));
 
+  // C4 (solo modalità tane): gli scavatori lo lasciano spesso
+  if (mondo.modalita === 'tane' && Math.random() < (T.probC4 ?? B.probC4)) {
+    mondo.bottino.push(creaBottino('c4', n.x, n.y));
+  }
   const garantita = B.primaArmaGarantita && mondo.armiLasciate === 0;
-  if (garantita || Math.random() < B.probArma) {
+  if (n.arma.tipo === 'pala') {
+    // la pala non si raccoglie
+  } else if (garantita || Math.random() < B.probArma) {
     const A = CONFIG.armi[n.arma.tipo];
     mondo.bottino.push(creaBottino('arma', n.x, n.y, { arma: n.arma.tipo, colpi: A.munizioniDrop }));
     mondo.armiLasciate++;
@@ -186,6 +248,6 @@ export function aggiornaNemici(mondo, dt) {
     if (aggiornaArma(n.arma, n, fuoco, mondo, dt, n.imprecisione)) n.ia.colpi--;
     n.arma.colpi = Infinity;                   // i rivali non restano mai a secco
   }
-  // via i cadaveri svaniti
-  mondo.nemici = mondo.nemici.filter((n) => !(n.morto && n.tempoMorte > CONFIG.nemici.durataCadavere));
+  // via i cadaveri svaniti e gli scavatori tuffati nella loro tana
+  mondo.nemici = mondo.nemici.filter((n) => !n.rimuovi && !(n.morto && n.tempoMorte > CONFIG.nemici.durataCadavere));
 }

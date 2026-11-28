@@ -189,6 +189,37 @@ function spray(ctx, tensione, rinculo) {
   }
 }
 
+// Pala dello scavatore: manico di legno lungo e lama di metallo
+function pala(ctx, tensione, rinculo) {
+  ctx.save();
+  ctx.translate(rinculo * 6, 0);                // la palata spinge in avanti
+  ctx.strokeStyle = '#6e4522';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-12, 0);
+  ctx.lineTo(22, 0);
+  ctx.stroke();
+  ctx.fillStyle = '#3e240f';                    // impugnatura a T
+  ctx.fillRect(-14, -3.5, 3, 7);
+  ctx.fillStyle = '#9aa0a6';                    // lama
+  ctx.strokeStyle = '#4a4f55';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(21, -5);
+  ctx.lineTo(31, -6);
+  ctx.quadraticCurveTo(38, 0, 31, 6);
+  ctx.lineTo(21, 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(107, 74, 43, 0.8)';     // terra sulla lama
+  ctx.beginPath();
+  ctx.ellipse(30, 2, 4, 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 // manoSx/manoDx in coordinate locali dell'arma (prima della scala)
 export const ARMI_DISEGNO = {
   fionda: { disegna: fionda, manoSx: () => [0, 0], manoDx: (t) => [-2 - 10 * t, 0] },
@@ -196,6 +227,7 @@ export const ARMI_DISEGNO = {
   mitra: { disegna: mitra, manoSx: () => [10, 2], manoDx: () => [-5, 5] },
   lanciarazzi: { disegna: lanciarazzi, manoSx: () => [7, 3], manoDx: () => [-2, 4] },
   spray: { disegna: spray, manoSx: () => [6, 5], manoDx: () => [-5, 4] },
+  pala: { disegna: pala, manoSx: () => [12, 0], manoDx: () => [-8, 0] },
 };
 
 export function disegnaArma(ctx, tipo, x, y, ang, tensione = 1, rinculo = 0) {

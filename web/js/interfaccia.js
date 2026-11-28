@@ -9,6 +9,12 @@ import { disegnaArma } from './disegnoArmi.js';
 import { disegnaStimpack, disegnaFormaGranata, disegnaIconaMina } from './disegnoOggetti.js';
 import { creaScarafaggio } from './scarafaggio.js';
 import { disegnaScarafaggio } from './disegnoScarafaggio.js';
+import { disegnaIconaC4 } from './c4.js';
+
+const MODALITA = {
+  ondate: { nome: 'Ondate', spiega: 'resisti a ondate sempre più toste; negozio tra un\'ondata e l\'altra' },
+  tane: { nome: 'Chiudi le tane', spiega: 'chiudi tutte le tane col C4 prima che gli scavatori ne aprano altre; negozio al frigo' },
+};
 
 // ---------- icone ----------
 
@@ -59,6 +65,7 @@ function icona(id) {
     disegnaFormaGranata(ctx, 24, 16, 0.3);
     ctx.restore();
   } else if (id === 'mine') disegnaIconaMina(ctx, 30, 28, 1.6);
+  else if (id === 'c4') disegnaIconaC4(ctx, 30, 28, 1.5);
   else if (id === 'giubbotto') {
     ctx.fillStyle = '#4f5d6e';
     ctx.strokeStyle = '#2b333d';
@@ -137,12 +144,28 @@ export function creaInterfaccia(radice, azioni) {
     c.className = 'eroe';
     s.append(c, el('h1', '', 'SCARAFAGGI'), el('p', 'sottotitolo', 'tutti contro tutti nell\'appartamento'));
 
-    const r = profilo.record;
+    // scelta della modalità
+    const sceltaModo = el('div', 'scelta');
+    sceltaModo.append(el('span', 'etichetta', 'Modalità:'));
+    for (const [id, m] of Object.entries(MODALITA)) {
+      sceltaModo.append(bottone(m.nome, () => {
+        profilo.modalita = id;
+        salvaProfilo(profilo);
+        ridisegna();
+      }, `chip ${profilo.modalita === id ? 'scelto' : ''}`));
+    }
+    s.append(sceltaModo, el('p', 'sottotitolo', MODALITA[profilo.modalita].spiega));
+
     const info = el('div', 'info');
-    info.append(
-      el('div', '', `🏆 Record: ${r.punteggio} punti · ondata ${r.ondata}`),
-      el('div', '', `🐷 Salvadanaio: ${profilo.salvadanaio} monete`),
-    );
+    if (profilo.modalita === 'tane') {
+      const r = profilo.recordTane;
+      const tempo = r.tempoMigliore ? ` · più veloce ${Math.floor(r.tempoMigliore / 60)}:${String(Math.floor(r.tempoMigliore % 60)).padStart(2, '0')}` : '';
+      info.append(el('div', '', `🏆 Record: ${r.punteggio} punti · vittorie ${r.vittorie}${tempo}`));
+    } else {
+      const r = profilo.record;
+      info.append(el('div', '', `🏆 Record: ${r.punteggio} punti · ondata ${r.ondata}`));
+    }
+    info.append(el('div', '', `🐷 Salvadanaio: ${profilo.salvadanaio} monete`));
     s.append(info);
 
     // scelta dell'arma iniziale (tra quelle sbloccate)
@@ -164,7 +187,7 @@ export function creaInterfaccia(radice, azioni) {
       bottone('⭐ Potenziamenti', () => mostra('potenziamenti')),
       rigaAudio(),
     );
-    s.append(azioniMenu, el('p', 'comandi', 'PC: WASD muovi · mouse mira e spara · Spazio granata · Q mina · E prendi · P pausa · M audio'));
+    s.append(azioniMenu, el('p', 'comandi', 'PC: WASD muovi · mouse mira e spara · Spazio granata · Q mina · F piazza C4 · G detona · E prendi/frigo · P pausa · M audio'));
     return s;
   }
 
@@ -193,8 +216,9 @@ export function creaInterfaccia(radice, azioni) {
   // ---- negozio tra le ondate ----
   function negozio() {
     const s = el('div', 'schermata');
+    const alFrigo = stato.modalita === 'tane';
     s.append(
-      el('h2', '', `🛒 Negozio · ondata ${stato.ondate.numero} superata`),
+      el('h2', '', alFrigo ? '🧊 Il frigo-market' : `🛒 Negozio · ondata ${stato.ondate.numero} superata`),
       el('p', 'sottotitolo', `Hai ${stato.soldi} monete`),
     );
     const lista = el('div', 'lista');
@@ -208,7 +232,7 @@ export function creaInterfaccia(radice, azioni) {
       lista.append(riga);
     }
     const azioniN = el('div', 'azioni');
-    azioniN.append(bottone(`Prossima ondata ▶`, azioni.chiudiNegozio, 'grande'));
+    azioniN.append(bottone(alFrigo ? 'Chiudi il frigo ▶' : 'Prossima ondata ▶', azioni.chiudiNegozio, 'grande'));
     s.append(lista, azioniN);
     return s;
   }
@@ -231,13 +255,20 @@ export function creaInterfaccia(radice, azioni) {
   // ---- fine partita ----
   function fine(dati) {
     const s = el('div', 'schermata stretta');
-    s.append(el('h1', 'rosso', 'TI HANNO SCHIACCIATO!'));
+    s.append(dati.vittoria
+      ? el('h1', '', 'TUTTE LE TANE CHIUSE!')
+      : el('h1', 'rosso', 'TI HANNO SCHIACCIATO!'));
     if (dati.nuovoRecord) s.append(el('p', 'record', '🏆 NUOVO RECORD!'));
     const t = el('div', 'tabella');
-    for (const [k, v] of [
-      ['Punteggio', dati.punteggio], ['Ondata', dati.ondata], ['Rivali fatti fuori', dati.uccisi],
-      ['Monete raccolte', dati.soldiRaccolti], ['Nel salvadanaio', `+${dati.salvato}`],
-    ]) {
+    const righe = [['Punteggio', dati.punteggio]];
+    if (dati.modalita === 'tane') {
+      righe.push(['Tempo', `${Math.floor(dati.tempo / 60)}:${String(Math.floor(dati.tempo % 60)).padStart(2, '0')}`]);
+      righe.push(['Tane ancora aperte', dati.taneAperte]);
+    } else {
+      righe.push(['Ondata', dati.ondata]);
+    }
+    righe.push(['Rivali fatti fuori', dati.uccisi], ['Monete raccolte', dati.soldiRaccolti], ['Nel salvadanaio', `+${dati.salvato}`]);
+    for (const [k, v] of righe) {
       t.append(el('span', '', k), el('strong', '', String(v)));
     }
     s.append(t);

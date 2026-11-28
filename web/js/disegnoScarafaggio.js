@@ -354,6 +354,30 @@ function testa(ctx, s, by) {
   if (c.occhiali && !s.morto) occhiali(ctx, hx, hy - 6);
   if (c.cappellino) cappellino(ctx, hx, hy, c.cappellino);
   if (c.elmetto) elmetto(ctx, hx, hy);
+  if (c.casco) casco(ctx, hx, hy);
+}
+
+// Casco giallo da cantiere (scavatori)
+function casco(ctx, hx, hy) {
+  ctx.fillStyle = '#f2c230';
+  ctx.strokeStyle = '#7a5a0a';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.ellipse(hx, hy - 12, 18, 14, 0, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#e0ad1c';                         // tesa
+  ctx.beginPath();
+  ctx.ellipse(hx, hy - 12, 22, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#d19c10';                         // costola centrale
+  ctx.fillRect(hx - 2, hy - 26, 4, 14);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(hx - 8, hy - 20, 4, 2.5, -0.4, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 // Elmetto militare verde, calato sugli occhi

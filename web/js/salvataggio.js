@@ -9,7 +9,9 @@ function vuoto() {
     livelli: { vita: 0, giubbotto: 0, granate: 0, mine: 0 },
     armiSbloccate: ['fionda'],
     armaIniziale: 'fionda',
+    modalita: 'ondate',                      // ultima modalità scelta nel menu
     record: { punteggio: 0, ondata: 0, uccisi: 0 },
+    recordTane: { punteggio: 0, vittorie: 0, tempoMigliore: 0 },
     partite: 0,
   };
 }
@@ -25,6 +27,7 @@ export function caricaProfilo() {
       ...dati,
       livelli: { ...base.livelli, ...dati.livelli },
       record: { ...base.record, ...dati.record },
+      recordTane: { ...base.recordTane, ...dati.recordTane },
     };
   } catch {
     return vuoto();

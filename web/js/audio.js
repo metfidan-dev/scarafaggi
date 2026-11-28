@@ -113,6 +113,13 @@ const RICETTE = {
   ],
   acquisto: (d, t) => [tono(d, t, 'sine', 1568, 1568, 0.06, 0.15), tono(d, t + 0.05, 'sine', 2093, 2093, 0.12, 0.15)],
   combo: (d, t) => [tono(d, t, 'triangle', 880, 1760, 0.12, 0.12)],
+  detonatore: (d, t) => [tono(d, t, 'square', 1200, 1200, 0.04, 0.1), tono(d, t + 0.07, 'square', 1600, 1600, 0.12, 0.1)],
+  scavo: (d, t) => [soffio(d, t, 'lowpass', 600, 200, 0.18, 0.4), tono(d, t, 'triangle', 220, 140, 0.08, 0.12)],
+  allarme: (d, t) => [
+    tono(d, t, 'sawtooth', 660, 880, 0.18, 0.08),
+    tono(d, t + 0.2, 'sawtooth', 660, 880, 0.18, 0.08),
+  ],
+  pala: (d, t) => [soffio(d, t, 'bandpass', 1400, 600, 0.12, 0.4, 2)],
   vittoria: (d, t) => [
     tono(d, t, 'triangle', 784, 784, 0.12, 0.18),
     tono(d, t + 0.12, 'triangle', 988, 988, 0.12, 0.18),
