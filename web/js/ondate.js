@@ -1,0 +1,113 @@
+// Ondate: pausa → combattimento (i rivali escono dalle tane uno alla volta) →
+// ondata superata (riepilogo soldi, un po' di vita) → pausa → ondata successiva.
+
+import { CONFIG } from './config.js';
+import { creaNemico } from './nemici.js';
+import { lineaLibera } from './collisioni.js';
+import { suono } from './audio.js';
+
+export function creaOndate() {
+  return {
+    numero: 0,
+    fase: 'pausa',
+    timer: CONFIG.ondate.primaPausa,
+    daGenerare: 0,
+    prossima: 0,
+    banner: null,              // { titolo, sotto, vita, durata }
+  };
+}
+
+function banner(o, titolo, sotto, durata = 2.2) {
+  o.banner = { titolo, sotto, vita: durata, durata };
+}
+
+// Sceglie una tana lontana dal giocatore e fuori dalla sua vista (se nessuna va bene, la più lontana)
+function scegliTana(mondo) {
+  const g = mondo.giocatore;
+  const muri = mondo.mappa.muri;
+  const dist = (t) => Math.hypot(t.x - g.x, t.y - g.y);
+  const buone = mondo.tane.filter((t) => dist(t) > CONFIG.ondate.distanzaMinimaComparsa
+    && !(dist(t) < CONFIG.visione.raggio && lineaLibera(g.x, g.y, t.x, t.y, muri)));
+  if (buone.length) return buone[Math.floor(Math.random() * buone.length)];
+  return mondo.tane.reduce((a, b) => (dist(a) > dist(b) ? a : b));
+}
+
+function scegliTipo(numero) {
+  const O = CONFIG.ondate;
+  const quotaMitra = Math.min(O.quotaMitraMax, (numero - 1) * O.quotaMitraPerOndata);
+  const quotaBombe = numero < O.bombaroliDa ? 0
+    : Math.min(O.quotaBombaroliMax, (numero - O.bombaroliDa + 1) * O.quotaBombaroliPerOndata);
+  const r = Math.random();
+  if (r < quotaBombe) return 'bombarolo';
+  if (r < quotaBombe + quotaMitra) return 'mitragliere';
+  return 'teppista';
+}
+
+export function aggiornaOndate(stato, dt) {
+  const O = CONFIG.ondate;
+  const o = stato.ondate;
+  const mondo = stato.mondo;
+
+  if (o.banner) {
+    o.banner.vita -= dt;
+    if (o.banner.vita <= 0) o.banner = null;
+  }
+  if (mondo.giocatore.morto) return;
+
+  // ondata superata: un attimo per raccogliere le monete, poi si apre il negozio (main.js mette in pausa)
+  if (o.fase === 'superata') {
+    o.timer -= dt;
+    if (o.timer <= 0) {
+      o.fase = 'negozio';
+      stato.negozioAperto = true;
+    }
+    return;
+  }
+  if (o.fase === 'negozio') return;
+
+  if (o.fase === 'pausa') {
+    o.timer -= dt;
+    if (o.timer <= 0) {
+      o.numero++;
+      o.fase = 'combattimento';
+      o.daGenerare = O.base + (o.numero - 1) * O.incremento;
+      o.totale = o.daGenerare;
+      o.prossima = 0.5;
+      banner(o, `Ondata ${o.numero}`, `${o.totale} rivali in arrivo`);
+      suono('ondata');
+    }
+    return;
+  }
+
+  // combattimento
+  const vivi = mondo.nemici.filter((n) => !n.morto).length;
+  o.prossima -= dt;
+  if (o.daGenerare > 0 && o.prossima <= 0 && vivi < O.maxInsieme) {
+    const t = scegliTana(mondo);
+    mondo.nemici.push(creaNemico(scegliTipo(o.numero), t.x, t.y, o.numero));
+    o.daGenerare--;
+    o.prossima = O.intervalloComparsa;
+  }
+  if (o.daGenerare === 0 && vivi === 0) {
+    const g = mondo.giocatore;
+    g.vita = Math.min(g.vitaMax, g.vita + CONFIG.giocatore.curaFineOndata);
+    const bonus = CONFIG.punteggio.bonusOndata * o.numero;
+    stato.punteggio += bonus;
+    o.fase = 'superata';
+    o.timer = O.attesaNegozio;
+    banner(o, `Ondata ${o.numero} superata!`, `+${bonus} punti · soldi in tasca: ${stato.soldi}`, 2.5);
+    suono('vittoria');
+  }
+}
+
+// Chiusura del negozio: breve pausa e poi l'ondata successiva
+export function chiudiNegozio(stato) {
+  stato.negozioAperto = false;
+  stato.ondate.fase = 'pausa';
+  stato.ondate.timer = CONFIG.ondate.pausaTra;
+}
+
+// Rivali ancora da battere nell'ondata in corso (per l'HUD)
+export function rivaliRimasti(stato) {
+  return stato.ondate.daGenerare + stato.mondo.nemici.filter((n) => !n.morto).length;
+}

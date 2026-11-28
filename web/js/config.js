@@ -1,0 +1,331 @@
+// Tutti i parametri di bilanciamento e debug in un solo posto.
+
+export const CONFIG = {
+  // Logica a passo fisso: aggiornamenti al secondo, indipendenti dal refresh dello schermo
+  ticksAlSecondo: 60,
+  // Se il telefono si blocca (es. tab in background), non recuperare più di così (secondi)
+  maxRecupero: 0.25,
+
+  // Risoluzione: oltre 2x il telefono lavora tanto per una differenza che non si vede
+  maxPixelRatio: 2,
+
+  // Mappa a stanze (la pianta è in mappa.js). Muri in vista 3/4: si vede la cima e la faccia sud.
+  mappa: {
+    altezzaMuri: 60,           // quanto "si alzano" i muri sullo schermo (più alti = coprono di più chi sta dietro)
+    spessoreMuri: 22,
+    cellaNavigazione: 40,      // griglia con cui i rivali trovano la strada
+    colori: {
+      cima: '#4a3626',
+      cimaLuce: '#6a5038',
+      carta: '#ddd2ab',
+      righe: '#d1c497',
+      battiscopa: '#7a5233',
+    },
+  },
+
+  // Visione limitata: i muri bloccano la vista, fuori dalla vista è penombra e i rivali non si vedono
+  visione: {
+    raggio: 560,               // fin dove si vede (pixel di mondo)
+    sfumatura: 0.35,           // parte finale del raggio che sfuma nel buio
+    buio: 0.8,                 // quanto è scura la penombra (0 = niente, 1 = nero)
+    raggi: 72,                 // precisione del calcolo (raggi base, più quelli verso gli spigoli)
+  },
+
+  giocatore: {
+    velocita: 230,             // pixel/secondo a joystick pieno
+    accelerazione: 12,         // più alto = più scattante, più basso = più "pattina"
+    raggio: 18,                // ingombro sul pavimento (collisione coi muri e coi colpi)
+    scala: 0.95,               // dimensione del disegno
+    vita: 20,
+    curaFineOndata: 6,         // vita recuperata a ogni ondata superata
+    armaturaMax: 30,           // punti massimi del giubbotto antiproiettile
+  },
+
+  // Il giubbotto (armatura) assorbe i danni prima della vita. Il veleno dello spray lo ignora.
+  stimpack: { cura: 8 },
+  veleno: { dps: 3, durata: 1.6, ogni: 0.3 },   // danno al secondo, durata, ogni quanto si applica
+
+  mine: {
+    iniziali: 0,
+    massimo: 9,                // quante se ne possono tenere in tasca
+    maxPiazzate: 6,            // quante possono stare a terra insieme
+    attivazione: 1.0,          // secondi prima che si armi
+    raggioInnesco: 30,         // un rivale così vicino la fa scoppiare
+    attesa: 0.5,               // secondi tra un piazzamento e l'altro
+    esplosione: { raggio: 120, danno: 12 },
+  },
+
+  // Aiutante comprato al negozio: ti segue e spara ai rivali per un po'
+  alleato: {
+    nome: 'Cugino Rino',
+    durata: 60,
+    vita: 15,
+    arma: 'mitra',
+    velocita: 210,
+    distanzaDalGiocatore: 110,
+    imprecisione: 0.1,
+    raffica: [3, 5],
+    pausa: [0.6, 1.1],
+  },
+
+  punteggio: {
+    combo: 2.5,                // secondi entro cui un'altra uccisione fa salire la combo
+    valori: { teppista: 10, mitragliere: 20, bombarolo: 30 },
+    bonusOndata: 50,           // per ogni ondata superata (moltiplicato per il numero)
+  },
+
+  salvadanaio: {
+    quota: 0.5,                // parte dei soldi raccolti in partita che resta per sempre
+  },
+
+  // Negozio tra le ondate (prezzi in monete)
+  negozio: {
+    stimpack: 7,
+    giubbotto: { prezzo: 16, punti: 10 },
+    munizioni: 8,              // due scatole per l'arma che hai in mano
+    granate: { prezzo: 9, quante: 2 },
+    mine: { prezzo: 9, quante: 2 },
+    armi: { pistola: 12, spray: 20, mitra: 28, lanciarazzi: 40 },
+    aiutante: 35,
+  },
+
+  // Potenziamenti permanenti (menu iniziale, si pagano col salvadanaio). costi[i] = prezzo del livello i+1
+  potenziamenti: {
+    vita: { nome: 'Corazza spessa', descrizione: '+4 vita massima', costi: [60, 120, 200], valore: 4 },
+    giubbotto: { nome: 'Giubbotto di partenza', descrizione: '+10 giubbotto all\'inizio', costi: [80, 160, 240], valore: 10 },
+    granate: { nome: 'Tasche piene', descrizione: '+1 granata all\'inizio', costi: [40, 80, 120], valore: 1 },
+    mine: { nome: 'Minatore', descrizione: '+1 mina all\'inizio', costi: [40, 80, 120], valore: 1 },
+    armiIniziali: { pistola: 50, spray: 80, mitra: 150, lanciarazzi: 250 },
+  },
+
+  animazione: {
+    passoPerPixel: 0.05,       // velocità delle zampe rispetto allo spostamento
+    durataBattito: 0.13,       // secondi a occhi chiusi quando sbatte le palpebre
+    palpebraNormale: 0.45,     // 0 = occhio spalancato, 1 = chiuso
+    palpebraSveglia: 0.3,      // quando corre
+    palpebraAnnoiata: 0.62,    // quando sta fermo a lungo
+    noiaDopo: 4,               // secondi fermo prima di annoiarsi (e grattarsi la testa)
+  },
+
+  joystick: {
+    raggio: 60,                // corsa massima del pomello (pixel CSS)
+    zonaMorta: 0.12,           // frazione del raggio ignorata (evita derive)
+    zonaLarghezza: 0.5,        // il joystick nasce nella metà sinistra dello schermo
+    segueDito: true,           // se il dito esce dal cerchio, la base lo insegue
+  },
+
+  camera: {
+    morbidezza: 8,             // quanto in fretta la camera raggiunge il giocatore
+    // Zoom: sul lato corto dello schermo si vedono sempre circa questi pixel di mondo,
+    // così verticale e orizzontale hanno lo stesso "ingrandimento"
+    latoCortoVisibile: 460,
+    zoomMax: 1.3,              // sui monitor grandi non ingrandire oltre
+    scossaMax: 14,             // pixel di scossa dello schermo a intensità piena (esplosioni)
+  },
+
+  // Vista 3/4: le impronte a terra (ostacoli) sono ellissi schiacciate in verticale
+  prospettiva: 0.55,
+
+  mira: {
+    sogliaFuoco: 0.3,          // joystick destro: oltre questa spinta spara da solo
+    altezzaSparo: 58,          // altezza da terra a cui viaggiano i proiettili (petto)
+  },
+
+  // Armi. colpi: munizioni iniziali (Infinity = illimitate).
+  // munizioniDrop: colpi dell'arma lasciata da un nemico; munizioniScatola: colpi di una scatola.
+  armi: {
+    fionda: {
+      nome: 'Fionda di briciole',
+      proiettile: 'briciola',
+      cadenza: 0.16,           // secondi tra un colpo e l'altro
+      velocita: 620,           // pixel/secondo
+      durata: 0.75,            // secondi di volo prima di cadere a terra
+      dispersione: 0.07,       // radianti di imprecisione (±)
+      raggio: 5,               // grandezza del proiettile (anche per le collisioni)
+      danno: 1,
+      bocca: 38,               // distanza dai piedi da cui parte il colpo
+      colpi: Infinity,
+    },
+    pistola: {
+      nome: 'Pistola',
+      proiettile: 'pallottola',
+      cadenza: 0.28,
+      velocita: 900,
+      durata: 0.6,
+      dispersione: 0.03,
+      raggio: 3,
+      danno: 2,
+      bocca: 38,
+      bossoli: true,           // espelle bossoli che restano a terra
+      colpi: 18,
+      munizioniDrop: 18,
+      munizioniScatola: 12,
+    },
+    mitra: {
+      nome: 'Mitra',
+      proiettile: 'pallottola',
+      cadenza: 0.085,
+      velocita: 950,
+      durata: 0.55,
+      dispersione: 0.11,
+      raggio: 3,
+      danno: 1,
+      bocca: 56,
+      bossoli: true,
+      colpi: 45,
+      munizioniDrop: 45,
+      munizioniScatola: 30,
+    },
+    lanciarazzi: {
+      nome: 'Lanciarazzi',
+      proiettile: 'razzo',
+      cadenza: 1.0,
+      velocita: 430,
+      durata: 1.3,             // a fine corsa il razzo esplode da solo
+      dispersione: 0.02,
+      raggio: 5,
+      danno: 0,                // il danno lo fa l'esplosione
+      esplosione: { raggio: 115, danno: 9 },
+      bocca: 60,
+      colpi: 4,
+      munizioniDrop: 3,
+      munizioniScatola: 2,
+    },
+    spray: {
+      nome: 'Spray anti-scarafaggi',
+      proiettile: 'nube',      // nuvola che avvelena: attraversa i rivali e ignora i giubbotti
+      cadenza: 0.06,
+      velocita: 330,
+      durata: 0.4,             // corto raggio
+      dispersione: 0.3,
+      raggio: 14,
+      danno: 0,
+      veleno: true,
+      bocca: 36,
+      colpi: 150,
+      munizioniDrop: 100,
+      munizioniScatola: 80,
+    },
+  },
+
+  granate: {
+    iniziali: 2,
+    massimo: 9,
+    miccia: 1.6,               // secondi prima di esplodere
+    gittataMax: 420,           // PC: lancio verso il mouse fino a questa distanza
+    gittataTouch: 300,         // telefono: lancio nella direzione di mira a questa distanza
+    attesa: 0.6,               // secondi tra un lancio e l'altro
+    esplosione: { raggio: 125, danno: 8 },
+  },
+
+  esplosioni: {
+    autoDanno: 0.5,            // le tue esplosioni ti fanno questa frazione del danno
+    spinta: 420,               // contraccolpo al centro dell'esplosione
+  },
+
+  nemici: {
+    fuocoAmico: true,          // i rivali si colpiscono anche tra loro (tutti contro tutti)
+    imprecisione: 0.12,        // radianti di imprecisione in più rispetto all'arma
+    dannoSulGiocatore: 1,      // moltiplicatore del danno che fanno a te
+    ritardoPrimoColpo: 1.2,    // secondi dopo la comparsa (o da quando ti vedono) prima di sparare
+    durataCadavere: 2.6,       // secondi a zampe all'aria prima di sparire
+    aggiornaPercorso: 0.3,     // ogni quanti secondi ricalcolano la strada verso di te
+    // Più si va avanti, più sono tosti
+    crescita: {
+      vitaPerOndata: 0.1,      // +10% di vita a ogni ondata
+      precisionePerOndata: 0.05, // l'imprecisione cala del 5% a ondata...
+      precisioneMinima: 0.5,   // ...fino alla metà
+      giubbottoDa: 4,          // dall'ondata 4 qualcuno ha il giubbotto antiproiettile
+      probGiubbottoPerOndata: 0.12,
+      probGiubbottoMax: 0.7,
+      armaturaGiubbotto: 5,    // punti del giubbotto...
+      armaturaPerOndata: 0.6,  // ...che crescono con le ondate
+    },
+    tipi: {
+      teppista: {
+        arma: 'pistola', vita: 4, velocita: 120,
+        distanza: 230,         // distanza a cui preferisce stare dal giocatore
+        raffica: [1, 2],       // colpi per raffica (min, max)
+        pausa: [0.9, 1.7],     // secondi tra le raffiche (min, max)
+        soldi: [2, 4],         // monete lasciate (min, max)
+        vestiti: { colori: ['#2e6bd1', '#2f9e5b', '#d1792e'], cappellino: 0.6, occhiali: 0.15 },
+      },
+      mitragliere: {
+        arma: 'mitra', vita: 6, velocita: 100,
+        distanza: 280,
+        raffica: [4, 6],
+        pausa: [1.5, 2.3],
+        soldi: [4, 7],
+        vestiti: { colori: ['#2b2b2f', '#7d3fc4'], cappellino: 0.3, occhiali: 0.8 },
+      },
+      bombarolo: {
+        arma: 'lanciarazzi', vita: 5, velocita: 90,
+        distanza: 340,         // sta lontano: il razzo esplode anche vicino a lui
+        raffica: [1, 1],
+        pausa: [2.8, 3.8],
+        soldi: [6, 9],
+        vestiti: { colori: ['#556b2f', '#6b5a2f'], cappellino: 0, occhiali: 0.5, elmetto: 1 },
+      },
+    },
+  },
+
+  ondate: {
+    primaPausa: 2.5,           // secondi prima della prima ondata
+    pausaTra: 2.5,             // secondi tra la chiusura del negozio e l'ondata successiva
+    attesaNegozio: 1.8,        // secondi dopo l'ondata superata prima che si apra il negozio
+    base: 3,                   // nemici della prima ondata
+    incremento: 2,             // nemici in più a ogni ondata
+    maxInsieme: 6,             // massimo di nemici vivi contemporaneamente
+    intervalloComparsa: 1.1,   // secondi tra una comparsa e l'altra
+    distanzaMinimaComparsa: 450, // si usano tane lontane e FUORI dalla tua vista
+    quotaMitraPerOndata: 0.15, // dalla 2ª ondata cresce la quota di mitraglieri...
+    quotaMitraMax: 0.6,        // ...fino a questo massimo
+    bombaroliDa: 3,            // dall'ondata 3 compaiono i bombaroli...
+    quotaBombaroliPerOndata: 0.08,
+    quotaBombaroliMax: 0.25,
+  },
+
+  bottino: {
+    probArma: 0.35,            // probabilità che un nemico lasci la sua arma
+    primaArmaGarantita: true,  // il primo nemico ucciso lascia sempre l'arma
+    probMunizioni: 0.35,       // altrimenti: munizioni per l'arma che hai in mano
+    probGranate: 0.15,         // in più: una scatola di granate
+    granatePerScatola: 2,
+    probMine: 0.08,            // in più: una scatola di mine
+    minePerScatola: 2,
+    probStimpack: 0.15,        // in più: uno stimpack...
+    probStimpackFerito: 0.4,   // ...molto più facile se hai meno del 40% di vita
+    valoreMoneta: 1,
+    durata: 15,                // secondi prima che sparisca (lampeggia negli ultimi 3)
+    raggioRaccolta: 30,
+    raggioCalamita: 90,        // le monete vicine ti vengono incontro
+  },
+
+  proiettili: {
+    gravita: 900,              // caduta della briciola a fine volo
+  },
+
+  // Splatter cartoon: succo giallo-verde, macchie che restano sul pavimento, arti volanti
+  splatter: {
+    colori: ['#b5d33a', '#d3e05a', '#8fae2c', '#c8c65a'],
+    goccePerColpo: 7,
+    goccePerMorte: 26,
+    artiPerMorte: 3,           // zampe che volano via (di più con le esplosioni)
+  },
+
+  particelle: {
+    gravita: 900,
+    massimo: 700,              // oltre questo numero si scartano le più vecchie
+  },
+
+  audio: {
+    volume: 0.6,
+    distanzaUdibile: 1400,     // oltre questa distanza i suoni dei rivali non si sentono
+  },
+
+  debug: {
+    mostraFps: false,          // true = fps e risoluzione in basso a sinistra
+    mostraTocchi: false,       // cerchi sotto le dita, per verificare il multitouch
+  },
+};
+

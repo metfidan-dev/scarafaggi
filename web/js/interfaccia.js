@@ -1,0 +1,273 @@
+// Menu in HTML sopra al canvas: menu iniziale, potenziamenti permanenti, negozio tra le ondate,
+// pausa e fine partita. Le icone sono disegnate con le stesse funzioni del gioco.
+
+import { CONFIG } from './config.js';
+import { vociNegozio, compra, vociPotenziamenti, compraPotenziamento } from './negozio.js';
+import { salvaProfilo } from './salvataggio.js';
+import { audioAttivo, alternaAudio, sbloccaAudio } from './audio.js';
+import { disegnaArma } from './disegnoArmi.js';
+import { disegnaStimpack, disegnaFormaGranata, disegnaIconaMina } from './disegnoOggetti.js';
+import { creaScarafaggio } from './scarafaggio.js';
+import { disegnaScarafaggio } from './disegnoScarafaggio.js';
+
+// ---------- icone ----------
+
+function tela(w, h) {
+  const c = document.createElement('canvas');
+  const r = Math.min(window.devicePixelRatio || 1, 2);
+  c.width = w * r;
+  c.height = h * r;
+  c.style.width = `${w}px`;
+  c.style.height = `${h}px`;
+  const ctx = c.getContext('2d');
+  ctx.scale(r, r);
+  return { c, ctx };
+}
+
+function disegnaScarafaggioIcona(ctx, x, y, scala, costume, arma) {
+  const s = creaScarafaggio(0, 0, { costume, arma });
+  s.sguardo = { x: 0.3, y: 0.3 };
+  s.tempo = 1;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scala, scala);
+  disegnaScarafaggio(ctx, s);
+  ctx.restore();
+}
+
+function icona(id) {
+  const { c, ctx } = tela(60, 46);
+  if (id === 'stimpack') disegnaStimpack(ctx, 30, 24, 1.7);
+  else if (id === 'munizioni') {
+    ctx.fillStyle = '#5d6b2f';
+    ctx.strokeStyle = '#2c3313';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(14, 22, 32, 18, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#e8c547';
+    for (const dx of [20, 28, 36]) {
+      ctx.beginPath();
+      ctx.roundRect(dx - 2, 10, 5, 12, 2.5);
+      ctx.fill();
+    }
+  } else if (id === 'granate') {
+    ctx.save();
+    ctx.scale(1.6, 1.6);
+    disegnaFormaGranata(ctx, 14, 16, -0.3);
+    disegnaFormaGranata(ctx, 24, 16, 0.3);
+    ctx.restore();
+  } else if (id === 'mine') disegnaIconaMina(ctx, 30, 28, 1.6);
+  else if (id === 'giubbotto') {
+    ctx.fillStyle = '#4f5d6e';
+    ctx.strokeStyle = '#2b333d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(18, 8); ctx.lineTo(25, 8); ctx.lineTo(30, 16); ctx.lineTo(35, 8); ctx.lineTo(42, 8);
+    ctx.lineTo(46, 16); ctx.lineTo(44, 40); ctx.lineTo(16, 40); ctx.lineTo(14, 16);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#3e4a58';
+    ctx.fillRect(19, 26, 8, 7);
+    ctx.fillRect(33, 26, 8, 7);
+    ctx.fillStyle = '#7a8796';
+    ctx.fillRect(19, 19, 22, 3);
+  } else if (id === 'vita') {
+    ctx.fillStyle = '#e0533d';
+    ctx.beginPath();
+    ctx.moveTo(30, 38);
+    ctx.bezierCurveTo(8, 22, 18, 4, 30, 15);
+    ctx.bezierCurveTo(42, 4, 52, 22, 30, 38);
+    ctx.fill();
+  } else if (id === 'aiutante') {
+    disegnaScarafaggioIcona(ctx, 30, 45, 0.27, { maglia: 'camicia', colore: '#e8574a', fiori: '#ffe066' }, 'mitra');
+  } else if (id.startsWith('arma:')) {
+    disegnaArma(ctx, id.slice(5), 24, 26, 0, 1, 0);
+  }
+  return c;
+}
+
+// ---------- costruzione ----------
+
+function el(tag, classe, testo) {
+  const e = document.createElement(tag);
+  if (classe) e.className = classe;
+  if (testo !== undefined) e.textContent = testo;
+  return e;
+}
+
+function bottone(testo, azione, classe = '') {
+  const b = el('button', `bottone ${classe}`, testo);
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    sbloccaAudio();
+    azione();
+  });
+  return b;
+}
+
+// azioni: { gioca, riprendi, ricomincia, menu, chiudiNegozio }
+export function creaInterfaccia(radice, azioni) {
+  let corrente = null;
+  let profilo = null;
+  let stato = null;
+
+  function apri(contenuto) {
+    radice.replaceChildren(contenuto);
+    radice.classList.add('visibile');
+  }
+
+  function chiudi() {
+    radice.classList.remove('visibile');
+    radice.replaceChildren();
+    corrente = null;
+  }
+
+  function rigaAudio() {
+    return bottone(audioAttivo() ? '🔊 Audio sì' : '🔇 Audio no', () => { alternaAudio(); ridisegna(); }, 'piccolo');
+  }
+
+  // ---- menu iniziale ----
+  function menu() {
+    const s = el('div', 'schermata menu');
+    const { c, ctx } = tela(120, 150);
+    disegnaScarafaggioIcona(ctx, 60, 142, 0.95, { maglia: 'canottiera' }, profilo.armaIniziale);
+    c.className = 'eroe';
+    s.append(c, el('h1', '', 'SCARAFAGGI'), el('p', 'sottotitolo', 'tutti contro tutti nell\'appartamento'));
+
+    const r = profilo.record;
+    const info = el('div', 'info');
+    info.append(
+      el('div', '', `🏆 Record: ${r.punteggio} punti · ondata ${r.ondata}`),
+      el('div', '', `🐷 Salvadanaio: ${profilo.salvadanaio} monete`),
+    );
+    s.append(info);
+
+    // scelta dell'arma iniziale (tra quelle sbloccate)
+    const scelta = el('div', 'scelta');
+    scelta.append(el('span', 'etichetta', 'Parti con:'));
+    for (const tipo of profilo.armiSbloccate) {
+      const b = bottone(CONFIG.armi[tipo].nome, () => {
+        profilo.armaIniziale = tipo;
+        salvaProfilo(profilo);
+        ridisegna();
+      }, `chip ${profilo.armaIniziale === tipo ? 'scelto' : ''}`);
+      scelta.append(b);
+    }
+    s.append(scelta);
+
+    const azioniMenu = el('div', 'azioni');
+    azioniMenu.append(
+      bottone('▶ GIOCA', azioni.gioca, 'grande'),
+      bottone('⭐ Potenziamenti', () => mostra('potenziamenti')),
+      rigaAudio(),
+    );
+    s.append(azioniMenu, el('p', 'comandi', 'PC: WASD muovi · mouse mira e spara · Spazio granata · Q mina · E prendi · P pausa · M audio'));
+    return s;
+  }
+
+  // ---- potenziamenti permanenti ----
+  function potenziamenti() {
+    const s = el('div', 'schermata');
+    s.append(el('h2', '', '⭐ Potenziamenti'), el('p', 'sottotitolo', `Salvadanaio: ${profilo.salvadanaio} monete · valgono per tutte le partite`));
+    const lista = el('div', 'lista');
+    for (const v of vociPotenziamenti(profilo)) {
+      const riga = el('div', 'voce');
+      const testoV = el('div', 'testo');
+      testoV.append(el('strong', '', v.nome), el('span', '', v.descrizione));
+      if (v.livelli) testoV.append(el('span', 'livello', '●'.repeat(v.livello) + '○'.repeat(v.livelli - v.livello)));
+      const b = v.motivo
+        ? el('span', 'motivo', v.motivo)
+        : bottone(`${v.prezzo} 🪙`, () => { compraPotenziamento(profilo, v.id); ridisegna(); }, 'prezzo');
+      if (!v.motivo && !v.disponibile) b.disabled = true;
+      riga.append(icona(v.icona.startsWith('arma:') ? v.icona : v.icona), testoV, b);
+      lista.append(riga);
+    }
+    s.append(lista, el('div', 'azioni'));
+    s.lastChild.append(bottone('◀ Indietro', () => mostra('menu')));
+    return s;
+  }
+
+  // ---- negozio tra le ondate ----
+  function negozio() {
+    const s = el('div', 'schermata');
+    s.append(
+      el('h2', '', `🛒 Negozio · ondata ${stato.ondate.numero} superata`),
+      el('p', 'sottotitolo', `Hai ${stato.soldi} monete`),
+    );
+    const lista = el('div', 'lista');
+    for (const v of vociNegozio(stato)) {
+      const riga = el('div', `voce ${v.motivo ? 'spenta' : ''}`);
+      const testoV = el('div', 'testo');
+      testoV.append(el('strong', '', v.nome), el('span', '', v.motivo || v.descrizione));
+      const b = bottone(`${v.prezzo} 🪙`, () => { compra(stato, v.id); ridisegna(); }, 'prezzo');
+      b.disabled = !v.disponibile;
+      riga.append(icona(v.icona), testoV, b);
+      lista.append(riga);
+    }
+    const azioniN = el('div', 'azioni');
+    azioniN.append(bottone(`Prossima ondata ▶`, azioni.chiudiNegozio, 'grande'));
+    s.append(lista, azioniN);
+    return s;
+  }
+
+  // ---- pausa ----
+  function pausa() {
+    const s = el('div', 'schermata stretta');
+    s.append(el('h2', '', '⏸ Pausa'));
+    const a = el('div', 'azioni colonna');
+    a.append(
+      bottone('▶ Riprendi', azioni.riprendi, 'grande'),
+      bottone('↻ Ricomincia', azioni.ricomincia),
+      bottone('☰ Menu principale', azioni.menu),
+      rigaAudio(),
+    );
+    s.append(a);
+    return s;
+  }
+
+  // ---- fine partita ----
+  function fine(dati) {
+    const s = el('div', 'schermata stretta');
+    s.append(el('h1', 'rosso', 'TI HANNO SCHIACCIATO!'));
+    if (dati.nuovoRecord) s.append(el('p', 'record', '🏆 NUOVO RECORD!'));
+    const t = el('div', 'tabella');
+    for (const [k, v] of [
+      ['Punteggio', dati.punteggio], ['Ondata', dati.ondata], ['Rivali fatti fuori', dati.uccisi],
+      ['Monete raccolte', dati.soldiRaccolti], ['Nel salvadanaio', `+${dati.salvato}`],
+    ]) {
+      t.append(el('span', '', k), el('strong', '', String(v)));
+    }
+    s.append(t);
+    const a = el('div', 'azioni');
+    a.append(bottone('↻ Rigioca', azioni.ricomincia, 'grande'), bottone('☰ Menu', azioni.menu));
+    s.append(a);
+    return s;
+  }
+
+  let datiCorrenti = null;
+  const SCHERMATE = { menu, potenziamenti, negozio, pausa, fine };
+
+  function mostra(nome, dati) {
+    corrente = nome;
+    if (dati !== undefined) datiCorrenti = dati;
+    apri(SCHERMATE[nome](datiCorrenti));
+  }
+
+  function ridisegna() {
+    if (corrente) {
+      const scroll = radice.firstChild?.scrollTop || 0;
+      mostra(corrente);
+      if (radice.firstChild) radice.firstChild.scrollTop = scroll;
+    }
+  }
+
+  return {
+    mostra,
+    chiudi,
+    aperta: () => corrente,
+    imposta: (p, s) => { profilo = p; stato = s; },
+  };
+}

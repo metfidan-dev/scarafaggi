@@ -1,0 +1,13 @@
+# Configurazione per Render (https://render.com): il gioco è un sito statico, niente server.
+# Render pubblica la cartella web/ così com'è; a ogni push su GitHub si aggiorna da solo.
+services:
+  - type: web
+    name: scarafaggi
+    runtime: static
+    buildCommand: echo "niente da compilare"
+    staticPublishPath: web
+    headers:
+      # niente cache vecchie dopo un aggiornamento del gioco
+      - path: /*
+        name: Cache-Control
+        value: no-cache

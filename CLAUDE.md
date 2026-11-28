@@ -1,0 +1,187 @@
+# Progetto: Videogioco demenziale con scarafaggi (mobile)
+
+## Idea
+Gioco comico e splatter in stile cartoon, giocabile da mobile (touch).
+Il giocatore è uno scarafaggio armato in un appartamento contro umani, ciabatte,
+insetticidi e aspirapolvere. Tono: umorismo assurdo, dialoghi parlati in stile "scarafaggio che si
+comporta da persona" (ispirato alla tendenza virale turca, ma con personaggi 100% originali).
+
+## Modalità di gioco
+1. **Top-down tutti contro tutti** (tempo reale, twin-stick): è il PRIMO prototipo, segue il piano qui sotto.
+2. **A turni stile artiglieria** (genere "Worms-like", ma meccaniche e grafica nostre): terreno 2D di profilo
+   distruttibile, mira con angolo/potenza, vento, squadre di scarafaggi. Si fa DOPO, riusando
+   scarafaggi, armi, splatter e audio della modalità 1.
+
+## Regole sul contenuto (importante)
+- Personaggi, nomi, design e storie ORIGINALI. Nessun personaggio, marchio, serie, film o musica esistente.
+- Nessuna persona reale (volti, voci, nomi) e nessun riferimento a politici o celebrità.
+- Splatter cartoonesco: schizzi di succo giallo/verde, arti che volano, niente sangue realistico o gore crudo.
+- Nessun contenuto offensivo verso gruppi etnici o nazionalità (la tendenza nasce da un insulto riabilitato: qui lo evitiamo del tutto).
+- Video/immagini di riferimento passati dall'utente: solo per tono e stile, mai da copiare.
+
+## Stile visivo (dal video di riferimento dell'utente, solo come ispirazione)
+- Scarafaggi antropomorfi IN PIEDI sulle zampe posteriori, gesticolano con quelle anteriori.
+- Faccia = metà della comicità: occhi enormi e sporgenti con palpebre pesanti a mezz'asta (aria
+  assonnata/tonta), denti radi o sporgenti, sopracciglia espressive.
+- Antenne lunghissime e sottili che ondeggiano; corazza marrone lucida; ali come un mantello sulla schiena.
+- Vestiti umani che raccontano il personaggio (camici, pantofole, cuffie, uniformi): i nostri costumi
+  sono originali, NON copiare i personaggi del video (paziente in camicia di forza, infermiera, medico).
+- Ambienti domestici/quotidiani in scala insetto con oggetti umani riconoscibili.
+- Umorismo: mini-sketch con situazione assurda e battuta finale, reazioni impassibili.
+- **Inquadratura modalità top-down: vista 3/4 (DECISO).** Pavimento visto dall'alto, personaggi disegnati
+  in piedi e rivolti verso la camera (faccia sempre visibile). Per mirare il personaggio si specchia
+  destra/sinistra e ruota solo l'arma. Ordinare il disegno per y (chi è più in basso sta davanti).
+
+## Piattaforma e stack (CONFERMATO)
+- Target: mobile, touch, sia in VERTICALE sia in ORIZZONTALE (richiesta utente). Lo zoom della camera
+  si basa sul lato corto dello schermo (`CONFIG.camera.latoCortoVisibile`), così i due orientamenti si vedono uguali.
+  Nessun blocco di orientamento. Su PC si gioca con tastiera e mouse.
+- HTML5 Canvas + JavaScript vanilla (moduli ES), giocabile dal browser del telefono (PWA).
+  Eventuale impacchettamento in app con Capacitor in un secondo momento.
+- Server statico locale: `server.py` (Python stdlib), porta 8550, raggiungibile dalla Wi-Fi.
+  Prima volta: `consenti_firewall.ps1` (amministratore) per aprire la porta al telefono.
+- Nessuna dipendenza pesante all'inizio. Asset placeholder (forme geometriche/emoji) finché la meccanica non funziona.
+
+## Struttura
+- `web/index.html` — pagina, canvas e contenitore `#interfaccia` dei menu.
+- `web/css/stile.css` — schermo intero, niente scroll/zoom + stile cartoon dei menu.
+- `web/js/config.js` — TUTTI i parametri di bilanciamento e debug (mappa, visione, armi, granate, mine,
+  nemici e loro crescita, ondate, bottino, negozio e prezzi, potenziamenti, aiutante, punteggio, splatter, audio...).
+- `web/js/main.js` — avvio e modalità (menu → gioco ⇄ pausa/negozio → fine); traduce touch/mouse/tastiera
+  in "comandi" per partita.js; pulsanti dell'HUD; salvadanaio e record a fine partita.
+- `web/js/interfaccia.js` — menu in HTML: menu iniziale, potenziamenti, negozio, pausa, fine partita.
+- `web/js/negozio.js` — logica di negozio tra le ondate, potenziamenti permanenti, applicazione a inizio partita.
+- `web/js/salvataggio.js` — profilo permanente in localStorage (salvadanaio, livelli, armi sbloccate, record).
+- `web/js/mine.js` — mine: piazzamento, innesco (rivali o esplosioni vicine), disegno.
+- `web/js/alleati.js` — aiutante "Cugino Rino": ti segue e spara ai rivali per un po'.
+- `web/js/partita.js` — TUTTA la logica di una partita (`nuovaPartita()`, `aggiornaPartita(stato, comandi, dt)`),
+  indipendente da schermo e input: la usano sia il gioco sia `dev/simulazione.html`.
+- `web/js/ciclo.js` — game loop a passo fisso.
+- `web/js/schermo.js` — canvas, ridimensionamento, devicePixelRatio.
+- `web/js/input.js` — tocchi/puntatori e tastiera (`tasti` tenuti, `appenaPremuti` una tantum).
+- `web/js/joystick.js` — joystick virtuale flottante.
+- `web/js/mappa.js` — pianta dell'appartamento: stanze, muri con porte, mobili (gambe di tavolo/sedia/letto,
+  frigorifero, water, vasca, lavatrice: si comportano come muri), oggetti, tappeti, ombre, luci, tane, partenza.
+- `web/js/disegnoMappa.js` — pavimenti pre-disegnati su un canvas (con tappeti, briciole, polvere, pozzanghera,
+  luce delle finestre; ci si dipingono anche le macchie), pezzi di muro e mobili in 3/4, prese, tane.
+- `web/js/collisioni.js` — impronte ellittiche degli oggetti + muri rettangolari (intersezioni, linea di vista,
+  spinta fuori dai muri).
+- `web/js/navigazione.js` — griglia + campo di flusso: come i rivali trovano la strada tra le stanze.
+- `web/js/visione.js` — poligono di visibilità (i muri bloccano la vista) e strato di penombra.
+- `web/js/scarafaggio.js` — entità scarafaggio, sia giocatore sia rivali (squadra, vita/morte, comparsa
+  dalla tana, movimento, animazioni: passo, sguardo, palpebre, noia).
+- `web/js/disegnoScarafaggio.js` — disegno procedurale (vista 3/4): costumi (canottiera, tuta, cappellino,
+  occhiali, elmetto), armi impugnate, lampeggio quando colpito, morte a zampe all'aria con occhi a X.
+- `web/js/disegnoArmi.js` — disegno di fionda/pistola/mitra/lanciarazzi + punti dove vanno le mani.
+- `web/js/nemici.js` — rivali: costume casuale, comportamento (strada tra le stanze se non ti vedono;
+  distanza, giro laterale e raffiche se ti vedono), bottino.
+- `web/js/ondate.js` — pausa → combattimento → ondata superata; tane lontane e fuori dalla tua vista.
+- `web/js/bottino.js` — monete, armi, munizioni, granate a terra; raccolta e scambio arma.
+- `web/js/combattimento.js` — danni (con splatter e suoni), morte, separazione tra personaggi.
+- `web/js/esplosioni.js` — esplosioni (danno col raggio, i muri riparano) e granate (rimbalzi, miccia).
+- `web/js/splatter.js` — gocce di succo, macchie dipinte sul pavimento, arti volanti, bossoli, fumo, fiamme.
+- `web/js/particelle.js` — fisica delle particelle; quando toccano terra diventano macchie/arti/bossoli dipinti.
+- `web/js/audio.js` — suoni sintetizzati (Web Audio, nessun file), volume con la distanza, muto (M / icona).
+- `web/js/testi.js` — scritte volanti ("+1", "MITRA!").
+- `web/js/hud.js` — vita, soldi, arma/colpi, granate, ondata, nome della stanza, banner, pulsanti toccabili
+  (`stato.pulsanti`: granata, audio, prendi), schermata finale.
+- `web/js/camera.js` — camera che segue il giocatore, zoom, scossa dello schermo, conversione schermo→mondo.
+- `web/js/armi.js` — cadenza, rinculo, bossoli, suoni, creazione proiettili (parametri in CONFIG.armi).
+- `web/js/proiettili.js` — briciole, pallottole, razzi: posizione a terra + altezza h; collisioni con muri
+  (a segmento, niente colpi che saltano il muro), oggetti, scarafaggi.
+- `web/js/disegnoOggetti.js` — disegno di oggetti, proiettili, granate, esplosioni, particelle.
+- `web/js/render.js` — ordine di disegno: pavimento → elementi ordinati per y (muri compresi) → penombra → interfaccia.
+- `web/dev/simulazione.html` — STRUMENTO DI SVILUPPO: partita accelerata con un bot sulla logica vera
+  (`?t=SECONDI&immortale=1&posa=1&granate=1&touch=1&perf=1&x=..&y=..&arma=..`), stampa gli eventi e
+  disegna il fotogramma finale. Negli screenshot headless il canvas va copiato in un'immagine (la pagina lo
+  fa già), altrimenti esce nero; per leggere il log usare `--dump-dom`.
+
+Regola 3/4: ogni cosa ha una posizione A TERRA (x, y) e si ordina per y; ciò che vola ha anche un'altezza h
+e si disegna in (x, y - h) con l'ombra in (x, y). Un proiettile colpisce un oggetto solo se h < altezza dell'oggetto.
+Muri: rettangoli a terra; si disegnano con la cima spostata in su di `CONFIG.mappa.altezzaMuri` e la faccia sud
+(carta da parati) verso la camera; ordinati per il loro bordo in basso, così coprono chi sta subito dietro.
+
+## Controlli touch
+- Joystick virtuale a sinistra: movimento.
+- Joystick/zona a destra: mira e fuoco (auto-fuoco quando si trascina).
+- Pulsanti granata e mina (a destra, sopra la zona di mira) con i numeri rimasti.
+- Pulsante pausa in alto a sinistra.
+- Pulsante "Prendi <ARMA>" (in basso al centro) quando sei sopra un'arma diversa dalla tua.
+- Icona altoparlante in alto a destra: audio sì/no (ricordato in localStorage).
+- In futuro: abilità speciale (es. "Bomboletta spray") con cooldown.
+
+## Controlli PC (per provare velocemente, deciso con l'utente)
+- WASD / frecce: movimento. Mouse: mira, tasto sinistro tenuto: fuoco. E: prendi l'arma a terra.
+  Spazio: granata verso il mouse. Q: mina. P/Esc: pausa. M: audio sì/no. Invio: rigioca dalla fine partita.
+- Il mouse NON attiva i joystick virtuali; lo schermo intero automatico scatta solo al primo tocco touch.
+
+## Meccaniche principali
+- **Mappa a stanze (richiesta utente, passo 5):** appartamento con Cucina, Soggiorno, Bagno, Corridoio,
+  Camera da letto, Ingresso, Lavanderia, collegati da porte; ogni stanza ha il suo pavimento; il nome
+  compare quando ci entri. Muri in vista 3/4 che bloccano movimento, colpi e vista.
+- **Visione limitata (DECISO con l'utente):** vedi solo lungo la linea di vista entro un raggio; fuori è
+  penombra e i rivali/colpi non si vedono (le esplosioni fanno luce). I rivali ti cercano tra le stanze.
+- **Esplosivi (richiesta utente):** lanciarazzi (arma del bombarolo, la lascia cadere) e granate (pulsante /
+  Spazio, si trovano nel bottino). Danno col raggio, i muri riparano, le tue esplosioni ti fanno metà danno.
+- Ondate di nemici sempre più numerosi, con boss ogni N ondate.
+- **Armi vere + armi stupide (richiesta utente):** i rivali usano armi vere in stile cartoon (pistola, mitra)
+  e le lasciano cadere alla morte; il giocatore le raccoglie e le usa contro di loro. Le armi raccolte hanno
+  colpi limitati: finiti si torna alla fionda di briciole (infinita). Restano in programma anche armi
+  stupide (lanciafiamme ad accendino, bazooka a bomboletta spray).
+- **Bottino (richiesta utente):** i rivali lasciano monete (sempre), a volte la loro arma, oppure munizioni
+  per l'arma che hai in mano. Raccolta passandoci sopra; con un'arma DIVERSA in mano niente scambio
+  automatico ma il pulsante "Prendi" / tasto E (l'arma vecchia resta a terra con i suoi colpi).
+- **Soldi (DECISO: "entrambi"):** negozio TRA LE ONDATE con i soldi della partita (stimpack, giubbotto,
+  munizioni, granate, mine, armi, aiutante); in più metà dei soldi raccolti va nel SALVADANAIO permanente,
+  che nel menu iniziale si spende in potenziamenti (vita, giubbotto/granate/mine di partenza, armi iniziali).
+- **Mine, stimpack, giubbotto (richiesta utente):** mine piazzabili che scoppiano sotto i rivali (anche a catena);
+  stimpack lasciati dai rivali (più spesso se sei ferito); il giubbotto assorbe i danni prima della vita.
+- **Rivali sempre più tosti:** più vita e mira migliore a ogni ondata; dall'ondata 4 alcuni hanno il giubbotto.
+- **Spray anti-scarafaggi:** nube che avvelena, attraversa i rivali e ignora i giubbotti.
+- **Aiutante "Cugino Rino":** comprato al negozio, arriva con l'ondata successiva e ti copre per 60 secondi.
+- **Punteggio:** punti per ogni rivale (di più per i tipi forti), combo se uccidi in fretta, bonus a fine ondata;
+  record salvato.
+- Power-up: briciole sante, caffè corretto (velocità), pantofola corazzata (scudo).
+- Splatter (FATTO): gocce di succo giallo-verde che diventano macchie persistenti sul pavimento, zampe che
+  volano e restano a terra, bossoli, bruciature delle esplosioni, scossa dello schermo.
+- Suoni (FATTO): tutti sintetizzati in audio.js, nessun file; i suoni dei rivali calano con la distanza.
+- Punteggio con combo e frasi comiche a schermo.
+
+## Nemici
+- **Scarafaggi rivali armati (DECISO, passo 4):** bande in tuta con strisce, cappellino e occhiali da sole
+  casuali. Escono da crepe nel pavimento (tane), stanno a distanza, girano di lato, sparano a raffiche e si
+  colpiscono anche tra loro (fuoco amico: tutti contro tutti). Tipi: teppista (pistola), mitragliere (mitra,
+  più resistente, sempre più frequente nelle ondate avanzate), bombarolo (lanciarazzi, elmetto, dall'ondata 3).
+- Più avanti come nemici speciali/boss: Ciabatta volante, Spruzzino insetticida (a distanza),
+  Aspirapolvere (carica e risucchia), Boss: Ciabatta Gigante.
+
+## Piano di sviluppo incrementale (modalità top-down)
+Procedere un passo alla volta. Ogni passo deve essere completo, funzionante e testabile prima di passare al successivo.
+Alla fine di ogni passo: breve riepilogo e attendi conferma.
+
+1. Scheletro: pagina HTML + canvas a schermo intero, game loop, viewport mobile. ← FATTO
+2. Giocatore: sprite placeholder, movimento con joystick virtuale touch. ← FATTO (scarafaggio procedurale
+   in canottiera, joystick flottante a sinistra + WASD/frecce su PC, stanza con muro e camera)
+3. Sparo: mira/fuoco con secondo joystick, proiettili, collisioni base. ← FATTO (fionda di briciole,
+   joystick destro con auto-fuoco / mouse + tasto sinistro, ostacoli tappo-bottone-ditale)
+4. Nemici: un tipo base, spawn a ondate, vita e morte. ← FATTO (due tipi di rivali armati, ondate, pistola
+   e mitra, bottino monete/armi/munizioni, scambio arma, HUD minimo e schermata finale con riavvio)
+5. Splatter: particelle, macchie sul pavimento, effetti sonori semplici. ← FATTO (più, su richiesta: mappa a
+   stanze con visione limitata, rivali che trovano la strada, lanciarazzi + bombarolo, granate, esplosioni)
+6. HUD: vita, punteggio, numero ondata, schermata game over e riavvio. ← FATTO (vita + giubbotto, punteggio e
+   combo, icona arma, inventario, pausa, menu iniziale, fine partita con record; più negozio, potenziamenti,
+   mine, stimpack, spray, aiutante, rivali che crescono, ambientazione con mobili giganti)
+7. Armi e power-up: almeno 3 armi e 3 power-up.
+8. Nemici extra e primo boss.
+9. Umorismo: frasi a schermo, dialoghi, nomi stupidi.
+10. Rifinitura: salvataggio punteggio massimo (localStorage), PWA installabile, ottimizzazione mobile.
+
+## Convenzioni
+- Codice pulito, commentato brevemente, file separati per logica (input, entità, rendering, audio).
+- Parametri di bilanciamento in un unico file di configurazione (`web/js/config.js`).
+- Rispondere in italiano; commenti nel codice in italiano.
+- Prima di grandi scelte (stack, struttura), chiedere conferma.
+
+## Prossimo passo
+Conferma del passo 6 dall'utente; messa online (l'utente ha chiesto Render: sito statico che pubblica la
+cartella `web/`); poi passo 7 (armi e power-up: buona parte già fatta, mancano i power-up temporanei).

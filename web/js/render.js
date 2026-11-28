@@ -1,0 +1,218 @@
+// Disegno della scena:
+// 1. pavimento pre-disegnato (con le macchie) e tane
+// 2. tutto ciò che sta a terra ordinato per y (vista 3/4): muri, personaggi, oggetti, colpi...
+//    rivali, colpi, granate e particelle solo se sono nella tua linea di vista
+// 3. penombra fuori dalla vista (visione.js)
+// 4. interfaccia (joystick, HUD)
+
+import { CONFIG } from './config.js';
+import { disegnaScarafaggio } from './disegnoScarafaggio.js';
+import {
+  disegnaOstacolo, disegnaProiettile, disegnaParticella, disegnaGranata, disegnaEsplosione,
+} from './disegnoOggetti.js';
+import { disegnaPezzoMuro, disegnaTana } from './disegnoMappa.js';
+import { disegnaBottino } from './bottino.js';
+import { disegnaTesti } from './testi.js';
+import { disegnaJoystick } from './joystick.js';
+import { disegnaHud } from './hud.js';
+import { calcolaVisione, inVista, disegnaBuio } from './visione.js';
+import { disegnaMina } from './mine.js';
+
+// soloScena = true: niente joystick né HUD (sotto i menu)
+export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, soloScena = false) {
+  const { ctx, larghezza: W, altezza: H } = schermo;
+  const cam = stato.camera;
+  const z = cam.zoom;
+  const mondo = stato.mondo;
+  const mappa = mondo.mappa;
+  const g = mondo.giocatore;
+  const aiuti = stato.aiuti;
+
+  const vis = calcolaVisione(mappa, g.x, g.y);
+  const visibile = (x, y) => inVista(vis, x, y);
+
+  // parte di mondo inquadrata (con un margine per ciò che sporge, es. muri e antenne)
+  const vx0 = cam.x - 160;
+  const vy0 = cam.y - 60;
+  const vx1 = cam.x + W / z + 160;
+  const vy1 = cam.y + H / z + 220;
+  const inquadrato = (x, y) => x > vx0 && x < vx1 && y > vy0 && y < vy1;
+
+  ctx.fillStyle = '#140d08';
+  ctx.fillRect(0, 0, W, H);
+
+  // --- mondo (con zoom e scossa) ---
+  ctx.save();
+  ctx.scale(z, z);
+  ctx.translate(-cam.x + cam.ox, -cam.y + cam.oy);
+
+  // pavimento: solo la parte inquadrata del canvas pre-disegnato
+  const sx = Math.max(0, Math.floor(cam.x));
+  const sy = Math.max(0, Math.floor(cam.y));
+  const ex = Math.min(mappa.larghezza, Math.ceil(cam.x + W / z) + 1);
+  const ey = Math.min(mappa.altezza, Math.ceil(cam.y + H / z) + 1);
+  if (ex > sx && ey > sy) ctx.drawImage(mappa.pavimento, sx, sy, ex - sx, ey - sy, sx, sy, ex - sx, ey - sy);
+  for (const t of mondo.tane) if (inquadrato(t.x, t.y)) disegnaTana(ctx, t);
+
+  // vista 3/4: tutto ciò che sta sul pavimento si disegna dal fondo verso la camera
+  const el = [];
+  for (const p of mappa.pezzi) {
+    if (p.x + p.w > vx0 && p.x < vx1 && p.y + p.h > vy0 && p.y < vy1) {
+      el.push({ y: p.y + p.h, d: () => disegnaPezzoMuro(ctx, p) });
+    }
+  }
+  el.push({ y: g.y, d: () => disegnaScarafaggio(ctx, g) });
+  const nemiciVisti = mondo.nemici.filter((n) => inquadrato(n.x, n.y) && visibile(n.x, n.y));
+  for (const n of nemiciVisti) el.push({ y: n.y, d: () => disegnaScarafaggio(ctx, n) });
+  const alleatiVisti = mondo.alleati.filter((a) => inquadrato(a.x, a.y) && visibile(a.x, a.y));
+  for (const a of alleatiVisti) el.push({ y: a.y, d: () => disegnaScarafaggio(ctx, a) });
+  for (const m of mondo.mine) if (inquadrato(m.x, m.y)) el.push({ y: m.y - 10, d: () => disegnaMina(ctx, m) });
+  for (const o of mondo.ostacoli) if (inquadrato(o.x, o.y)) el.push({ y: o.y, d: () => disegnaOstacolo(ctx, o, stato.tempo) });
+  for (const b of mondo.bottino) if (inquadrato(b.x, b.y)) el.push({ y: b.y, d: () => disegnaBottino(ctx, b) });
+  for (const p of mondo.proiettili) if (inquadrato(p.x, p.y) && visibile(p.x, p.y)) el.push({ y: p.y, d: () => disegnaProiettile(ctx, p) });
+  for (const b of mondo.granate) if (inquadrato(b.x, b.y) && visibile(b.x, b.y)) el.push({ y: b.y, d: () => disegnaGranata(ctx, b) });
+  for (const q of mondo.particelle) if (inquadrato(q.x, q.y) && visibile(q.x, q.y)) el.push({ y: q.y, d: () => disegnaParticella(ctx, q) });
+  el.sort((a, b) => a.y - b.y);
+  for (const e of el) e.d();
+
+  // lampi delle esplosioni, barre vita dei rivali feriti, scritte volanti
+  const espVisibili = mondo.esplosioni.filter((e) => inquadrato(e.x, e.y) && visibile(e.x, e.y));
+  for (const e of espVisibili) disegnaEsplosione(ctx, e);
+  for (const n of nemiciVisti) {
+    if (n.morto || n.comparsa < 1) continue;
+    // giubbotto (azzurro) sopra la vita (rossa): si vedono solo se intaccati
+    if (n.armatura > 0) {
+      ctx.fillStyle = 'rgba(30, 15, 5, 0.7)';
+      ctx.fillRect(n.x - 16, n.y - 129, 32, 5);
+      ctx.fillStyle = '#7fb6e6';
+      ctx.fillRect(n.x - 15, n.y - 128, 30 * (n.armatura / n.armaturaMax), 3);
+    }
+    if (n.vita < n.vitaMax || n.armatura > 0) {
+      ctx.fillStyle = 'rgba(30, 15, 5, 0.7)';
+      ctx.fillRect(n.x - 16, n.y - 122, 32, 5);
+      ctx.fillStyle = '#e0533d';
+      ctx.fillRect(n.x - 15, n.y - 121, 30 * (n.vita / n.vitaMax), 3);
+    }
+  }
+  // aiutante: nome e tempo rimasto
+  for (const a of alleatiVisti) {
+    if (a.morto) continue;
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(35, 20, 8, 0.85)';
+    ctx.strokeText(a.nome, a.x, a.y - 136);
+    ctx.fillStyle = '#ffe066';
+    ctx.fillText(a.nome, a.x, a.y - 136);
+    ctx.fillStyle = 'rgba(30, 15, 5, 0.7)';
+    ctx.fillRect(a.x - 20, a.y - 127, 40, 5);
+    ctx.fillStyle = '#ffe066';
+    ctx.fillRect(a.x - 19, a.y - 126, 38 * (a.alleato.scadenza / a.alleato.durata), 3);
+  }
+  disegnaTesti(ctx, mondo);
+  ctx.restore();
+
+  // --- penombra: il giocatore, i rivali visti e le esplosioni fanno luce ---
+  const luci = [{ x: g.x, y: g.y - 70, r: 100 }];
+  for (const n of nemiciVisti) luci.push({ x: n.x, y: n.y - 70, r: 90 });
+  for (const a of alleatiVisti) luci.push({ x: a.x, y: a.y - 70, r: 90 });
+  for (const e of espVisibili) luci.push({ x: e.x, y: e.y - 20, r: e.raggio * 1.8, forza: e.vita / e.durata });
+  disegnaBuio(ctx, W, H, cam, cam.ox, cam.oy, vis, luci);
+  bordiSchermo(ctx, W, H, mondo.dolore, g);
+
+  // --- interfaccia (coordinate schermo, senza zoom) ---
+  if (soloScena) return;
+  const touch = input.ultimoTipo === 'touch' || input.ultimoTipo === 'pen';
+  if (!stato.finita) {
+    disegnaJoystick(ctx, joystick,
+      touch && !aiuti.mosso ? { x: W * 0.2, y: H - 150 } : null, 'muoviti');
+    disegnaJoystick(ctx, joyMira,
+      touch && !aiuti.sparato ? { x: W * 0.8, y: H - 150 } : null, 'mira e spara');
+    if (!touch) {
+      const righe = [];
+      if (!aiuti.mosso) righe.push('WASD o frecce per muoverti');
+      if (!aiuti.sparato) righe.push('mouse per mirare · tasto sinistro per sparare · Spazio granata · Q mina');
+      righe.forEach((r, i) => suggerimento(ctx, W, H - (righe.length - 1 - i) * 44, r));
+    }
+  }
+  disegnaHud(ctx, W, H, stato, touch);
+
+  if (CONFIG.debug.mostraTocchi) disegnaTocchi(ctx, input);
+  if (CONFIG.debug.mostraFps) disegnaDebug(ctx, H, schermo, stat, input);
+}
+
+// Vignettatura leggera + bordo rosso quando ti colpiscono o hai poca vita
+let vignetta = null;
+function bordiSchermo(ctx, W, H, dolore, g) {
+  if (!vignetta || vignetta.w !== W || vignetta.h !== H) {
+    const g2 = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.75);
+    g2.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    g2.addColorStop(1, 'rgba(10, 5, 2, 0.45)');
+    const g3 = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.7);
+    g3.addColorStop(0, 'rgba(200, 20, 10, 0)');
+    g3.addColorStop(1, 'rgba(200, 20, 10, 0.7)');
+    vignetta = { w: W, h: H, scura: g2, rossa: g3 };
+  }
+  ctx.fillStyle = vignetta.scura;
+  ctx.fillRect(0, 0, W, H);
+  const poca = !g.morto && g.vita < g.vitaMax * 0.3 ? 0.35 + Math.sin(performance.now() / 180) * 0.15 : 0;
+  const rosso = Math.max(dolore * 0.8, poca);
+  if (rosso > 0.01) {
+    ctx.globalAlpha = Math.min(1, rosso);
+    ctx.fillStyle = vignetta.rossa;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function suggerimento(ctx, W, H, testo) {
+  ctx.font = 'bold 16px system-ui, sans-serif';
+  const w = ctx.measureText(testo).width + 28;
+  ctx.fillStyle = 'rgba(40, 25, 10, 0.75)';
+  ctx.beginPath();
+  ctx.roundRect(W / 2 - w / 2, H - 70, w, 36, 18);
+  ctx.fill();
+  ctx.fillStyle = '#f3e6c8';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(testo, W / 2, H - 52);
+}
+
+function disegnaTocchi(ctx, input) {
+  let n = 1;
+  for (const t of input.puntatori.values()) {
+    ctx.strokeStyle = 'rgba(40, 120, 40, 0.8)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(t.inizioX, t.inizioY);
+    ctx.lineTo(t.x, t.y);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(120, 200, 60, 0.35)';
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1d3a12';
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(n++), t.x, t.y);
+  }
+}
+
+// In basso a sinistra, per non coprire l'HUD
+function disegnaDebug(ctx, H, schermo, stat, input) {
+  const righe = [
+    `${stat.fps} fps · ${stat.ticks} tick/s`,
+    `${Math.round(schermo.larghezza)}×${Math.round(H)} @${schermo.ratio}x`,
+    `dita: ${input.puntatori.size}`,
+  ];
+  const top = H - 8 - (righe.length * 16 + 8);
+  ctx.font = '12px ui-monospace, monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.fillRect(8, top, 170, righe.length * 16 + 8);
+  ctx.fillStyle = '#e8ffd0';
+  righe.forEach((r, i) => ctx.fillText(r, 14, top + 4 + i * 16));
+}

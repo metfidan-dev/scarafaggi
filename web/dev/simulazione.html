@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><link rel="stylesheet" href="../css/stile.css"></head>
+<body>
+<canvas id="gioco"></canvas>
+<div id="interfaccia"></div>
+<pre id="log" style="position:fixed;left:0;bottom:0;margin:0;background:rgba(0,0,0,.75);color:#9f9;font:11px monospace;max-height:45%;overflow:hidden;z-index:9"></pre>
+<script type="module">
+// STRUMENTO DI SVILUPPO: simulazione accelerata con un bot al posto del giocatore,
+// sulla stessa logica del gioco vero (partita.js).
+// Uso: /dev/simulazione.html?t=SECONDI [&immortale=1] [&posa=1] [&x=..&y=..]
+//   posa=1     rivali di tutti i tipi intorno al giocatore, niente ondate
+//   x, y       sposta il giocatore (per inquadrare una stanza)
+//   granate=1  il bot lancia granate
+// Stampa gli eventi e mostra il fotogramma finale (copiato in un'immagine: negli screenshot
+// headless il canvas da solo esce nero).
+import { CONFIG } from '../js/config.js';
+import { creaSchermo } from '../js/schermo.js';
+import { creaInput } from '../js/input.js';
+import { creaJoystick } from '../js/joystick.js';
+import { nuovaPartita, aggiornaPartita } from '../js/partita.js';
+import { aggiornaCamera } from '../js/camera.js';
+import { creaNemico } from '../js/nemici.js';
+import { creaArma } from '../js/armi.js';
+import { lineaLibera } from '../js/collisioni.js';
+import { disegnaScena } from '../js/render.js';
+import { chiudiNegozio } from '../js/ondate.js';
+import { compra, vociNegozio } from '../js/negozio.js';
+
+const log = [];
+const scrivi = (t) => log.push(t);
+window.addEventListener('error', (e) => scrivi('ERRORE: ' + e.message));
+let schermo, stato, input, j1, j2;
+try {
+  const q = new URLSearchParams(location.search);
+  const durata = +(q.get('t') || 40);
+  const immortale = q.get('immortale') === '1';
+  schermo = creaSchermo(document.getElementById('gioco'));
+  input = creaInput(schermo.canvas);
+  j1 = creaJoystick({ zona: () => false });
+  j2 = creaJoystick({ zona: () => false });
+  if (q.get('touch')) input.ultimoTipo = 'touch';     // mostra l'interfaccia da telefono
+  // profilo=1: potenziamenti permanenti al livello 1 e mitra come arma iniziale
+  const profiloProva = q.get('profilo') ? {
+    livelli: { vita: 1, giubbotto: 1, granate: 1, mine: 1 }, armiSbloccate: ['fionda', 'mitra'], armaIniziale: 'mitra',
+  } : null;
+  stato = nuovaPartita(q.get('touch') ? { mosso: false, sparato: false } : undefined, profiloProva);
+  const m = stato.mondo, g = m.giocatore;
+  if (q.get('x')) { g.x = +q.get('x'); g.y = +q.get('y'); }
+  if (q.get('arma')) g.arma = creaArma(q.get('arma'));
+  if (q.get('aiutante')) { const { creaAlleato } = await import('../js/alleati.js'); creaAlleato(m); }
+  if (q.get('giubbotto')) g.armatura = 20;
+  if (q.get('posa')) {
+    stato.ondate.timer = 9999;
+    [[-220, -30, 'teppista'], [230, -20, 'mitragliere'], [-160, 150, 'bombarolo'], [190, 160, 'teppista']]
+      .forEach(([dx, dy, t]) => { const n = creaNemico(t, g.x + dx, g.y + dy); n.comparsa = 1; n.ia.pausa = 0.3; m.nemici.push(n); });
+  }
+  const dt = 1 / 60;
+  let armaPrima = g.arma.tipo, ondataPrima = 0, colpiRicevuti = 0, vitaPrima = g.vita, stanzaPrima = '';
+  let esplosioni = 0, tipiVisti = {};
+  for (let i = 0; i < durata * 60; i++) {
+    const vivi = m.nemici.filter((n) => !n.morto && n.comparsa >= 1);
+    for (const n of vivi) tipiVisti[n.tipoNemico] = 1;
+    // bot: mira al rivale visibile più vicino, gira per la casa, raccoglie il bottino vicino
+    const vicini = vivi.filter((n) => lineaLibera(g.x, g.y, n.x, n.y, m.mappa.muri));
+    let mira = null, fuoco = false, granata = null;
+    if (vicini.length) {
+      const n = vicini.reduce((a, b) => (Math.hypot(a.x - g.x, a.y - g.y) < Math.hypot(b.x - g.x, b.y - g.y) ? a : b));
+      const d = Math.hypot(n.x - g.x, n.y - g.y);
+      mira = { x: (n.x - g.x) / d, y: (n.y - g.y) / d };
+      fuoco = true;
+      if (q.get('granate') && i % 120 === 0) granata = { x: n.x, y: n.y };
+    }
+    let dir = { x: Math.cos(stato.tempo * 0.5), y: Math.sin(stato.tempo * 0.37) * 0.8 };
+    const b = m.bottino.filter((b) => b !== stato.armaVicina).sort((a, c) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(c.x - g.x, c.y - g.y))[0];
+    if (b && Math.hypot(b.x - g.x, b.y - g.y) < 250 && lineaLibera(g.x, g.y, b.x, b.y, m.mappa.muri)) {
+      const d = Math.hypot(b.x - g.x, b.y - g.y) || 1;
+      dir = { x: (b.x - g.x) / d, y: (b.y - g.y) / d };
+    }
+    const scambia = !!(stato.armaVicina && g.arma.colpi < 8);
+    if (q.get('posa')) dir = { x: 0, y: 0 };
+    const espPrima = m.esplosioni.length;
+    const mina = !!(vicini.length && i % 240 === 0);
+    aggiornaPartita(stato, { dir, mira, fuoco, scambia, granata, mina }, dt);
+    if (stato.negozioAperto) {
+      // il bot fa la spesa: aiutante se può, poi giubbotto, stimpack, munizioni
+      const comprati = [];
+      for (const id of ['aiutante', 'giubbotto', 'stimpack', 'munizioni', 'mine']) {
+        if (compra(stato, id)) comprati.push(id);
+      }
+      scrivi(`${stato.tempo.toFixed(1)}s NEGOZIO (ondata ${stato.ondate.numero}): ${comprati.join(', ') || 'niente'} · restano ${stato.soldi}`);
+      chiudiNegozio(stato);
+    }
+    if (m.esplosioni.length > espPrima) esplosioni++;
+    if (g.vita < vitaPrima) colpiRicevuti++;
+    if (immortale) g.vita = Math.max(g.vita, 5);
+    vitaPrima = g.vita;
+    if (g.arma.tipo !== armaPrima) { scrivi(`${stato.tempo.toFixed(1)}s arma: ${armaPrima} -> ${g.arma.tipo} (${g.arma.colpi} colpi)`); armaPrima = g.arma.tipo; }
+    if (stato.ondate.numero !== ondataPrima) { scrivi(`${stato.tempo.toFixed(1)}s inizia ondata ${stato.ondate.numero} (${stato.ondate.totale} rivali)`); ondataPrima = stato.ondate.numero; }
+    if (stato.stanza && stato.stanza.nome !== stanzaPrima) { stanzaPrima = stato.stanza.nome; scrivi(`${stato.tempo.toFixed(1)}s stanza: ${stanzaPrima}`); }
+    if (stato.finita && stato.timerFine === 0) scrivi(`${stato.tempo.toFixed(1)}s GIOCATORE MORTO`);
+    aggiornaCamera(stato.camera, g, schermo, dt, m.mappa);
+  }
+  scrivi(`fine: ondata ${stato.ondate.numero} (${stato.ondate.fase}), uccisi ${m.uccisi}, punteggio ${stato.punteggio}, soldi ${stato.soldi} (raccolti ${stato.soldiRaccolti}), vita ${g.vita.toFixed(0)}/${g.vitaMax}, giubbotto ${g.armatura}, colpi subiti ${colpiRicevuti}, esplosioni ${esplosioni}, granate ${g.granate}, mine ${g.mine} (a terra ${m.mine.length})`);
+  scrivi(`rivali col giubbotto in scena: ${m.nemici.filter((n) => n.armaturaMax > 0).length} · alleati: ${m.alleati.length}`);
+  scrivi(`tipi di rivali visti: ${Object.keys(tipiVisti).join(', ') || 'nessuno'} | in scena: ${m.nemici.map((n) => n.tipoNemico + (n.morto ? '†' : '')).join(', ')}`);
+  scrivi(`a terra: ${m.bottino.map((b) => b.tipo + (b.arma ? ':' + b.arma : '')).join(', ') || 'niente'} | particelle ${m.particelle.length}`);
+} catch (e) {
+  scrivi('ECCEZIONE: ' + e.message + '\n' + e.stack);
+}
+const ridisegna = () => {
+  try {
+    stato.camera.scossa = 0;
+    aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
+    disegnaScena(schermo, stato, input, j1, j2, { fps: 60, ticks: 60 });
+  } catch (e) { scrivi('ECCEZIONE disegno: ' + e.message + '\n' + e.stack); }
+};
+ridisegna();
+if (new URLSearchParams(location.search).get('perf')) {
+  // tempo medio per fotogramma: logica (1 tick) e disegno
+  const N = 120;
+  let t0 = performance.now();
+  for (let i = 0; i < N; i++) aggiornaPartita(stato, { dir: { x: 0, y: 0 }, mira: null, fuoco: false }, 1 / 60);
+  const logica = (performance.now() - t0) / N;
+  t0 = performance.now();
+  for (let i = 0; i < N; i++) disegnaScena(schermo, stato, input, j1, j2, { fps: 60, ticks: 60 });
+  const disegno = (performance.now() - t0) / N;
+  scrivi(`PERF: logica ${logica.toFixed(2)} ms/tick, disegno ${disegno.toFixed(2)} ms/fotogramma (${schermo.larghezza}x${schermo.altezza} @${schermo.ratio}x)`);
+}
+setTimeout(() => {
+  ridisegna();
+  const img = new Image();
+  img.src = schermo.canvas.toDataURL();
+  img.style.cssText = `position:fixed;left:0;top:0;width:${schermo.larghezza}px;height:${schermo.altezza}px;z-index:5`;
+  document.body.appendChild(img);
+  // ui=negozio|potenziamenti|fine|pausa: mostra un menu sopra la scena
+  const quale = new URLSearchParams(location.search).get('ui');
+  if (quale) {
+    import('../js/interfaccia.js').then(({ creaInterfaccia }) => {
+      const finto = () => {};
+      const ui = creaInterfaccia(document.getElementById('interfaccia'), { gioca: finto, ricomincia: finto, riprendi: finto, menu: finto, chiudiNegozio: finto });
+      ui.imposta({ salvadanaio: 130, livelli: { vita: 1, giubbotto: 0, granate: 2, mine: 0 }, armiSbloccate: ['fionda', 'pistola'], armaIniziale: 'pistola', record: { punteggio: 2360, ondata: 6, uccisi: 38 } }, stato);
+      stato.soldi = 37;
+      ui.mostra(quale, { punteggio: 2360, ondata: 6, uccisi: 38, soldiRaccolti: 121, salvato: 60, nuovoRecord: true });
+      document.getElementById('log').style.display = 'none';
+    });
+  }
+  document.getElementById('log').textContent = log.join('\n');
+}, 600);
+</script>
+</body></html>

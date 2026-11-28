@@ -1,0 +1,40 @@
+// Dati che restano tra una partita e l'altra (localStorage del browser):
+// salvadanaio, livelli dei potenziamenti, armi iniziali sbloccate e scelta, record.
+
+const CHIAVE = 'scarafaggi.profilo.v1';
+
+function vuoto() {
+  return {
+    salvadanaio: 0,
+    livelli: { vita: 0, giubbotto: 0, granate: 0, mine: 0 },
+    armiSbloccate: ['fionda'],
+    armaIniziale: 'fionda',
+    record: { punteggio: 0, ondata: 0, uccisi: 0 },
+    partite: 0,
+  };
+}
+
+export function caricaProfilo() {
+  try {
+    const dati = JSON.parse(localStorage.getItem(CHIAVE));
+    if (!dati) return vuoto();
+    // unisce con i valori predefiniti (campi aggiunti in versioni successive)
+    const base = vuoto();
+    return {
+      ...base,
+      ...dati,
+      livelli: { ...base.livelli, ...dati.livelli },
+      record: { ...base.record, ...dati.record },
+    };
+  } catch {
+    return vuoto();
+  }
+}
+
+export function salvaProfilo(profilo) {
+  try {
+    localStorage.setItem(CHIAVE, JSON.stringify(profilo));
+  } catch {
+    // memoria piena o navigazione privata: pazienza, si gioca lo stesso
+  }
+}

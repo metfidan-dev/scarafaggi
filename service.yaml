@@ -1,0 +1,12 @@
+name: Scarafaggi
+description: Gioco demenziale con scarafaggi per telefono (HTML5 Canvas), prototipo top-down
+command: py -3 server.py
+cwd: .
+env:
+  PORT: "8550"
+webui: http://localhost:8550/
+autostart: false
+restart: on-failure
+restart_delay: 3
+max_restarts: 5
+note: Dal telefono usare l'indirizzo IP del PC (stampato all'avvio) sulla stessa Wi-Fi. Prima volta lanciare consenti_firewall.ps1 (amministratore), altrimenti il telefono non raggiunge il PC.

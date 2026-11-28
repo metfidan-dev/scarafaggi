@@ -1,0 +1,596 @@
+﻿// Disegno procedurale dello scarafaggio in vista 3/4: in piedi, rivolto verso la camera.
+// Origine = piedi sul pavimento, y negativa verso l'alto. Unità "di disegno" scalate da CONFIG.giocatore.scala.
+// Stile: occhioni con palpebre a mezz'asta, antenne lunghe, ali a mantello.
+// Costumi: canottiera macchiata di sugo (protagonista), tuta con strisce, cappellino, occhiali da sole (rivali).
+
+import { CONFIG } from './config.js';
+import { ARMI_DISEGNO, SCALA_ARMA, disegnaArma } from './disegnoArmi.js';
+
+const COL = {
+  corpo: '#8a4b22',
+  corpoLuce: '#c27a3c',
+  corpoOmbra: '#4f2810',
+  zampe: '#3e200d',
+  ala: '#6e3818',
+  alaLuce: '#a9612e',
+  testa: '#7e4220',
+  palpebra: '#80431f',
+  occhio: '#fbf7ee',
+  pupilla: '#1b1009',
+  canottiera: '#eee7d7',
+  canottieraOmbra: '#cfc6b2',
+  macchia: '#c9772f',
+  antenna: '#3a1c0a',
+  bordoPronoto: '#d2a466',
+};
+
+function ellisse(ctx, x, y, rx, ry, rot = 0) {
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+
+export function disegnaScarafaggio(ctx, s) {
+  // appena colpito: lampeggia
+  if (s.lampo > 0 && Math.floor(s.lampo * 40) % 2 === 0) return;
+
+  const morto = s.morto;
+  // da morto le zampe scalciano per un po', poi si fermano
+  const mov = morto ? Math.max(0, 1 - s.tempoMorte / 1.5) : s.velRel;
+  const passo = morto ? Math.sin(s.tempo * 30) : Math.sin(s.fase);
+  const sobbalzo = morto ? 0 : Math.abs(passo) * 3 * mov;
+  const respiro = morto ? 0 : Math.sin(s.tempo * 2.2) * (1 - mov);
+  const by = -8 - sobbalzo + respiro * 0.8; // busto alzato di 8: gambe più lunghe e slanciate
+
+  // trasparenza: esce dalla tana / svanisce da morto
+  let alfa = Math.min(1, s.comparsa * 1.5);
+  if (morto && s.squadra === 'nemici') {     // il protagonista resta a zampe all'aria
+    const fine = CONFIG.nemici.durataCadavere;
+    alfa *= 1 - Math.min(1, Math.max(0, (s.tempoMorte - (fine - 0.6)) / 0.6));
+  }
+  if (alfa <= 0) return;
+
+  ctx.save();
+  ctx.globalAlpha = alfa;
+  ctx.translate(s.x, s.y);
+  const k = CONFIG.giocatore.scala;
+  ctx.scale(k, k * s.comparsa);              // dalla tana "cresce" dal pavimento
+
+  // Ombra sul pavimento (non sobbalza)
+  ctx.fillStyle = 'rgba(50, 30, 10, 0.25)';
+  ellisse(ctx, 0, 0, 28, 8);
+  ctx.fill();
+
+  ctx.scale(s.verso, 1);                     // specchiato verso dove va
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Morto: si ribalta a zampe all'aria
+  if (morto) {
+    const t = Math.min(1, s.tempoMorte * 5);
+    ctx.translate(0, -45 + 25 * t);
+    ctx.rotate(Math.PI * t);
+    ctx.translate(0, 45);
+  }
+
+  ali(ctx, s, by, passo, mov);
+  zampePosteriori(ctx, by, passo, mov);
+  zampeCentrali(ctx, s, by);
+  corpo(ctx, by, respiro, s.costume, s.armatura > 0);
+  pronoto(ctx, by);
+  testa(ctx, s, by);
+  if (morto) bracciaLibere(ctx, by, passo, mov, s.costume);
+  else braccia(ctx, s, by, passo, mov);
+
+  // avvelenato: alone verdognolo che pulsa
+  if (s.veleno > 0 && !morto) {
+    ctx.globalAlpha = alfa * (0.25 + Math.sin(s.tempo * 12) * 0.1);
+    ctx.fillStyle = '#8fe04a';
+    ellisse(ctx, 0, -60 + by, 30, 48);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+// Ali dietro la schiena, spuntano ai lati come un mantello
+function ali(ctx, s, by, passo, mov) {
+  for (const lato of [-1, 1]) {
+    ctx.save();
+    ctx.translate(lato * 5, -68 + by);
+    ctx.rotate(lato * (0.2 + passo * 0.05 * mov + Math.sin(s.tempo * 1.3) * 0.015));
+    const g = ctx.createLinearGradient(-14, 0, 14, 0);
+    g.addColorStop(0, COL.ala);
+    g.addColorStop(0.45, COL.alaLuce);
+    g.addColorStop(1, COL.ala);
+    ctx.fillStyle = g;
+    ellisse(ctx, 0, 26, 14, 29);
+    ctx.fill();
+    ctx.strokeStyle = COL.corpoOmbra;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(60, 30, 10, 0.35)';   // venatura
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, 2);
+    ctx.quadraticCurveTo(lato * 4, 26, 0, 52);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// Le due zampe su cui sta in piedi: ginocchio piegato in fuori, spine sullo stinco
+function zampePosteriori(ctx, by, passo, mov) {
+  ctx.strokeStyle = COL.zampe;
+  ctx.fillStyle = COL.zampe;
+  for (const lato of [-1, 1]) {
+    const alza = Math.max(0, lato * passo) * 8 * mov;     // alternate
+    const ax = lato * 9, ay = -26 + by;
+    const gx = lato * 22, gy = -14 + by * 0.5 - alza * 0.6;
+    const px = lato * 15, py = -alza;
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(gx, gy);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+    ctx.lineWidth = 1.3;
+    for (const t of [0.35, 0.65]) {
+      const sx = gx + (px - gx) * t, sy = gy + (py - gy) * t;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + lato * 5, sy - 2);
+      ctx.stroke();
+    }
+    ellisse(ctx, px + lato * 4, py - 1, 7, 3);
+    ctx.fill();
+  }
+}
+
+// Zampe di mezzo: piccole, penzolano dai fianchi
+function zampeCentrali(ctx, s, by) {
+  ctx.strokeStyle = COL.zampe;
+  ctx.lineWidth = 3.5;
+  for (const lato of [-1, 1]) {
+    const osc = Math.sin(s.tempo * 3 + lato) * 2;
+    ctx.beginPath();
+    ctx.moveTo(lato * 16, -44 + by);
+    ctx.lineTo(lato * 30, -48 + by + osc);
+    ctx.lineTo(lato * 36, -30 + by + osc);
+    ctx.stroke();
+  }
+}
+
+// Addome con pancia a segmenti + maglia del costume (+ giubbotto antiproiettile se ce l'ha)
+function corpo(ctx, by, respiro, costume, giubbotto) {
+  const cy = -45 + by, rx = 20, ry = 25 * (1 + respiro * 0.02);
+  const g = ctx.createRadialGradient(-7, cy - 10, 2, 0, cy, 28);
+  g.addColorStop(0, COL.corpoLuce);
+  g.addColorStop(0.55, COL.corpo);
+  g.addColorStop(1, COL.corpoOmbra);
+  ctx.fillStyle = g;
+  ellisse(ctx, 0, cy, rx, ry);
+  ctx.fill();
+
+  // segmenti della pancia sotto la maglia
+  ctx.strokeStyle = 'rgba(55, 25, 8, 0.55)';
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 3; i++) {
+    const y = cy + 9 + i * 5, w = 15 - i * 3;
+    ctx.beginPath();
+    ctx.moveTo(-w, y);
+    ctx.quadraticCurveTo(0, y + 4, w, y);
+    ctx.stroke();
+  }
+
+  // la maglia è ritagliata dentro la sagoma del corpo
+  ctx.save();
+  ellisse(ctx, 0, cy, rx + 0.5, ry + 0.5);
+  ctx.clip();
+  if (costume.maglia === 'tuta') tuta(ctx, cy, rx, ry, costume.colore);
+  else if (costume.maglia === 'camicia') camicia(ctx, cy, rx, ry, costume.colore, costume.fiori);
+  else canottiera(ctx, cy, rx, ry);
+  if (giubbotto) giubbottoAntiproiettile(ctx, cy, rx, ry);
+  ctx.restore();
+
+  ctx.strokeStyle = COL.corpoOmbra;
+  ctx.lineWidth = 1.5;
+  ellisse(ctx, 0, cy, rx, ry);
+  ctx.stroke();
+}
+
+function canottiera(ctx, cy, rx, ry) {
+  ctx.fillStyle = COL.canottiera;
+  ctx.fillRect(-rx - 1, cy - ry, rx * 2 + 2, ry + 4);
+  ctx.strokeStyle = COL.canottieraOmbra;              // coste della maglia
+  ctx.lineWidth = 1;
+  for (let x = -16; x <= 16; x += 4) {
+    ctx.beginPath();
+    ctx.moveTo(x, cy - 14);
+    ctx.lineTo(x, cy + 4);
+    ctx.stroke();
+  }
+  ctx.fillStyle = COL.corpo;                          // scollo e giromanica
+  ellisse(ctx, 0, cy - ry + 8, 9, 9);
+  ctx.fill();
+  ellisse(ctx, -rx, cy - 12, 7, 10);
+  ctx.fill();
+  ellisse(ctx, rx, cy - 12, 7, 10);
+  ctx.fill();
+  ctx.strokeStyle = COL.canottieraOmbra;              // orlo
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-rx, cy + 4);
+  ctx.quadraticCurveTo(0, cy + 7, rx, cy + 4);
+  ctx.stroke();
+  ctx.globalAlpha *= 0.75;                            // macchia di sugo
+  ctx.fillStyle = COL.macchia;
+  ellisse(ctx, 6, cy - 4, 4, 3, 0.4);
+  ctx.fill();
+  ellisse(ctx, 9, cy + 0.5, 1.5, 1.5);
+  ctx.fill();
+}
+
+// Giacca della tuta: colore pieno, strisce bianche ai lati, zip, colletto
+function tuta(ctx, cy, rx, ry, colore) {
+  const fondo = cy + ry * 0.55;
+  ctx.fillStyle = colore;
+  ctx.fillRect(-rx - 1, cy - ry, rx * 2 + 2, fondo - (cy - ry));
+  const luce = ctx.createRadialGradient(-8, cy - 10, 2, 0, cy, 26);
+  luce.addColorStop(0, 'rgba(255, 255, 255, 0.28)');
+  luce.addColorStop(1, 'rgba(0, 0, 0, 0.25)');
+  ctx.fillStyle = luce;
+  ctx.fillRect(-rx - 1, cy - ry, rx * 2 + 2, fondo - (cy - ry));
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';          // strisce
+  ctx.fillRect(-rx + 2, cy - ry, 2.5, fondo - (cy - ry));
+  ctx.fillRect(rx - 4.5, cy - ry, 2.5, fondo - (cy - ry));
+  ctx.strokeStyle = 'rgba(225, 225, 225, 0.95)';       // zip
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(1, cy - ry + 8);
+  ctx.lineTo(1, fondo);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';                // elastico in fondo
+  ctx.fillRect(-rx - 1, fondo - 3, rx * 2 + 2, 3);
+}
+
+// Camicia hawaiana (l'aiutante): colore acceso con fiori
+function camicia(ctx, cy, rx, ry, colore, fiori) {
+  const fondo = cy + ry * 0.5;
+  ctx.fillStyle = colore;
+  ctx.fillRect(-rx - 1, cy - ry, rx * 2 + 2, fondo - (cy - ry));
+  ctx.fillStyle = fiori;
+  for (const [fx, fy] of [[-11, -14], [6, -8], [-4, 2], [12, 6], [-14, 4], [3, -18]]) {
+    for (let p = 0; p < 5; p++) {
+      const a = (p / 5) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(fx + Math.cos(a) * 2.2, cy + fy + Math.sin(a) * 2.2, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';                  // colletto aperto
+  ctx.beginPath();
+  ctx.moveTo(-7, cy - ry + 4);
+  ctx.lineTo(0, cy - ry + 14);
+  ctx.lineTo(7, cy - ry + 4);
+  ctx.fill();
+  ctx.fillStyle = '#f5f0e6';                              // bottoni
+  for (const y of [-4, 4]) {
+    ctx.beginPath();
+    ctx.arc(0.5, cy + y, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// Giubbotto antiproiettile grigio-blu con tasche e strappi di velcro
+function giubbottoAntiproiettile(ctx, cy, rx, ry) {
+  const alto = cy - ry + 6;
+  const fondo = cy + ry * 0.45;
+  ctx.fillStyle = '#4f5d6e';
+  ctx.beginPath();
+  ctx.roundRect(-rx + 2, alto, rx * 2 - 4, fondo - alto, 5);
+  ctx.fill();
+  ctx.strokeStyle = '#2b333d';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.fillStyle = '#3e4a58';                              // tasche
+  ctx.fillRect(-13, cy - 4, 9, 7);
+  ctx.fillRect(4, cy - 4, 9, 7);
+  ctx.fillStyle = '#7a8796';                              // velcro
+  ctx.fillRect(-12, cy - 13, 24, 3);
+}
+
+// Lo "scudo" dietro la testa, con il bordo chiaro tipico degli scarafaggi
+function pronoto(ctx, by) {
+  const y = -68 + by;
+  const g = ctx.createLinearGradient(0, y - 9, 0, y + 9);
+  g.addColorStop(0, '#9a5528');
+  g.addColorStop(1, '#5a2d12');
+  ctx.fillStyle = g;
+  ellisse(ctx, 0, y, 22, 9);
+  ctx.fill();
+  ctx.strokeStyle = COL.bordoPronoto;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, y, 21, 8, 0, Math.PI * 0.05, Math.PI * 0.95);
+  ctx.stroke();
+}
+
+function testa(ctx, s, by) {
+  // la testa segue un po' lo sguardo (sguardo in coordinate mondo -> locali con verso)
+  const hx = s.sguardo.x * s.verso * 2;
+  const hy = -84 + by + s.sguardo.y * 1.5;
+
+  const g = ctx.createRadialGradient(hx - 5, hy - 5, 1, hx, hy, 19);
+  g.addColorStop(0, COL.corpoLuce);
+  g.addColorStop(0.6, COL.testa);
+  g.addColorStop(1, COL.corpoOmbra);
+  ctx.fillStyle = g;
+  ellisse(ctx, hx, hy, 17, 14);
+  ctx.fill();
+
+  antenne(ctx, s, hx, hy);
+
+  // bocca con un dente solo, storto (da morto: lingua di fuori)
+  const my = hy + 9;
+  ctx.fillStyle = COL.pupilla;
+  ellisse(ctx, hx + 1, my, 6, 2.2);
+  ctx.fill();
+  ctx.fillStyle = COL.occhio;
+  ctx.fillRect(hx - 2, my - 0.5, 3.6, 5);
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
+  ctx.lineWidth = 0.6;
+  ctx.strokeRect(hx - 2, my - 0.5, 3.6, 5);
+  if (s.morto) {
+    ctx.fillStyle = '#e0727a';
+    ellisse(ctx, hx + 4, my + 3, 2.5, 3.5);
+    ctx.fill();
+  }
+
+  // occhioni sporgenti: la parte più comica
+  for (const lato of [-1, 1]) occhio(ctx, s, hx + lato * 9.5, hy - 7, lato);
+
+  const c = s.costume;
+  if (c.occhiali && !s.morto) occhiali(ctx, hx, hy - 6);
+  if (c.cappellino) cappellino(ctx, hx, hy, c.cappellino);
+  if (c.elmetto) elmetto(ctx, hx, hy);
+}
+
+// Elmetto militare verde, calato sugli occhi
+function elmetto(ctx, hx, hy) {
+  ctx.fillStyle = '#5b6b3a';
+  ctx.strokeStyle = '#1f2810';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.ellipse(hx, hy - 12, 19, 14, 0, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#4a5830';                         // tesa
+  ctx.beginPath();
+  ctx.ellipse(hx, hy - 12, 22, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';       // riflesso
+  ctx.beginPath();
+  ctx.ellipse(hx - 7, hy - 20, 5, 3, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function occhiali(ctx, hx, y) {
+  ctx.fillStyle = '#121214';
+  for (const lato of [-1, 1]) {
+    ctx.beginPath();
+    ctx.roundRect(hx + lato * 9.5 - 10, y - 6, 20, 12, 5);
+    ctx.fill();
+  }
+  ctx.strokeStyle = '#121214';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(hx - 1, y - 3);
+  ctx.lineTo(hx + 1, y - 3);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';      // riflesso
+  ctx.lineWidth = 1.5;
+  for (const lato of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(hx + lato * 9.5 - 5, y - 2);
+    ctx.lineTo(hx + lato * 9.5 - 1, y - 4);
+    ctx.stroke();
+  }
+}
+
+// Cappellino calato sugli occhi, visiera verso dove guarda
+function cappellino(ctx, hx, hy, colore) {
+  ctx.fillStyle = colore;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.ellipse(hx, hy - 12, 17, 11, 0, Math.PI, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(hx + 8, hy - 12, 15, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+  ctx.beginPath();
+  ctx.arc(hx, hy - 23, 2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function antenne(ctx, s, hx, hy) {
+  ctx.strokeStyle = COL.antenna;
+  ctx.lineWidth = 1.7;
+  const mov = s.morto ? 0 : s.velRel;
+  for (const lato of [-1, 1]) {
+    const bx = hx + lato * 4, bY = hy - 13;
+    const ondeggia = Math.sin(s.tempo * 1.8 + lato * 1.3) * (5 + mov * 6);
+    const tx = bx + lato * 20 + ondeggia - mov * 12;    // in corsa restano indietro
+    const ty = bY - 62 + Math.cos(s.tempo * 2.4 + lato) * 3 + mov * 8;
+    ctx.beginPath();
+    ctx.moveTo(bx, bY);
+    ctx.quadraticCurveTo(bx + lato * 3, bY - 40, tx, ty);
+    ctx.stroke();
+  }
+}
+
+function occhio(ctx, s, ex, ey, lato) {
+  const r = 11;
+  ctx.save();
+  const g = ctx.createRadialGradient(ex - 2.5, ey - 3, 1, ex, ey, r);
+  g.addColorStop(0, '#ffffff');
+  g.addColorStop(1, '#e2dccd');
+  ctx.fillStyle = g;
+  ellisse(ctx, ex, ey, r, r);
+  ctx.fill();
+
+  if (s.morto) {
+    // occhi a X
+    ctx.strokeStyle = COL.pupilla;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(ex - 4.5, ey - 4.5);
+    ctx.lineTo(ex + 4.5, ey + 4.5);
+    ctx.moveTo(ex + 4.5, ey - 4.5);
+    ctx.lineTo(ex - 4.5, ey + 4.5);
+    ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(70, 40, 20, 0.6)';
+    ctx.lineWidth = 1;
+    ellisse(ctx, ex, ey, r, r);
+    ctx.stroke();
+    return;
+  }
+
+  ctx.clip();
+  const chiusa = s.battito > 0 ? 1 : s.palpebra;
+  // pupilla con riflesso
+  const px = ex + s.sguardo.x * s.verso * 5;
+  const py = ey + s.sguardo.y * 4 + 1.5;
+  ctx.fillStyle = COL.pupilla;
+  ellisse(ctx, px, py, 4.3, 4.7);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ellisse(ctx, px - 1.3, py - 1.7, 1.3, 1.3);
+  ctx.fill();
+
+  // palpebra che scende dall'alto
+  const yb = ey - r + 2 * r * chiusa;
+  ctx.fillStyle = COL.palpebra;
+  ctx.beginPath();
+  ctx.moveTo(ex - r - 1, ey - r - 1);
+  ctx.lineTo(ex + r + 1, ey - r - 1);
+  ctx.lineTo(ex + r + 1, yb);
+  ctx.quadraticCurveTo(ex, yb + 2.5, ex - r - 1, yb);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = COL.corpoOmbra;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(ex - r - 1, yb);
+  ctx.quadraticCurveTo(ex, yb + 2.5, ex + r + 1, yb);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.strokeStyle = 'rgba(70, 40, 20, 0.6)';
+  ctx.lineWidth = 1;
+  ellisse(ctx, ex, ey, r, r);
+  ctx.stroke();
+
+  // sopracciglio: più assonnato = più cadente verso l'esterno
+  const sy = ey - r - 0.5 - (1 - s.palpebra) * 2;
+  const cade = (s.palpebra - 0.4) * 8;
+  ctx.strokeStyle = COL.antenna;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(ex - lato * 5, sy - cade * 0.5);
+  ctx.lineTo(ex + lato * 7, sy + cade * 0.5);
+  ctx.stroke();
+}
+
+// Zampe anteriori usate come braccia, che impugnano l'arma (vedi disegnoArmi.js):
+// la sinistra sostiene, la destra sta sul grilletto / tira l'elastico.
+// Da annoiato il braccio destro molla e si gratta la testa.
+function braccia(ctx, s, by, passo, mov) {
+  // direzione dell'arma in coordinate locali (il disegno è specchiato con verso)
+  let ax = 0.85, ay = 0.5;                               // a riposo: arma abbassata
+  if (s.mira) { ax = s.mira.x * s.verso; ay = s.mira.y; }
+  const m = Math.hypot(ax, ay) || 1;
+  ax /= m;
+  ay /= m;
+  const ang = Math.atan2(ay, ax);
+
+  const rinculo = s.arma.rinculo;
+  const tensione = 1 - rinculo;                          // fionda: 1 = elastico tirato
+  const ondeggia = passo * 2 * mov;
+  const px = 4, py = -53 + by + ondeggia;                // perno all'altezza del petto
+  const dist = 20 - rinculo * 5;                         // il rinculo spinge indietro
+  const gx = px + ax * dist, gy = py + ay * dist;        // impugnatura
+
+  disegnaArma(ctx, s.arma.tipo, gx, gy, ang, tensione, rinculo);
+
+  // punti delle mani: dalle coordinate dell'arma a quelle del corpo
+  const D = ARMI_DISEGNO[s.arma.tipo];
+  const c = Math.cos(ang), sn = Math.sin(ang);
+  const suArma = ([u, v]) => ({
+    x: gx + (u * c - v * sn) * SCALA_ARMA,
+    y: gy + (u * sn + v * c) * SCALA_ARMA,
+  });
+  const manoSx = suArma(D.manoSx(tensione));
+  const presa = suArma(D.manoDx(tensione));
+
+  // mano destra: sull'arma, oppure a grattarsi la testa
+  const t = s.grattata;
+  const gr = Math.sin(s.tempo * 14) * 2;
+  const manoDx = { x: lerp(presa.x, 20 + gr, t), y: lerp(presa.y, -95 + by, t) };
+  const gomitoDx = {
+    x: lerp((16 + manoDx.x) / 2 + 6, 28, t),
+    y: lerp(Math.max(-58 + by, manoDx.y) + 7, -76 + by, t),
+  };
+
+  const manica = ['tuta', 'camicia'].includes(s.costume.maglia) ? s.costume.colore : null;
+  braccio(ctx, -16, -58 + by, (-16 + manoSx.x) / 2 - 4, Math.max(-58 + by, manoSx.y) + 8,
+    manoSx.x, manoSx.y, -1, manica);
+  braccio(ctx, 16, -58 + by, gomitoDx.x, gomitoDx.y, manoDx.x, manoDx.y, 1, manica);
+}
+
+// Braccia senza arma (da morto: si agitano)
+function bracciaLibere(ctx, by, passo, mov, costume) {
+  const manica = costume.maglia === 'tuta' ? costume.colore : null;
+  for (const lato of [-1, 1]) {
+    const agita = Math.sin(passo * 3 + lato) * 6 * mov;
+    braccio(ctx, lato * 16, -58 + by, lato * 28, -48 + by + agita,
+      lato * 24, -34 + by - agita, lato, manica);
+  }
+}
+
+function braccio(ctx, sx, sy, ex, ey, hx, hy, lato, manica) {
+  ctx.strokeStyle = COL.zampe;
+  ctx.fillStyle = COL.zampe;
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.lineTo(ex, ey);
+  ctx.lineTo(hx, hy);
+  ctx.stroke();
+  if (manica) {                                          // manica della tuta
+    ctx.strokeStyle = manica;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + (ex - sx) * 0.8, sy + (ey - sy) * 0.8);
+    ctx.stroke();
+  }
+  ellisse(ctx, hx, hy, 3.2, 3.2);
+  ctx.fill();
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(hx, hy);
+  ctx.lineTo(hx + lato * 3, hy + 3);
+  ctx.moveTo(hx, hy);
+  ctx.lineTo(hx - lato, hy + 4);
+  ctx.stroke();
+}
+

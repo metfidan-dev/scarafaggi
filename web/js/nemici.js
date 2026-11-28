@@ -1,0 +1,191 @@
+// Scarafaggi rivali: costume casuale, comportamento semplice e bottino alla morte.
+// Comportamento: se NON ti vedono (muri in mezzo) seguono la strada tra le stanze verso di te;
+// se ti vedono si tengono alla loro distanza preferita, girano di lato (cambiando verso
+// ogni tanto), si allargano tra loro e sparano a raffiche.
+
+import { CONFIG } from './config.js';
+import { creaScarafaggio, aggiornaScarafaggio } from './scarafaggio.js';
+import { aggiornaArma } from './armi.js';
+import { creaBottino } from './bottino.js';
+import { lineaLibera } from './collisioni.js';
+import { calcolaFlusso, direzioneFlusso } from './navigazione.js';
+
+const caso = (a, b) => a + Math.random() * (b - a);
+const scegli = (lista) => lista[Math.floor(Math.random() * lista.length)];
+const FERMO = { x: 0, y: 0 };
+const COLORI_CAPPELLINO = ['#c0392b', '#f1c40f', '#ecf0f1', '#16a085', '#e67e22'];
+
+// ondata: numero dell'ondata (più alta = rivali più tosti: vita, mira, giubbotto)
+export function creaNemico(tipo, x, y, ondata = 1) {
+  const T = CONFIG.nemici.tipi[tipo];
+  const C = CONFIG.nemici.crescita;
+  const v = T.vestiti;
+  const probGiubbotto = ondata < C.giubbottoDa ? 0
+    : Math.min(C.probGiubbottoMax, (ondata - C.giubbottoDa + 1) * C.probGiubbottoPerOndata);
+  const armatura = Math.random() < probGiubbotto
+    ? Math.round(C.armaturaGiubbotto + (ondata - C.giubbottoDa) * C.armaturaPerOndata) : 0;
+  const costume = {
+    maglia: 'tuta',
+    colore: scegli(v.colori),
+    cappellino: Math.random() < v.cappellino ? scegli(COLORI_CAPPELLINO) : null,
+    occhiali: Math.random() < v.occhiali,
+    elmetto: Math.random() < (v.elmetto || 0),
+  };
+  const n = creaScarafaggio(x, y, {
+    squadra: 'nemici',
+    vita: Math.round(T.vita * (1 + (ondata - 1) * C.vitaPerOndata)),
+    armatura,
+    armaturaMax: armatura,
+    velocita: T.velocita,
+    arma: T.arma,
+    costume,
+    comparsa: 0,
+  });
+  n.tipoNemico = tipo;
+  n.imprecisione = CONFIG.nemici.imprecisione * Math.max(C.precisioneMinima, 1 - (ondata - 1) * C.precisionePerOndata);
+  n.ia = {
+    lato: Math.random() < 0.5 ? -1 : 1,       // verso in cui gira intorno al giocatore
+    cambioLato: caso(1.5, 3.5),
+    pausa: CONFIG.nemici.ritardoPrimoColpo + Math.random(),
+    colpi: 0,                                  // colpi rimasti nella raffica in corso
+    deriva: Math.random() * 10,                // per il "tremolio" della mira
+    vedeva: false,
+  };
+  return n;
+}
+
+// Bersaglio: il giocatore o, se è più vicino e visibile, l'aiutante
+function scegliBersaglio(n, mondo) {
+  const muri = mondo.mappa.muri;
+  const g = mondo.giocatore;
+  let migliore = g;
+  let dMin = Math.hypot(g.x - n.x, g.y - n.y);
+  for (const a of mondo.alleati) {
+    if (a.morto) continue;
+    const d = Math.hypot(a.x - n.x, a.y - n.y);
+    if (d < dMin && lineaLibera(n.x, n.y, a.x, a.y, muri)) { dMin = d; migliore = a; }
+  }
+  return migliore;
+}
+
+function decidi(n, mondo, dt) {
+  const T = CONFIG.nemici.tipi[n.tipoNemico];
+  const ia = n.ia;
+  const g = mondo.giocatore;
+  if (n.comparsa < 1 || g.morto) return { dir: FERMO, mira: null, fuoco: false };
+
+  const b = scegliBersaglio(n, mondo);
+  const dx = b.x - n.x;
+  const dy = b.y - n.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const ux = dx / d;
+  const uy = dy / d;
+
+  // Ti vede? (stessa distanza della tua vista e nessun muro in mezzo)
+  const vede = d < CONFIG.visione.raggio && lineaLibera(n.x, n.y, b.x, b.y, mondo.mappa.muri);
+  if (!vede) {
+    ia.vedeva = false;
+    ia.colpi = 0;
+    const via = direzioneFlusso(mondo.mappa.griglia, n.x, n.y);
+    return { dir: via || { x: ux, y: uy }, mira: null, fuoco: false };
+  }
+  if (!ia.vedeva) {
+    // ti ha appena visto: un attimo di reazione prima di sparare
+    ia.vedeva = true;
+    ia.pausa = Math.max(ia.pausa, 0.4 + Math.random() * 0.4);
+  }
+
+  ia.cambioLato -= dt;
+  if (ia.cambioLato <= 0) {
+    ia.lato *= -1;
+    ia.cambioLato = caso(1.5, 3.5);
+  }
+
+  // avvicinati / allontanati / gira di lato
+  let avanti = 0;
+  if (d > T.distanza + 50) avanti = 1;
+  else if (d < T.distanza - 60) avanti = -0.8;
+  const dir = {
+    x: ux * avanti - uy * ia.lato * 0.6,
+    y: uy * avanti + ux * ia.lato * 0.6,
+  };
+  // non ammucchiarsi
+  for (const m of mondo.nemici) {
+    if (m === n || m.morto) continue;
+    const sx = n.x - m.x;
+    const sy = n.y - m.y;
+    const sd = Math.hypot(sx, sy);
+    if (sd > 0 && sd < 80) {
+      dir.x += (sx / sd) * ((80 - sd) / 80) * 1.2;
+      dir.y += (sy / sd) * ((80 - sd) / 80) * 1.2;
+    }
+  }
+  const m = Math.hypot(dir.x, dir.y);
+  if (m > 1) { dir.x /= m; dir.y /= m; }
+
+  // mira verso il giocatore, con un po' di tremolio
+  const ang = Math.atan2(uy, ux) + Math.sin(n.tempo * 2 + ia.deriva) * 0.08;
+  const mira = { x: Math.cos(ang), y: Math.sin(ang) };
+
+  // raffiche: spara solo se il giocatore è a tiro
+  const A = CONFIG.armi[n.arma.tipo];
+  const gittata = A.velocita * A.durata * 0.9;
+  let fuoco = false;
+  if (ia.colpi > 0) {
+    fuoco = true;
+  } else {
+    ia.pausa -= dt;
+    if (ia.pausa <= 0 && d < gittata) {
+      ia.colpi = Math.round(caso(T.raffica[0], T.raffica[1]));
+      ia.pausa = caso(T.pausa[0], T.pausa[1]);
+    }
+  }
+  return { dir, mira, fuoco };
+}
+
+function lasciaBottino(mondo, n) {
+  const T = CONFIG.nemici.tipi[n.tipoNemico];
+  const B = CONFIG.bottino;
+  const monete = Math.round(caso(T.soldi[0], T.soldi[1]));
+  for (let i = 0; i < monete; i++) mondo.bottino.push(creaBottino('soldi', n.x, n.y));
+
+  const garantita = B.primaArmaGarantita && mondo.armiLasciate === 0;
+  if (garantita || Math.random() < B.probArma) {
+    const A = CONFIG.armi[n.arma.tipo];
+    mondo.bottino.push(creaBottino('arma', n.x, n.y, { arma: n.arma.tipo, colpi: A.munizioniDrop }));
+    mondo.armiLasciate++;
+  } else if (mondo.giocatore.arma.tipo !== 'fionda' && Math.random() < B.probMunizioni) {
+    mondo.bottino.push(creaBottino('munizioni', n.x, n.y));
+  }
+  if (Math.random() < B.probGranate) mondo.bottino.push(creaBottino('granate', n.x, n.y));
+  if (Math.random() < B.probMine) mondo.bottino.push(creaBottino('mine', n.x, n.y));
+  const g = mondo.giocatore;
+  const ferito = g.vita < g.vitaMax * 0.4;
+  if (Math.random() < (ferito ? B.probStimpackFerito : B.probStimpack)) mondo.bottino.push(creaBottino('stimpack', n.x, n.y));
+}
+
+export function aggiornaNemici(mondo, dt) {
+  // strada verso il giocatore ricalcolata ogni tanto (non serve a ogni tick)
+  mondo.timerPercorso -= dt;
+  if (mondo.timerPercorso <= 0) {
+    mondo.timerPercorso = CONFIG.nemici.aggiornaPercorso;
+    calcolaFlusso(mondo.mappa.griglia, mondo.giocatore.x, mondo.giocatore.y);
+  }
+  for (const n of mondo.nemici) {
+    if (n.morto) {
+      aggiornaScarafaggio(n, dt, FERMO, null, false, mondo);
+      if (!n.bottinoLasciato) {
+        n.bottinoLasciato = true;
+        mondo.uccisi++;
+        lasciaBottino(mondo, n);
+      }
+      continue;
+    }
+    const { dir, mira, fuoco } = decidi(n, mondo, dt);
+    aggiornaScarafaggio(n, dt, dir, mira, fuoco, mondo);
+    if (aggiornaArma(n.arma, n, fuoco, mondo, dt, n.imprecisione)) n.ia.colpi--;
+    n.arma.colpi = Infinity;                   // i rivali non restano mai a secco
+  }
+  // via i cadaveri svaniti
+  mondo.nemici = mondo.nemici.filter((n) => !(n.morto && n.tempoMorte > CONFIG.nemici.durataCadavere));
+}
