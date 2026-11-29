@@ -34,6 +34,20 @@ Nel menu si sceglie tra due modalità top-down (stesso motore, `stato.modalita`)
   - Test: `node` + Edge headless via DevTools Protocol con due schede (host e ospite); `window.__scarafaggi`
     espone lo stato in sola lettura per i test.
 
+- **Percorso** (`'percorso'`, richiesta utente: "percorso 2D stile platformer, niente mira: avanzare, saltare,
+  sparare"): piattaforme di lato, solo da soli per ora (non compare nella lobby co-op). Genere platformer ma
+  tutto ORIGINALE (scarafaggi, cucina in scala insetto: mobili col piano di marmo, mensole, scatole di
+  fiammiferi, zollette di zucchero da colpire di testa, puntine da disegno, briciole d'oro, checkpoint =
+  tappo con bandierina, traguardo = zuccheriera). Rivali: camminatore (casco, pala: lo schiacci saltandoci
+  sopra) e pistolero (alza la pistola prima di sparare). 3 cuori, 3 vite, +1 vita ogni 50 briciole.
+  File: `percorso.js` (logica pura, fisica a piastrelle, coyote time e salto prenotato, salto variabile),
+  `livelli.js` (livelli a SEZIONI di righe di caratteri, legenda in cima al file), `disegnoPercorso.js`
+  (sfondo a parallasse, piastrelle, HUD, pulsanti touch SALTA/SPARA). Parametri in `CONFIG.percorso`.
+  partita.js/render.js passano la mano a questi file quando `modalita === 'percorso'`; main.js ha
+  `comandoPercorso()` (A/D o frecce, Spazio/W salta, J/X/clic spara; touch: joystick + metà destra =
+  SALTA, pulsante SPARA) e il record `profilo.recordPercorso`. Test: `web/dev/percorso.html` (bot che
+  corre, salta e spara; `?t=SECONDI&immortale=1&touch=1&x=..`).
+
 Modalità originarie del progetto:
 1. **Top-down tutti contro tutti** (tempo reale, twin-stick): è il PRIMO prototipo, segue il piano qui sotto.
 2. **A turni stile artiglieria** (genere "Worms-like", ma meccaniche e grafica nostre): terreno 2D di profilo

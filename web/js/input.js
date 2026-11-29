@@ -6,6 +6,7 @@
 const TASTI_GIOCO = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyE', 'KeyM', 'KeyQ', 'KeyP', 'Escape', 'Enter', 'KeyF', 'KeyG',
+  'KeyJ', 'KeyK', 'KeyX',                     // Percorso: sparare
 ]);
 
 export function creaInput(canvas, { alPrimoTocco } = {}) {

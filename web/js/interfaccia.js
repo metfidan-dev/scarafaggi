@@ -15,6 +15,8 @@ import { ELENCO_MAPPE } from './mappa.js';
 const MODALITA = {
   ondate: { nome: 'Ondate', spiega: 'resisti a ondate sempre più toste; negozio tra un\'ondata e l\'altra' },
   tane: { nome: 'Chiudi le tane', spiega: 'chiudi tutte le tane col C4 prima che gli scavatori ne aprano altre; negozio al frigo' },
+  // soloDaSoli: non compare nella lobby del co-op
+  percorso: { nome: 'Percorso', spiega: 'di lato, a piattaforme: corri, salta in testa ai rivali e spara dritto fino alla zuccheriera', soloDaSoli: true },
 };
 
 // ---------- icone ----------
@@ -165,21 +167,29 @@ export function creaInterfaccia(radice, azioni) {
       sceltaModo.append(bottone(m.nome, () => {
         profilo.modalita = id;
         salvaProfilo(profilo);
+        azioni.anteprima?.(profilo.mappa);         // sullo sfondo si vede subito la nuova modalità
         ridisegna();
       }, `chip ${profilo.modalita === id ? 'scelto' : ''}`));
     }
     s.append(sceltaModo, el('p', 'sottotitolo', MODALITA[profilo.modalita].spiega));
+    const percorso = profilo.modalita === 'percorso';
 
-    // scelta dell'ambiente
-    s.append(sceltaAmbiente(profilo.mappa, (id) => {
-      profilo.mappa = id;
-      salvaProfilo(profilo);
-      azioni.anteprima?.(id);
-      ridisegna();
-    }));
+    // scelta dell'ambiente (il Percorso ha i suoi livelli)
+    if (!percorso) {
+      s.append(sceltaAmbiente(profilo.mappa, (id) => {
+        profilo.mappa = id;
+        salvaProfilo(profilo);
+        azioni.anteprima?.(id);
+        ridisegna();
+      }));
+    }
 
     const info = el('div', 'info');
-    if (profilo.modalita === 'tane') {
+    if (percorso) {
+      const r = profilo.recordPercorso;
+      const tempo = r.tempoMigliore ? ` · più veloce ${Math.floor(r.tempoMigliore / 60)}:${String(Math.floor(r.tempoMigliore % 60)).padStart(2, '0')}` : '';
+      info.append(el('div', '', `🏆 Record: ${r.punteggio} punti · arrivi ${r.vittorie}${tempo}`));
+    } else if (profilo.modalita === 'tane') {
       const r = profilo.recordTane;
       const tempo = r.tempoMigliore ? ` · più veloce ${Math.floor(r.tempoMigliore / 60)}:${String(Math.floor(r.tempoMigliore % 60)).padStart(2, '0')}` : '';
       info.append(el('div', '', `🏆 Record: ${r.punteggio} punti · vittorie ${r.vittorie}${tempo}`));
@@ -190,18 +200,20 @@ export function creaInterfaccia(radice, azioni) {
     info.append(el('div', '', `🐷 Salvadanaio: ${profilo.salvadanaio} monete`));
     s.append(info);
 
-    // scelta dell'arma iniziale (tra quelle sbloccate)
-    const scelta = el('div', 'scelta');
-    scelta.append(el('span', 'etichetta', 'Parti con:'));
-    for (const tipo of profilo.armiSbloccate) {
-      const b = bottone(CONFIG.armi[tipo].nome, () => {
-        profilo.armaIniziale = tipo;
-        salvaProfilo(profilo);
-        ridisegna();
-      }, `chip ${profilo.armaIniziale === tipo ? 'scelto' : ''}`);
-      scelta.append(b);
+    // scelta dell'arma iniziale (tra quelle sbloccate; nel Percorso si spara sempre con la fionda)
+    if (!percorso) {
+      const scelta = el('div', 'scelta');
+      scelta.append(el('span', 'etichetta', 'Parti con:'));
+      for (const tipo of profilo.armiSbloccate) {
+        const b = bottone(CONFIG.armi[tipo].nome, () => {
+          profilo.armaIniziale = tipo;
+          salvaProfilo(profilo);
+          ridisegna();
+        }, `chip ${profilo.armaIniziale === tipo ? 'scelto' : ''}`);
+        scelta.append(b);
+      }
+      s.append(scelta);
     }
-    s.append(scelta);
 
     const azioniMenu = el('div', 'azioni');
     azioniMenu.append(
@@ -210,7 +222,9 @@ export function creaInterfaccia(radice, azioni) {
       bottone('⭐ Potenziamenti', () => mostra('potenziamenti')),
       rigaAudio(),
     );
-    s.append(azioniMenu, el('p', 'comandi', 'PC: WASD muovi · mouse mira e spara · Spazio granata · Q mina · F piazza C4 · G detona · E prendi/frigo · P pausa · M audio'));
+    s.append(azioniMenu, el('p', 'comandi', percorso
+      ? 'PC: A/D o frecce corri · Spazio/W salta (tieni premuto per saltare più in alto) · J o clic spara · P pausa · M audio'
+      : 'PC: WASD muovi · mouse mira e spara · Spazio granata · Q mina · F piazza C4 · G detona · E prendi/frigo · P pausa · M audio'));
     return s;
   }
 
@@ -361,6 +375,7 @@ export function creaInterfaccia(radice, azioni) {
       const sceltaModo = el('div', 'scelta');
       sceltaModo.append(el('span', 'etichetta', 'Modalità:'));
       for (const [id, m] of Object.entries(MODALITA)) {
+        if (m.soloDaSoli) continue;
         sceltaModo.append(bottone(m.nome, () => azioni.modalitaCoop(id), `chip ${dati.modalita === id ? 'scelto' : ''}`));
       }
       s.append(sceltaModo, sceltaAmbiente(dati.mappa || 'appartamento', (id) => azioni.mappaCoop(id)));
@@ -380,19 +395,24 @@ export function creaInterfaccia(radice, azioni) {
   // ---- fine partita ----
   function fine(dati) {
     const s = el('div', 'schermata stretta');
+    const titoloVittoria = dati.modalita === 'percorso' ? 'ZUCCHERIERA RAGGIUNTA!' : 'TUTTE LE TANE CHIUSE!';
     s.append(dati.vittoria
-      ? el('h1', '', 'TUTTE LE TANE CHIUSE!')
+      ? el('h1', '', titoloVittoria)
       : el('h1', 'rosso', 'TI HANNO SCHIACCIATO!'));
     if (dati.nuovoRecord) s.append(el('p', 'record', '🏆 NUOVO RECORD!'));
     const t = el('div', 'tabella');
     const righe = [['Punteggio', dati.punteggio]];
-    if (dati.modalita === 'tane') {
+    if (dati.modalita === 'percorso') {
+      righe.push(['Tempo', `${Math.floor(dati.tempo / 60)}:${String(Math.floor(dati.tempo % 60)).padStart(2, '0')}`]);
+      righe.push(['Vite rimaste', dati.vite]);
+    } else if (dati.modalita === 'tane') {
       righe.push(['Tempo', `${Math.floor(dati.tempo / 60)}:${String(Math.floor(dati.tempo % 60)).padStart(2, '0')}`]);
       righe.push(['Tane ancora aperte', dati.taneAperte]);
     } else {
       righe.push(['Ondata', dati.ondata]);
     }
-    righe.push(['Rivali fatti fuori', dati.uccisi], ['Monete raccolte', dati.soldiRaccolti], ['Nel salvadanaio', `+${dati.salvato}`]);
+    righe.push(['Rivali fatti fuori', dati.uccisi],
+      [dati.modalita === 'percorso' ? "Briciole d'oro" : 'Monete raccolte', dati.soldiRaccolti], ['Nel salvadanaio', `+${dati.salvato}`]);
     for (const [k, v] of righe) {
       t.append(el('span', '', k), el('strong', '', String(v)));
     }

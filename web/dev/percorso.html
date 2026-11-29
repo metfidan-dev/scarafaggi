@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Prova Percorso (sviluppo)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; }
+  #gioco { display: block; width: 100%; height: 100%; }
+  pre { position: fixed; left: 0; bottom: 0; margin: 0; max-height: 40%; overflow: auto; color: #9f9; font: 11px monospace; background: rgba(0,0,0,.6); }
+</style>
+</head>
+<body>
+<canvas id="gioco"></canvas>
+<pre id="log"></pre>
+<script type="module">
+// STRUMENTO DI SVILUPPO: partita accelerata della modalità Percorso con un bot che corre a destra,
+// salta muri/buchi/puntine/rivali e spara. ?t=SECONDI (si ferma lì per la foto) &immortale=1 &x=..
+import { CONFIG } from '../js/config.js';
+import { creaSchermo } from '../js/schermo.js';
+import { creaInput } from '../js/input.js';
+import { creaJoystick } from '../js/joystick.js';
+import { nuovaPartita, aggiornaPartita } from '../js/partita.js';
+import { aggiornaCamera } from '../js/camera.js';
+import { disegnaScena } from '../js/render.js';
+import { tile, solido } from '../js/percorso.js';
+
+const log = [];
+const scrivi = (t) => log.push(t);
+window.addEventListener('error', (e) => scrivi('ERRORE: ' + e.message));
+let schermo, stato, input, j1, j2;
+try {
+  const q = new URLSearchParams(location.search);
+  const durata = +(q.get('t') || 120);
+  const immortale = q.get('immortale') === '1';
+  schermo = creaSchermo(document.getElementById('gioco'));
+  input = creaInput(schermo.canvas);
+  if (q.get('touch')) input.ultimoTipo = 'touch';
+  j1 = creaJoystick({ zona: () => true });
+  j2 = creaJoystick({ zona: () => false });
+  stato = nuovaPartita({ mosso: !q.get('touch'), sparato: !q.get('touch') }, null, 'percorso');
+  const m = stato.mondo;
+  const g = m.giocatore;
+  if (q.get('x')) { g.x = +q.get('x'); stato.ripartenza.x = g.x; }
+  const T = CONFIG.percorso.piastrella;
+  const dt = 1 / 60;
+  let tienSalto = 0, vitePrima = g.vite, scritte = new Set(), uccisiPrima = 0;
+  for (let i = 0; i < durata * 60 && !stato.finita; i++) {
+    // --- bot ---
+    const mappa = m.mappa;
+    const c = Math.floor(g.x / T), rPiedi = Math.floor((g.y - 4) / T), rSotto = Math.floor((g.y + 4) / T);
+    const davanti = Math.floor((g.x + g.mezza + 20) / T);
+    let salta = false;
+    if (g.terra) {
+      const muro = solido(mappa, davanti, rPiedi) || solido(mappa, davanti, rPiedi - 1);
+      const buco = [1, 2].some((k) => !solido(mappa, c + k, rSotto) && tile(mappa, c + k, rSotto) !== '=')
+        && !solido(mappa, c + 1, rSotto);
+      const puntine = [1, 2].some((k) => tile(mappa, c + k, rPiedi) === '^');
+      const rivale = m.nemici.find((n) => !n.morto && n.x > g.x && n.x - g.x < 150 && Math.abs(n.y - g.y) < 60);
+      if (muro || buco || puntine || rivale) { salta = true; tienSalto = 0.35; }
+    }
+    if (tienSalto > 0) { salta = true; tienSalto -= dt; }
+    const bersaglio = m.nemici.find((n) => !n.morto && n.x > g.x && n.x - g.x < 450 && Math.abs(n.y - g.y) < 90);
+    const cmd = { x: 1, salta, spara: !!bersaglio };
+    aggiornaPartita(stato, cmd, dt);
+    if (immortale) g.cuori = Math.max(g.cuori, 1);
+    // --- log ---
+    for (const t of m.testi) {
+      if (scritte.has(t)) continue;
+      scritte.add(t);
+      scrivi(`${stato.tempo.toFixed(1)}s "${t.testo}" (x=${Math.round(g.x)})`);
+    }
+    if (g.vite !== vitePrima) { scrivi(`${stato.tempo.toFixed(1)}s VITE ${vitePrima} -> ${g.vite}`); vitePrima = g.vite; }
+    aggiornaCamera(stato.camera, g, schermo, dt, m.mappa);
+  }
+  scrivi(`fine: tempo ${stato.tempo.toFixed(1)}s, vittoria ${stato.vittoria}, finita ${stato.finita}, x ${Math.round(g.x)}/${m.mappa.larghezza}, ` +
+    `briciole ${g.briciole}, uccisi ${m.uccisi}, vite ${g.vite}, cuori ${g.cuori}, punteggio ${stato.punteggio}`);
+} catch (e) {
+  scrivi('ECCEZIONE: ' + e.message + '\n' + e.stack);
+}
+const ridisegna = () => {
+  try {
+    stato.camera.scossa = 0;
+    aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
+    disegnaScena(schermo, stato, input, j1, j2, { fps: 60, ticks: 60 });
+  } catch (e) { scrivi('ECCEZIONE disegno: ' + e.message + '\n' + e.stack); }
+};
+ridisegna();
+document.getElementById('log').textContent = log.join('\n');
+// negli screenshot headless il canvas esce nero: lo si copia in un'immagine
+setTimeout(() => {
+  ridisegna();
+  const img = new Image();
+  img.src = schermo.canvas.toDataURL();
+  img.style.cssText = `position:fixed;left:0;top:0;width:${schermo.larghezza}px;height:${schermo.altezza}px;z-index:5`;
+  document.body.appendChild(img);
+}, 300);
+</script>
+</body>
+</html>

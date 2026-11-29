@@ -40,6 +40,7 @@ import { impostaAscoltatore, suono } from './audio.js';
 import { fumo } from './splatter.js';
 import { aggiornaFeste } from './festa.js';
 import { creaNpc, aggiornaNpc } from './npc.js';
+import { nuovoPercorso, aggiornaPercorso } from './percorso.js';
 
 const FERMO = { x: 0, y: 0 };
 const COMANDO_VUOTO = { dir: FERMO, mira: null, fuoco: false };
@@ -73,6 +74,8 @@ export function creaGiocatore(mappa, modalita, info, indice) {
 // profilo: dati permanenti (potenziamenti) del giocatore di questo schermo.
 // giocatori (co-op): [{ id, nome, profilo }]; senza = partita da soli.
 export function nuovaPartita(aiuti = { mosso: true, sparato: true }, profilo = null, modalita = 'ondate', giocatori = null, mappaId = 'appartamento') {
+  // la modalità Percorso (piattaforme 2D) ha una partita tutta sua: percorso.js
+  if (modalita === 'percorso') return nuovoPercorso(aiuti, profilo, 0);
   const mappa = creaMappa(mappaId);
   const infos = giocatori || [{ id: 0, nome: 'Tu', profilo }];
   const lista = infos.map((info, i) => creaGiocatore(mappa, modalita, info, i));
@@ -247,6 +250,7 @@ function aggiornaGiocatore(stato, g, cmd, dt) {
 }
 
 export function aggiornaPartita(stato, comandi, dt) {
+  if (stato.modalita === 'percorso') return aggiornaPercorso(stato, comandi, dt);
   stato.tempo += dt;
   const mondo = stato.mondo;
   const io = mondo.giocatore;

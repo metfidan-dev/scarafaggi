@@ -46,6 +46,36 @@ export const CONFIG = {
     rigenera: { dopo: 5, ogni: 1.5, finoA: 0.6 },
   },
 
+  // Modalità "Percorso": piattaforme 2D di lato (percorso.js, livelli.js, disegnoPercorso.js)
+  percorso: {
+    piastrella: 64,            // pixel di mondo per carattere del livello
+    latoCortoVisibile: 640,    // zoom: si vede più mondo che nelle altre modalità
+    anticipo: 110,             // la camera guarda un po' avanti, dove stai correndo
+    gravita: 2600,
+    saltoVelocita: 1050,       // salto pieno: circa 3 piastrelle e mezzo
+    taglioSalto: 0.45,         // se molli il salto mentre sali, sali meno (salto corto)
+    coyote: 0.1,               // secondi in cui puoi ancora saltare dopo essere uscito dal bordo
+    bufferSalto: 0.12,         // salto premuto poco prima di toccare terra: vale lo stesso
+    cadutaMax: 1300,
+    corsa: 320,                // velocità massima in orizzontale
+    accelTerra: 2600,
+    accelAria: 1700,
+    frenata: 3200,             // quanto in fretta si ferma a terra quando molli
+    ingombro: { mezzaLarghezza: 15, altezza: 92 },
+    cuori: 3,                  // colpi che puoi prendere prima di perdere una vita
+    cuoriMax: 5,
+    vite: 3,
+    bricioleVita: 50,          // ogni tot briciole d'oro: una vita in più
+    invulnerabile: 1.4,        // secondi di lampeggio dopo un colpo (non ti fanno male)
+    rimbalzoSchiaccia: 680,    // rimbalzo quando salti in testa a un rivale (di più se tieni il salto)
+    sparo: { cadenza: 0.26, velocita: 760, durata: 0.6, danno: 1 },
+    rivali: {
+      camminatore: { vita: 2, velocita: 85 },
+      pistolero: { vita: 3, pausa: [1.9, 2.8], portata: 560, altezza: 110, velocitaColpo: 430, avviso: 0.45 },
+    },
+    punti: { briciola: 10, rivale: 50, schiacciato: 80, traguardo: 1000, tempoBonus: 15, vitaRimasta: 300 },
+  },
+
   // Curva d'ingresso: le prime ondate (o i primi livelli delle tane) sono più facili, poi la difficoltà
   // sale fino a quella piena all'ondata/livello 1 + rampa. Valori = come sono all'INIZIO
   // (moltiplicatori su danno, imprecisione e pausa tra le raffiche dei rivali; quantità di rivali).

@@ -125,7 +125,15 @@ function finePartita() {
   profilo.salvadanaio += salvato;
   profilo.partite++;
   let nuovoRecord;
-  if (stato.modalita === 'tane') {
+  if (stato.modalita === 'percorso') {
+    const r = profilo.recordPercorso;
+    nuovoRecord = stato.punteggio > r.punteggio;
+    r.punteggio = Math.max(r.punteggio, stato.punteggio);
+    if (stato.vittoria) {
+      r.vittorie++;
+      if (!r.tempoMigliore || stato.tempo < r.tempoMigliore) r.tempoMigliore = Math.round(stato.tempo);
+    }
+  } else if (stato.modalita === 'tane') {
     const r = profilo.recordTane;
     nuovoRecord = stato.punteggio > r.punteggio;
     r.punteggio = Math.max(r.punteggio, stato.punteggio);
@@ -145,7 +153,9 @@ function finePartita() {
   ui.mostra('fine', {
     modalita: stato.modalita, vittoria: stato.vittoria, coop: ruolo !== 'solo', host: ruolo === 'host',
     punteggio: stato.punteggio, ondata: stato.ondate.numero, uccisi: stato.mondo.uccisi,
-    tempo: stato.tane?.tempo || 0, taneAperte: stato.mondo.tane.filter((t) => t.aperta).length,
+    tempo: stato.modalita === 'percorso' ? stato.tempo : stato.tane?.tempo || 0,
+    taneAperte: stato.mondo.tane.filter((t) => t.aperta).length,
+    vite: io.vite, briciole: io.briciole,
     soldiRaccolti: io.soldiRaccolti, salvato, nuovoRecord,
   });
 }
@@ -244,7 +254,9 @@ function avviaVista(d) {
 function gestisciMessaggio(m) {
   if (m.t === 'creata') {
     ruolo = 'host';
-    lobby = { codice: m.codice, mioId: 0, modalita: profilo.modalita, mappa: profilo.mappa, giocatori: [{ id: 0, nome: profilo.nome || 'Host', profilo: datiProfilo() }] };
+    // il Percorso per ora è solo da soli: nel co-op si parte dalle Ondate
+    const modoCoop = profilo.modalita === 'percorso' ? 'ondate' : profilo.modalita;
+    lobby = { codice: m.codice, mioId: 0, modalita: modoCoop, mappa: profilo.mappa, giocatori: [{ id: 0, nome: profilo.nome || 'Host', profilo: datiProfilo() }] };
     mostraLobby();
   } else if (m.t === 'entrato') {
     ruolo = 'ospite';
@@ -312,11 +324,25 @@ const toccoInterfaccia = {
   },
 };
 
+// Percorso: pulsanti da TENERE premuti (salto più alto, fuoco continuo). Metà destra dello schermo:
+// sul pulsante SPARA si spara, in tutto il resto si salta (bersaglio grande, si sbaglia poco).
+const tenuti = new Map();                  // id del dito -> 'salta' | 'spara'
+const pulsantiTenuti = {
+  giu: (t) => {
+    if (modalita !== 'gioco' || stato.modalita !== 'percorso' || t.tipo === 'mouse') return false;
+    if (t.x < schermo.larghezza * CONFIG.joystick.zonaLarghezza) return false;
+    const spara = (stato.pulsantiTenuti || []).find((b) => b.id === 'spara' && Math.hypot(t.x - b.x, t.y - b.y) < b.r + 14);
+    tenuti.set(t.id, spara ? 'spara' : 'salta');
+    return true;
+  },
+  su: (t) => { tenuti.delete(t.id); },
+};
+
 // Due joystick touch: metà sinistra = movimento, metà destra = mira e fuoco
 const meta = (x) => x < schermo.larghezza * CONFIG.joystick.zonaLarghezza;
 const joystick = creaJoystick({ zona: (x) => meta(x) });
-const joyMira = creaJoystick({ zona: (x) => !meta(x) });
-input.ascoltatori.push(toccoInterfaccia, joystick, joyMira);
+const joyMira = creaJoystick({ zona: (x) => !meta(x) && stato.modalita !== 'percorso' });
+input.ascoltatori.push(toccoInterfaccia, pulsantiTenuti, joystick, joyMira);
 
 let ultimaMira = { x: 1, y: 0 };          // per lanciare la granata col pulsante anche senza mirare
 
@@ -352,7 +378,25 @@ function puntoGranata(daTastiera) {
 const COMANDO_VUOTO = { dir: { x: 0, y: 0 }, mira: null, fuoco: false };
 
 // Il comando di chi gioca su questo schermo (vuoto se c'è un menu aperto)
+// Percorso: solo avanti/indietro, salto e sparo (niente mira)
+function comandoPercorso() {
+  if (modalita !== 'gioco') return { x: 0, salta: false, spara: false };
+  const k = input.tasti;
+  let x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+  if (joystick.attivo) {
+    const jx = joystick.vettore.x;
+    x = Math.abs(jx) < 0.2 ? 0 : Math.sign(jx) * Math.min(1, Math.abs(jx) * 1.5);
+  }
+  const dita = new Set(tenuti.values());
+  return {
+    x,
+    salta: k.has('Space') || k.has('KeyW') || k.has('ArrowUp') || k.has('KeyK') || dita.has('salta'),
+    spara: k.has('KeyJ') || k.has('KeyX') || (input.mouse.premuto && input.ultimoTipo !== 'touch') || dita.has('spara'),
+  };
+}
+
 function comandoLocale(tasti) {
+  if (stato.modalita === 'percorso') return comandoPercorso();
   if (modalita !== 'gioco') return COMANDO_VUOTO;
   const dir = joystick.attivo ? joystick.vettore : input.direzioneTastiera();
   if (dir.x || dir.y) aiuti.mosso = true;

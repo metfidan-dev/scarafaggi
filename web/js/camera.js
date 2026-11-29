@@ -12,13 +12,16 @@ export function creaCamera() {
 
 export function aggiornaCamera(cam, bersaglio, schermo, dt, mappa) {
   const C = CONFIG.camera;
-  cam.zoom = Math.min(C.zoomMax, Math.min(schermo.larghezza, schermo.altezza) / C.latoCortoVisibile);
+  // una mappa può chiedere uno zoom suo (es. il Percorso vede più lontano) e un anticipo in avanti
+  const lato = mappa.latoCortoVisibile || C.latoCortoVisibile;
+  cam.zoom = Math.min(C.zoomMax, Math.min(schermo.larghezza, schermo.altezza) / lato);
   // dimensioni visibili in pixel di MONDO
   const W = schermo.larghezza / cam.zoom;
   const H = schermo.altezza / cam.zoom;
   const margine = 30;
+  const anticipo = mappa.anticipo ? (bersaglio.verso || 1) * mappa.anticipo : 0;
   // si inquadra il busto, non i piedi
-  const tx = limita(bersaglio.x - W / 2, -margine, mappa.larghezza + margine - W);
+  const tx = limita(bersaglio.x + anticipo - W / 2, -margine, mappa.larghezza + margine - W);
   const ty = limita(bersaglio.y - 60 - H / 2, -CONFIG.mappa.altezzaMuri - margine, mappa.altezza + margine - H);
   if (!cam.pronta) {
     cam.x = tx;

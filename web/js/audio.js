@@ -255,6 +255,9 @@ const RICETTE = {
   pala: (d, t) => [soffio(d, t, 'bandpass', 1400, 600, 0.12, 0.4, 2)],
   lululu: (d, t) => trillo(d, t),
   duktur: (d, t) => frase(d, t, 'duktur'),
+  // Percorso: salto (una molla che si allunga) e zolletta colpita di testa
+  salto: (d, t) => [tono(d, t, 'triangle', 260, 620, 0.13, 0.16), soffio(d, t, 'highpass', 2000, 3000, 0.05, 0.08)],
+  blocco: (d, t) => [tono(d, t, 'square', 220, 140, 0.08, 0.12), tono(d, t + 0.05, 'sine', 1400, 1900, 0.12, 0.12)],
   // fischio da galante "fiu-fiuuu" (il marpione)
   fischio: (d, t) => [
     tono(d, t, 'sine', 1300, 2500, 0.16, 0.16),
