@@ -1,4 +1,8 @@
-# Progetto: Videogioco demenziale con scarafaggi (mobile)
+# Progetto: Lülü Bugs, videogioco demenziale con scarafaggi (mobile)
+
+Nome del gioco (DECISO con l'utente il 2026-12-05): **Lülü Bugs** (prima "Scarafaggi"). Cambiato solo dove
+lo vede il giocatore (titolo, menu, inviti, graffito); cartella, repository, codice, chiavi di salvataggio
+(`scarafaggi.*`) e server `scarafaggi-coop` restano col vecchio nome per non rompere link e salvataggi.
 
 ## Idea
 Gioco comico e splatter in stile cartoon, giocabile da mobile (touch).

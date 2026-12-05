@@ -1,8 +1,8 @@
-project: Scarafaggi
+project: Lülü Bugs
 services:
   - id: gioco
-    name: Scarafaggi
-    description: Gioco demenziale con scarafaggi per telefono (HTML5 Canvas), da soli o in co-op
+    name: Lülü Bugs
+    description: Lülü Bugs, gioco demenziale con scarafaggi per telefono (HTML5 Canvas), da soli o in co-op
     command: py -3 server.py
     cwd: .
     env:
@@ -14,7 +14,7 @@ services:
     max_restarts: 5
     note: Dal telefono usare l'indirizzo IP del PC (stampato all'avvio) sulla stessa Wi-Fi. Prima volta lanciare consenti_firewall.ps1 (amministratore), altrimenti il telefono non raggiunge il PC.
   - id: coop
-    name: Scarafaggi co-op (server locale)
+    name: Lülü Bugs co-op (server locale)
     description: Server di collegamento del co-op per provare in casa (online c'è quello su Render)
     command: node server.js
     cwd: server-coop

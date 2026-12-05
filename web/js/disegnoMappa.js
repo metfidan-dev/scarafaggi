@@ -1301,7 +1301,7 @@ const DECORI_MURO = {
     c.textAlign = 'center';
     c.lineWidth = 3;
     c.strokeStyle = 'rgba(20, 20, 20, 0.7)';
-    const testo = variante(['SCARAFAGGI CREW', 'W LE BRICIOLE', 'ZONA ANTENNE'], rnd);
+    const testo = variante(['LÜLÜ CREW', 'W LE BRICIOLE', 'ZONA ANTENNE'], rnd);
     c.strokeText(testo, 0, 0);
     c.fillStyle = variante(['#ff5fa2', '#4fd1ff', '#ffd23f'], rnd);
     c.fillText(testo, 0, 0);

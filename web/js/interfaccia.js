@@ -158,7 +158,7 @@ export function creaInterfaccia(radice, azioni) {
     const { c, ctx } = tela(120, 150);
     disegnaScarafaggioIcona(ctx, 60, 142, 0.95, { maglia: 'canottiera' }, profilo.armaIniziale);
     c.className = 'eroe';
-    s.append(c, el('h1', '', 'SCARAFAGGI'), el('p', 'sottotitolo', 'tutti contro tutti nell\'appartamento'));
+    s.append(c, el('h1', '', 'LÜLÜ BUGS'), el('p', 'sottotitolo', 'scarafaggi armati, tutti contro tutti'));
 
     // scelta della modalità
     const sceltaModo = el('div', 'scelta');
@@ -350,9 +350,9 @@ export function creaInterfaccia(radice, azioni) {
     const link = `${location.origin}${location.pathname}?stanza=${dati.codice}`;
     const condividi = el('div', 'azioni');
     condividi.append(bottone('📤 Invita', async () => {
-      const testo = `Vieni a schiacciare rivali con me su Scarafaggi! Codice ${dati.codice}`;
+      const testo = `Vieni a schiacciare rivali con me su Lülü Bugs! Codice ${dati.codice}`;
       if (navigator.share) {
-        try { await navigator.share({ title: 'Scarafaggi', text: testo, url: link }); } catch { /* annullato */ }
+        try { await navigator.share({ title: 'Lülü Bugs', text: testo, url: link }); } catch { /* annullato */ }
       } else {
         try { await navigator.clipboard.writeText(link); alert('Link copiato! Incollalo su WhatsApp.'); } catch { prompt('Copia questo link:', link); }
       }
