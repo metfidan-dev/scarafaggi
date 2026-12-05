@@ -75,9 +75,15 @@ export function creaInput(canvas, { alPrimoTocco } = {}) {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('gesturestart', (e) => e.preventDefault());
 
-  // Tastiera (e.code = posizione fisica del tasto, indipendente dal layout)
+  // Tastiera (e.code = posizione fisica del tasto, indipendente dal layout).
+  // Mentre si scrive in un campo (nome, codice della partita) i tasti sono del campo, non del gioco:
+  // altrimenti lettere come W, A, S, D, M, P e lo spazio non si possono scrivere.
+  const staScrivendo = (e) => {
+    const el = e.target;
+    return el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+  };
   window.addEventListener('keydown', (e) => {
-    if (!TASTI_GIOCO.has(e.code)) return;
+    if (!TASTI_GIOCO.has(e.code) || staScrivendo(e)) return;
     e.preventDefault();
     input.tasti.add(e.code);
     if (!e.repeat) input.appenaPremuti.add(e.code);
