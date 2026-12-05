@@ -227,7 +227,8 @@ const EN = {
   'mira e spara': 'aim & shoot',
   'corri': 'run',
   'WASD o frecce per muoverti': 'WASD or arrows to move',
-  'mouse per mirare · tasto sinistro per sparare · Spazio granata · Q mina': 'mouse to aim · left button to shoot · Space grenade · Q mine',
+  'mouse per mirare · tasto sinistro spara · tasto destro corpo a corpo · Spazio granata · Q mina':
+    'mouse to aim · left button shoots · right button melee · Space grenade · Q mine',
   'SALTA': 'JUMP',
   'SPARA': 'SHOOT',
   'A/D o frecce: corri · Spazio/W: salta (tieni premuto per saltare più in alto) · J o clic: spara':
@@ -321,6 +322,7 @@ const EN = {
   'Tenete il resto!': 'Keep the change!',
   'Moneta rubata!': 'Coin stolen!',
   'COMBO x{n}!': 'COMBO x{n}!',
+  'COMBO x{n}': 'COMBO x{n}',
   // il boss (boss.js)
   'Sergente Sorcio': 'Sergeant Squeaks',
   'ARRIVA IL SERGENTE SORCIO!': 'SERGEANT SQUEAKS IS COMING!',
@@ -335,6 +337,17 @@ const EN = {
   '...chi ha messo qui il muro?': '...who put this wall here?',
   'SBADABAM!': 'KA-BLAM!',
   'BOSS SCONFITTO!': 'BOSS DEFEATED!',
+  // armi corpo a corpo (mischia.js)
+  'Mazza chiodata': 'Spiked club',
+  'Spada': 'Sword',
+  'Spada laser': 'Laser sword',
+  '[tasto destro]': '[right button]',
+  'corpo a corpo: {n} di danno': 'melee: {n} damage',
+  'corpo a corpo: {n} di danno, para i colpi': 'melee: {n} damage, blocks shots',
+  "ce l'hai già": 'you already have it',
+  'hai già di meglio': 'you already have better',
+  'TAGLIATO IN DUE!': 'SLICED IN HALF!',
+  'PARATO!': 'BLOCKED!',
 };
 
 // Uguali in tutte le lingue (nomi propri, tormentoni): non sono "traduzioni mancanti"

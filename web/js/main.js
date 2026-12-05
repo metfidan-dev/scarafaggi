@@ -352,7 +352,7 @@ function gestisciMessaggio(m) {
 // ---------- input ----------
 
 // Richieste "una tantum" arrivate dai tocchi, consumate al prossimo tick
-const richieste = { scambia: false, granata: false, mina: false, c4: false, detona: false };
+const richieste = { scambia: false, granata: false, mina: false, c4: false, detona: false, mischia: false };
 
 // Pulsanti dell'HUD (pausa, granata, mina, audio, prendi): hanno la precedenza sui joystick
 const toccoInterfaccia = {
@@ -462,6 +462,8 @@ function comandoLocale(tasti) {
     mina: tasti.has('KeyQ') || richieste.mina,
     c4: tasti.has('KeyF') || richieste.c4,
     detona: tasti.has('KeyG') || richieste.detona,
+    // corpo a corpo: tasto destro o R tenuti = un fendente dopo l'altro; sul telefono il pulsante
+    mischia: (input.mouse.destro && input.ultimoTipo !== 'touch') || input.tasti.has('KeyR') || richieste.mischia,
   };
   for (const k of Object.keys(richieste)) richieste[k] = false;
   return cmd;
@@ -552,7 +554,7 @@ function aggiornaHostOSolo(dt, cmd) {
 function aggiornaOspite(dt, cmd) {
   aggiornaVista(stato, dt, cmd);
   // le azioni una tantum si accumulano fino al prossimo invio
-  for (const k of ['granata', 'mina', 'c4', 'detona', 'scambia']) if (cmd[k]) ospite.azioni[k] = cmd[k];
+  for (const k of ['granata', 'mina', 'c4', 'detona', 'scambia', 'mischia']) if (cmd[k]) ospite.azioni[k] = cmd[k];
   ospite.timerInput += dt;
   if (ospite.timerInput >= 1 / CONFIG.coop.inputAlSecondo && rete) {
     ospite.timerInput = 0;

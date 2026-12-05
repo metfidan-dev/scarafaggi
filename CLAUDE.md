@@ -206,6 +206,9 @@ Modalità originarie del progetto:
 - `web/js/antipatici.js` — nemici speciali (antipatici dagli shorts + mosche e formiche): mosse, battute, comparse.
 - `web/js/disegnoInsetti.js` — disegno di mosche (volano, ombra a terra) e formiche.
 - `web/js/boss.js` / `web/js/disegnoTopo.js` — il boss Sergente Sorcio: arrivo, attacchi, disegno.
+- `web/js/mischia.js` / `web/js/disegnoMischia.js` — armi corpo a corpo (mazza chiodata, spada, spada laser).
+- Prove: `dev/simulazione.html?mischia=laser` (il bot usa il corpo a corpo), `&ferma=taglio|fendente`, `&zoom=2.5`;
+  `dev/galleria.html?tagli=1` (rivali tagliati in due a istanti diversi).
 - `web/js/ondate.js` — pausa → combattimento → ondata superata; tane lontane e fuori dalla tua vista.
 - `web/js/bottino.js` — monete, armi, munizioni, granate a terra; raccolta e scambio arma.
 - `web/js/combattimento.js` — danni (con splatter e suoni), morte, separazione tra personaggi.
@@ -263,7 +266,7 @@ Muri: rettangoli a terra; si disegnano con la cima spostata in su di `CONFIG.map
 
 ## Controlli PC (per provare velocemente, deciso con l'utente)
 - WASD / frecce: movimento. Mouse: mira, tasto sinistro tenuto: fuoco. E: prendi l'arma a terra.
-  Spazio: granata verso il mouse. Q: mina. P/Esc: pausa. M: audio sì/no. Invio: rigioca dalla fine partita.
+  Spazio: granata verso il mouse. Q: mina. Tasto destro (o R): arma corpo a corpo. P/Esc: pausa. M: audio sì/no. Invio: rigioca dalla fine partita.
 - Il mouse NON attiva i joystick virtuali; lo schermo intero automatico scatta solo al primo tocco touch.
 
 ## Meccaniche principali
@@ -285,6 +288,16 @@ Muri: rettangoli a terra; si disegnano con la cima spostata in su di `CONFIG.map
 - **Soldi (DECISO: "entrambi"):** negozio TRA LE ONDATE con i soldi della partita (stimpack, giubbotto,
   munizioni, granate, mine, armi, aiutante); in più metà dei soldi raccolti va nel SALVADANAIO permanente,
   che nel menu iniziale si spende in potenziamenti (vita, giubbotto/granate/mine di partenza, armi iniziali).
+- **Armi corpo a corpo (FATTO 2026-12-05, richiesta utente: "mazza chiodata, spada, spada laser col tasto destro;
+  chi muore per l'arma corpo a corpo viene diviso in due"):** `web/js/mischia.js` (fendente: colpisce i rivali dentro
+  portata e arco davanti, `CONFIG.mischia`), disegno in `disegnoMischia.js` (la spada laser ha per impugnatura una
+  pila stilo, lama fucsia: niente look da film) e `bracciaMischia` in disegnoScarafaggio.js. Tutti partono con la
+  MAZZA CHIODATA (botta + stordimento); SPADA e SPADA LASER (para/distrugge i colpi dei rivali) si comprano al
+  negozio (`CONFIG.negozio.mischia`) e restano per la partita (`g.mischia`). Comandi: tasto destro tenuto o R (PC),
+  pulsante tondo sopra la granata (telefono; nelle tane più su, sopra C4/detonatore). Chi muore per un fendente:
+  `colpisci(..., { taglio })` → `c.tagliato` → render.js `disegnaTagliato` lo disegna in due metà (quella sopra
+  scivola lungo il taglio e cade, succo sulla sezione); vale anche per insetti e boss, non per i giocatori.
+  Co-op: comando `ms`, righe G con tipo/fendente/angolo/lato, bit 32/64 = tagliato.
 - **Mine, stimpack, giubbotto (richiesta utente):** mine piazzabili che scoppiano sotto i rivali (anche a catena);
   stimpack lasciati dai rivali (più spesso se sei ferito); il giubbotto assorbe i danni prima della vita.
 - **Rivali sempre più tosti:** più vita e mira migliore a ogni ondata; dall'ondata 4 alcuni hanno il giubbotto.

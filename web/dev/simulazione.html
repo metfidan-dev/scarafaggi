@@ -35,6 +35,7 @@ const bot = { campo: null, meta: null, timer: 0, fase: 'vai', piazzataIn: null, 
 try {
   const q = new URLSearchParams(location.search);
   const durata = +(q.get('t') || 40);
+  if (q.get('zoom')) { CONFIG.camera.zoomMax = 4; CONFIG.camera.latoCortoVisibile = 460 / +q.get('zoom'); }   // per le foto da vicino
   const immortale = q.get('immortale') === '1';
   schermo = creaSchermo(document.getElementById('gioco'));
   input = creaInput(schermo.canvas);
@@ -145,7 +146,20 @@ try {
     const taneAperteprima = m.tane.filter((t) => t.aperta).length;
     const espPrima = m.esplosioni.length;
     const mina = !!(vicini.length && i % 240 === 0);
-    const comandi = { [g.id]: { dir, mira, fuoco, scambia, granata, mina, c4, detona } };
+    // mischia=mazza|spada|laser: con quell'arma corpo a corpo, il bot la usa sui rivali vicini (e ci va incontro)
+    let mischia = false;
+    if (q.get('mischia')) {
+      g.mischia = q.get('mischia');
+      const v = vicini.find((n) => Math.hypot(n.x - g.x, n.y - g.y) < CONFIG.mischia[g.mischia].portata + 10);
+      if (v) { mischia = true; mira = { x: (v.x - g.x) / Math.hypot(v.x - g.x, v.y - g.y), y: (v.y - g.y) / Math.hypot(v.x - g.x, v.y - g.y) }; }
+      else if (vicini.length && !q.get('fermo')) {
+        const n = vicini[0];
+        const d = Math.hypot(n.x - g.x, n.y - g.y) || 1;
+        dir = { x: (n.x - g.x) / d, y: (n.y - g.y) / d };
+      }
+      fuoco = false;
+    }
+    const comandi = { [g.id]: { dir, mira, fuoco, scambia, granata, mina, c4, detona, mischia } };
     for (const altro of m.giocatori) {
       if (altro === g) continue;
       // gli altri: vanno verso il primo e sparano al rivale visibile più vicino
@@ -211,6 +225,9 @@ try {
       if (!/^[+]\d|COMBO|colpi|granat|mine|Munizioni/.test(t.testo)) scrivi(`${stato.tempo.toFixed(1)}s "${t.testo}"`);
     }
     if (q.get('ferma') === 'borsettata' && m.biancoNero > 0 && m.biancoNero < 0.75) break;
+    const tagliato = m.nemici.find((n) => n.tagliato !== undefined && n.tempoMorte > +(q.get('dopo') || 0.3));
+    if (q.get('ferma') === 'taglio' && tagliato) { bot.segui = tagliato; break; }
+    if (q.get('ferma') === 'fendente' && g.colpoMischia > 0 && g.colpoMischia < CONFIG.mischia[g.mischia].durata * 0.5) break;
     const stordito = m.nemici.find((n) => !n.morto && n.stordito > 0 && n.stordito < CONFIG.stordimento.durata - 0.3);
     if (q.get('ferma') === 'stordito' && stordito) { bot.segui = stordito; break; }
   }

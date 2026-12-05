@@ -211,7 +211,7 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
     if (!touch) {
       const righe = [];
       if (!aiuti.mosso) righe.push('WASD o frecce per muoverti');
-      if (!aiuti.sparato) righe.push('mouse per mirare · tasto sinistro per sparare · Spazio granata · Q mina');
+      if (!aiuti.sparato) righe.push('mouse per mirare · tasto sinistro spara · tasto destro corpo a corpo · Spazio granata · Q mina');
       righe.forEach((r, i) => suggerimento(ctx, W, H - (righe.length - 1 - i) * 44, r));
     }
   }
@@ -224,11 +224,67 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
   if (CONFIG.debug.mostraFps) disegnaDebug(ctx, H, schermo, stat, input);
 }
 
-// Rivali di ogni tipo: scarafaggi, insetti, il boss
-function disegnaNemico(ctx, n) {
+// Rivali di ogni tipo: scarafaggi, insetti, il boss (tagliati in due se un fendente li ha finiti)
+export function disegnaNemico(ctx, n) {
+  if (n.morto && n.tagliato !== undefined) return disegnaTagliato(ctx, n);
+  disegnaSoloNemico(ctx, n);
+}
+
+function disegnaSoloNemico(ctx, n) {
   if (n.boss) disegnaTopo(ctx, n);
   else if (n.insetto) disegnaInsetto(ctx, n);
   else disegnaScarafaggio(ctx, n);
+}
+
+// Diviso in due da un colpo corpo a corpo: il personaggio "congelato" in piedi, tagliato lungo una linea
+// inclinata all'altezza della pancia; la metà di sopra scivola lungo il taglio e cade a terra, quella di
+// sotto si inclina e si affloscia. Sul taglio, il succo giallo-verde. Poi svanisce come gli altri cadaveri.
+function disegnaTagliato(ctx, n) {
+  const t = Math.min(1, n.tempoMorte * 2.6);
+  const fine = CONFIG.nemici.durataCadavere;
+  const alfa = 1 - Math.min(1, Math.max(0, (n.tempoMorte - (fine - 0.6)) / 0.6));
+  if (alfa <= 0) return;
+  const intero = { ...n, morto: false, lampo: 0, stordito: 0, festa: 0, velRel: 0, preavviso: false, inCarica: false, colpo: 0 };
+  // dove passa il taglio (a metà del corpo) e quanto è inclinato
+  const hTaglio = n.boss ? 80 : n.vola ? altezzaMosca(n) + 10 : n.insetto ? 13 : 52;
+  const cx = n.x, cy = n.y - hTaglio;
+  const a = n.tagliato;
+  const ux = Math.cos(a), uy = Math.sin(a);               // lungo il taglio
+  const nx = -uy, ny = ux;                                 // perpendicolare (verso il basso)
+  const s = a > 0 ? 1 : -1;
+  const L = 400;
+  for (const meta of [-1, 1]) {                            // -1 = metà di sopra
+    ctx.save();
+    ctx.globalAlpha = alfa;
+    if (meta < 0) {
+      // scivola lungo il taglio, cade fino a terra e si gira
+      ctx.translate(ux * s * 18 * t, Math.min(hTaglio * 0.75, 70 * t * t));
+      ctx.translate(cx, cy);
+      ctx.rotate(s * 0.55 * t);
+      ctx.translate(-cx, -cy);
+    } else {
+      ctx.translate(n.x, n.y);
+      ctx.rotate(-s * 0.15 * t);                           // si affloscia
+      ctx.translate(-n.x, -n.y);
+    }
+    ctx.beginPath();                                       // semipiano dalla parte giusta del taglio
+    ctx.moveTo(cx - ux * L, cy - uy * L);
+    ctx.lineTo(cx + ux * L, cy + uy * L);
+    ctx.lineTo(cx + ux * L + nx * L * meta, cy + uy * L + ny * L * meta);
+    ctx.lineTo(cx - ux * L + nx * L * meta, cy - uy * L + ny * L * meta);
+    ctx.closePath();
+    ctx.clip();
+    disegnaSoloNemico(ctx, intero);
+    // la sezione del taglio: succo
+    ctx.strokeStyle = '#c6dc4a';
+    ctx.lineWidth = n.insetto ? 3 : 6;
+    ctx.beginPath();
+    const w = n.boss ? 40 : n.insetto ? 12 : 26;
+    ctx.moveTo(cx - ux * w, cy - uy * w);
+    ctx.lineTo(cx + ux * w, cy + uy * w);
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 // Nome sopra la testa (antipatici e boss), quando sono vicini

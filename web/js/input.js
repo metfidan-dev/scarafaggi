@@ -7,6 +7,7 @@ const TASTI_GIOCO = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyE', 'KeyM', 'KeyQ', 'KeyP', 'Escape', 'Enter', 'KeyF', 'KeyG',
   'KeyJ', 'KeyK', 'KeyX',                     // Percorso: sparare
+  'KeyR',                                     // arma corpo a corpo (come il tasto destro)
 ]);
 
 export function creaInput(canvas, { alPrimoTocco } = {}) {
@@ -17,8 +18,8 @@ export function creaInput(canvas, { alPrimoTocco } = {}) {
     ascoltatori: [],
     // ultimo dispositivo usato: decide quali suggerimenti mostrare
     ultimoTipo: matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse',
-    // mouse seguito anche senza clic (per mirare su PC)
-    mouse: { x: 0, y: 0, presente: false, premuto: false },
+    // mouse seguito anche senza clic (per mirare su PC); destro = tasto destro tenuto (corpo a corpo)
+    mouse: { x: 0, y: 0, presente: false, premuto: false, destro: false },
   };
   let primo = true;
 
@@ -38,6 +39,8 @@ export function creaInput(canvas, { alPrimoTocco } = {}) {
       input.mouse.y = p.y;
       input.mouse.presente = true;
       if (e.button === 0) input.mouse.premuto = true;
+      input.mouse.destro = (e.buttons & 2) !== 0;
+      if (e.button === 2) return;              // il destro serve solo per il corpo a corpo (niente joystick/pulsanti)
     }
     const t = { id: e.pointerId, x: p.x, y: p.y, inizioX: p.x, inizioY: p.y, tipo: e.pointerType, preso: null };
     input.puntatori.set(e.pointerId, t);
@@ -52,6 +55,7 @@ export function creaInput(canvas, { alPrimoTocco } = {}) {
       input.mouse.x = p.x;
       input.mouse.y = p.y;
       input.mouse.presente = true;
+      input.mouse.destro = (e.buttons & 2) !== 0;   // (premuto o lasciato mentre l'altro è giù)
       if (input.ultimoTipo === 'touch') input.ultimoTipo = 'mouse';
     }
     const t = input.puntatori.get(e.pointerId);
@@ -62,7 +66,10 @@ export function creaInput(canvas, { alPrimoTocco } = {}) {
   });
 
   const fine = (e) => {
-    if (e.pointerType === 'mouse') input.mouse.premuto = false;
+    if (e.pointerType === 'mouse') {
+      input.mouse.premuto = (e.buttons & 1) !== 0;
+      input.mouse.destro = (e.buttons & 2) !== 0;
+    }
     const t = input.puntatori.get(e.pointerId);
     if (!t) return;
     t.preso?.su?.(t);
@@ -94,6 +101,7 @@ export function creaInput(canvas, { alPrimoTocco } = {}) {
   window.addEventListener('blur', () => {
     input.tasti.clear();
     input.mouse.premuto = false;
+    input.mouse.destro = false;
   });
 
   // Direzione da WASD/frecce, lunghezza massima 1 (in diagonale non si va più veloci)

@@ -42,6 +42,7 @@ import { aggiornaFeste } from './festa.js';
 import { creaNpc, aggiornaNpc } from './npc.js';
 import { nuovoPercorso, aggiornaPercorso } from './percorso.js';
 import { costumePer } from './aspetto.js';
+import { aggiornaMischia } from './mischia.js';
 
 const FERMO = { x: 0, y: 0 };
 const COMANDO_VUOTO = { dir: FERMO, mira: null, fuoco: false };
@@ -68,6 +69,8 @@ export function creaGiocatore(mappa, modalita, info, indice) {
   g.attesaMina = 0;
   g.attesaC4 = 0;
   g.armaVicina = null;           // arma diversa a terra sotto di lui (pulsante "Prendi")
+  g.mischia = CONFIG.mischia.iniziale;   // arma corpo a corpo (mischia.js)
+  g.attesaMischia = 0;
   g.vicinoFrigo = false;
   g.morti = 0;
   if (info.profilo) applicaPotenziamenti(g, info.profilo);
@@ -214,6 +217,8 @@ function aggiornaGiocatore(stato, g, cmd, dt) {
   const fuoco = vivo && cmd.fuoco;
   if (vivo && cmd.scambia) scambiaArma(stato, g);
   aggiornaScarafaggio(g, dt, dir, mira, fuoco, mondo);
+  aggiornaMischia(mondo, g, cmd, dt);                  // arma corpo a corpo (mischia.js)
+  if (g.colpoMischia > 0) g.verso = g.versoMischia;   // durante il fendente non si gira
   if (vivo && aggiornaArma(g.arma, g, fuoco, mondo, dt)) {
     if (g === mondo.giocatore) stato.aiuti.sparato = true;
     if (g.arma.colpi <= 0) {

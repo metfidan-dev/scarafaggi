@@ -17,6 +17,7 @@ import { creaScarafaggio, animaScarafaggio } from '../js/scarafaggio.js';
 import { disegnaScarafaggio } from '../js/disegnoScarafaggio.js';
 import { disegnaInsetto } from '../js/disegnoInsetti.js';
 import { disegnaTopo } from '../js/disegnoTopo.js';
+import { disegnaNemico } from '../js/render.js';
 import { creaArma } from '../js/armi.js';
 import { TIPI_NPC } from '../js/npc.js';
 import { CONFIG } from '../js/config.js';
@@ -59,6 +60,16 @@ const tutte = [
 ];
 // ?da=N&a=M: solo una parte (es. ?da=14 = gli antipatici)
 const pose = tutte.slice(+(q.get('da') || 0), q.get('a') ? +q.get('a') : undefined);
+// ?tagli=1: rivali tagliati in due da un fendente, a istanti diversi (render.js disegnaNemico)
+if (q.get('tagli')) {
+  pose.length = 0;
+  for (const tm of [0.05, 0.2, 0.4, 0.8]) {
+    pose.push([`tagliato ${tm}s`, { squadra: 'nemici', arma: 'pistola', costume: { maglia: 'tuta', colore: '#2e6bd1', cappellino: '#c0392b' } },
+      { morto: true, tempoMorte: tm, tagliato: tm < 0.3 ? 0.5 : -0.5, taglia: true }]);
+  }
+  pose.push(['boss tagliato', { squadra: 'nemici', arma: 'mitra' }, { boss: true, morto: true, tempoMorte: 0.5, tagliato: 0.45, taglia: true }]);
+  pose.push(['formica tagliata', null, { tipoNemico: 'formica', insetto: true, morto: true, tempoMorte: 0.5, tagliato: 0.5, taglia: true }]);
+}
 
 const colonne = 7;
 const passoX = 70 * scala, passoY = 150 * scala;
@@ -80,7 +91,11 @@ pose.forEach(([nome, opz, extra], i) => {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scala, scala);
-  if (s.boss) {
+  if (s.taglia) {
+    if (s.boss) ctx.scale(0.75, 0.75);
+    if (s.insetto) ctx.scale(1.6, 1.6);
+    disegnaNemico(ctx, s);
+  } else if (s.boss) {
     ctx.scale(0.75, 0.75);
     disegnaTopo(ctx, s);
   } else if (s.insetto) {

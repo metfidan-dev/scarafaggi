@@ -11,7 +11,8 @@ import { aggiungiTesto } from './testi.js';
 //      silenzioso (niente schizzi né suoni: tick del veleno), autore (chi ha colpito)
 export function colpisci(mondo, c, danno, dx, dy, opz = {}) {
   if (c.morto) return;
-  const { spinta = 140, esplosivo = false, ignoraArmatura = false, silenzioso = false, autore = null } = opz;
+  // taglio: colpo corpo a corpo (mischia.js): se muore viene tagliato in due con questa inclinazione
+  const { spinta = 140, esplosivo = false, ignoraArmatura = false, silenzioso = false, autore = null, taglio } = opz;
   // curva d'ingresso: i rivali delle prime ondate fanno meno male ai giocatori
   if (c.squadra === 'giocatore' && autore?.squadra === 'nemici' && autore.moltDanno) danno *= autore.moltDanno;
   if (c.umano && danno > 0) c.senzaColpi = 0;           // (rigenerazione) appena colpito
@@ -49,6 +50,11 @@ export function colpisci(mondo, c, danno, dx, dy, opz = {}) {
     c.morto = true;
     c.tempoMorte = 0;
     c.mortoEsplosione = esplosivo;             // occhi a spirale invece della X
+    if (taglio !== undefined && !c.umano) {
+      c.tagliato = taglio;                     // diviso in due (render.js)
+      schizzo(mondo, c.x, c.y, 55, dx, dy, CONFIG.splatter.goccePerMorte);
+      aggiungiTesto(mondo, 'TAGLIATO IN DUE!', c.x, c.y - 60, '#ffe14d');
+    }
     spiaccica(mondo, c, esplosivo);
     suono('morte', c);
     // un giocatore che muore chiede disperato del dottore

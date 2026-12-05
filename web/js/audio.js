@@ -302,6 +302,19 @@ const RICETTE = {
   carta: (d, t) => [soffio(d, t, 'highpass', 3200, 1600, 0.12, 0.25)],
   // scatolone che si sfascia
   scatolata: (d, t) => [tono(d, t, 'sine', 150, 55, 0.16, 0.6), soffio(d, t, 'lowpass', 900, 200, 0.14, 0.45)],
+  // ---- armi corpo a corpo (mischia.js) ----
+  // fendente: lo "swish" dell'aria
+  fendente: (d, t) => [soffio(d, t, 'bandpass', 600, 2600, 0.16, 0.45, 2)],
+  // spada laser: ronzio elettrico che sale e scende col colpo
+  laser: (d, t) => [
+    tono(d, t, 'sawtooth', 95, 190, 0.1, 0.12),
+    tono(d, t + 0.1, 'sawtooth', 190, 80, 0.16, 0.1),
+    tono(d, t, 'sine', 420, 780, 0.22, 0.08),
+  ],
+  // botta della mazza: tonfo sordo
+  tonfo: (d, t) => [tono(d, t, 'sine', 170, 60, 0.14, 0.7), soffio(d, t, 'lowpass', 1200, 300, 0.1, 0.4)],
+  // lama che taglia: sibilo acuto + "splatch"
+  taglio: (d, t) => [soffio(d, t, 'highpass', 5000, 2500, 0.08, 0.35), soffio(d, t + 0.04, 'bandpass', 900, 300, 0.12, 0.45, 3)],
   // ---- boss (boss.js) ----
   // squittio del topo: due strilli acuti col tremolio
   squittio: (d, t) => [

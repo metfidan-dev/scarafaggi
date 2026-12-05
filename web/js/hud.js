@@ -9,6 +9,7 @@ import { disegnaFormaGranata, disegnaIconaMina } from './disegnoOggetti.js';
 import { disegnaArma } from './disegnoArmi.js';
 import { disegnaIconaC4 } from './c4.js';
 import { taneAperte } from './tane.js';
+import { disegnaArmaMischia } from './disegnoMischia.js';
 import { tr } from './lingua.js';
 
 // Notch e barra in basso: render.js disegna l'HUD già spostato dentro la zona sicura (schermo.js)
@@ -173,7 +174,7 @@ export function disegnaHud(ctx, W, H, stato, touch) {
   if (stato.bannerStanza) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, stato.bannerStanza.vita * 2);
-    testo(ctx, tr(stato.bannerStanza.nome).toUpperCase(), W / 2, top + 52, {
+    testo(ctx, stato.bannerStanza.nome.toUpperCase(), W / 2, top + 52, {   // (testo() la traduce già)
       font: '900 18px system-ui, sans-serif', allinea: 'center', colore: '#ffe9b0', bordo: 5,
     });
     ctx.restore();
@@ -200,15 +201,21 @@ export function disegnaHud(ctx, W, H, stato, touch) {
   testo(ctx, A.nome, W - 14, top + 64, { font: 'bold 11px system-ui, sans-serif', allinea: 'right', bordo: 3 });
 
   if (!touch) {
-    // su PC: granate e mine con i tasti
-    disegnaFormaGranata(ctx, W - 136, top + 86, 0);
-    testo(ctx, `${g.granate} [Spazio]`, W - 126, top + 86, { font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: g.granate ? '#d8f0b0' : '#9a8f80' });
-    disegnaIconaMina(ctx, W - 136, top + 108, 0.7);
-    testo(ctx, `${g.mine} [Q]`, W - 126, top + 108, { font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: g.mine ? '#d8f0b0' : '#9a8f80' });
+    // su PC: arma corpo a corpo, granate e mine con i tasti
+    if (g.mischia) {
+      disegnaArmaMischia(ctx, g.mischia, W - 141, top + 90, -0.5);
+      testo(ctx, '[tasto destro]', W - 120, top + 86, {
+        font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: '#ffd9a8',
+      });
+    }
+    disegnaFormaGranata(ctx, W - 136, top + 108, 0);
+    testo(ctx, `${g.granate} [Spazio]`, W - 126, top + 108, { font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: g.granate ? '#d8f0b0' : '#9a8f80' });
+    disegnaIconaMina(ctx, W - 136, top + 130, 0.7);
+    testo(ctx, `${g.mine} [Q]`, W - 126, top + 130, { font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: g.mine ? '#d8f0b0' : '#9a8f80' });
     if (stato.modalita === 'tane') {
       const piazzate = stato.mondo.cariche.filter((c) => c.autore === g).length;
-      disegnaIconaC4(ctx, W - 136, top + 132, 0.6);
-      testo(ctx, `${g.c4} [F]${piazzate ? ` · ${piazzate} piazzate [G]` : ''}`, W - 126, top + 132, {
+      disegnaIconaC4(ctx, W - 136, top + 154, 0.6);
+      testo(ctx, `${g.c4} [F]${piazzate ? ` · ${piazzate} piazzate [G]` : ''}`, W - 126, top + 154, {
         font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: g.c4 || piazzate ? '#ffcf40' : '#9a8f80',
       });
     }
@@ -217,7 +224,7 @@ export function disegnaHud(ctx, W, H, stato, touch) {
   // pulsante audio
   {
     const x = W - 34;
-    const y = touch ? top + 76 : stato.modalita === 'tane' ? top + 148 : top + 124;
+    const y = touch ? top + 76 : stato.modalita === 'tane' ? top + 170 : top + 146;
     pannello(ctx, x - 2, y, 24, 22, 6);
     ctx.fillStyle = '#fff6dc';
     ctx.beginPath();
@@ -253,6 +260,13 @@ export function disegnaHud(ctx, W, H, stato, touch) {
     pulsanteTondo(ctx, stato, 'mina', W - 124, cy, 30, g.mine > 0 && g.attesaMina <= 0, () => {
       disegnaIconaMina(ctx, W - 124, cy + 3, 1.5);
     }, g.mine);
+    // arma corpo a corpo: sopra la granata (nelle tane ancora più su, sopra C4 e detonatore)
+    if (g.mischia) {
+      const my = stato.modalita === 'tane' ? cy - 144 : cy - 72;
+      pulsanteTondo(ctx, stato, 'mischia', W - 52, my, 30, (g.attesaMischia || 0) <= 0, () => {
+        disegnaArmaMischia(ctx, g.mischia, W - 68, my + 14, -0.8);
+      }, '');
+    }
     if (stato.modalita === 'tane') {
       const piazzate = stato.mondo.cariche.filter((c) => c.autore === g && c.detonazione === undefined).length;
       pulsanteTondo(ctx, stato, 'c4', W - 124, cy - 72, 30, g.c4 > 0 && g.attesaC4 <= 0, () => {

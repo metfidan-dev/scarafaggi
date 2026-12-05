@@ -211,6 +211,7 @@ export const CONFIG = {
     mine: { prezzo: 9, quante: 2 },
     c4: { prezzo: 14, quante: 1 },   // solo nella modalità "Chiudi le tane"
     armi: { pistola: 12, spray: 20, mitra: 28, lanciarazzi: 40 },
+    mischia: { spada: 18, laser: 45 },  // armi corpo a corpo (restano per tutta la partita)
     aiutante: 35,
   },
 
@@ -339,6 +340,18 @@ export const CONFIG = {
       munizioniDrop: 100,
       munizioniScatola: 80,
     },
+  },
+
+  // Armi corpo a corpo (mischia.js): tasto destro del mouse (o R) / pulsante sul telefono.
+  // Tutti partono con la mazza chiodata; spada e spada laser si comprano al negozio.
+  // Chi muore per un colpo corpo a corpo viene TAGLIATO IN DUE (render.js).
+  // portata = fin dove arriva (dai piedi); arco = metà dell'angolo colpito (radianti);
+  // cadenza = secondi tra due colpi; durata = animazione del fendente
+  mischia: {
+    iniziale: 'mazza',
+    mazza: { nome: 'Mazza chiodata', danno: 4, portata: 74, arco: 1.0, cadenza: 0.55, durata: 0.3, spinta: 330, stordimento: 0.5 },
+    spada: { nome: 'Spada', danno: 6, portata: 86, arco: 0.95, cadenza: 0.38, durata: 0.22, spinta: 200 },
+    laser: { nome: 'Spada laser', danno: 10, portata: 98, arco: 1.05, cadenza: 0.3, durata: 0.2, spinta: 240, respinge: true },
   },
 
   granate: {

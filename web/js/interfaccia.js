@@ -6,6 +6,7 @@ import { vociNegozio, compra, vociPotenziamenti, compraPotenziamento } from './n
 import { salvaProfilo } from './salvataggio.js';
 import { audioAttivo, alternaAudio, sbloccaAudio } from './audio.js';
 import { disegnaArma } from './disegnoArmi.js';
+import { disegnaArmaMischia } from './disegnoMischia.js';
 import { disegnaStimpack, disegnaFormaGranata, disegnaIconaMina } from './disegnoOggetti.js';
 import { creaScarafaggio } from './scarafaggio.js';
 import { disegnaScarafaggio } from './disegnoScarafaggio.js';
@@ -106,6 +107,8 @@ function icona(id) {
     disegnaScarafaggioIcona(ctx, 30, 45, 0.27, { maglia: 'camicia', colore: '#e8574a', fiori: '#ffe066' }, 'mitra');
   } else if (id.startsWith('arma:')) {
     disegnaArma(ctx, id.slice(5), 24, 26, 0, 1, 0);
+  } else if (id.startsWith('mischia:')) {
+    disegnaArmaMischia(ctx, id.slice(8), 9, 44, -0.65);
   }
   return c;
 }

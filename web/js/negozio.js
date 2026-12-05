@@ -37,6 +37,13 @@ export function vociNegozio(stato, g = stato.mondo.giocatore) {
     aggiungi(`arma:${tipo}`, A.nome, `${A.colpi} colpi`, prezzo, `arma:${tipo}`,
       g.arma.tipo !== tipo, 'ce l\'hai già in mano');
   }
+  // armi corpo a corpo: restano per tutta la partita (si usano col tasto destro / pulsante)
+  for (const [tipo, prezzo] of Object.entries(N.mischia)) {
+    const M = CONFIG.mischia[tipo];
+    const giaPresa = g.mischia === tipo || (tipo === 'spada' && g.mischia === 'laser');
+    aggiungi(`mischia:${tipo}`, M.nome, `corpo a corpo: ${M.danno} di danno${M.respinge ? ', para i colpi' : ''}`, prezzo,
+      `mischia:${tipo}`, !giaPresa, g.mischia === tipo ? 'ce l\'hai già' : 'hai già di meglio');
+  }
   const attivo = stato.mondo.alleati.some((a) => !a.morto) || stato.aiutanteInArrivo;
   aggiungi('aiutante', `Aiutante: ${CONFIG.alleato.nome}`, `ti copre per ${CONFIG.alleato.durata} secondi col mitra`,
     N.aiutante, 'aiutante', !attivo, 'è già con te');
@@ -59,6 +66,7 @@ export function compra(stato, id, g = stato.mondo.giocatore) {
   // l'aiutante: con le ondate arriva all'ondata dopo; nella modalità tane arriva subito
   else if (id === 'aiutante') { if (stato.modalita === 'tane') creaAlleato(stato.mondo, g); else stato.aiutanteInArrivo = g; }
   else if (id.startsWith('arma:')) g.arma = creaArma(id.slice(5));
+  else if (id.startsWith('mischia:')) g.mischia = id.slice(8);
   if (g === stato.mondo.giocatore) suono('acquisto');
   return true;
 }

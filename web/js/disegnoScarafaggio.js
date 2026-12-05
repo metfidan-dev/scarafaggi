@@ -6,6 +6,7 @@
 import { CONFIG } from './config.js';
 import { ARMI_DISEGNO, SCALA_ARMA, disegnaArma } from './disegnoArmi.js';
 import { COLORI_CORAZZA } from './aspetto.js';
+import { disegnaArmaMischia, disegnaScia, LUNGHEZZA_MISCHIA } from './disegnoMischia.js';
 
 const COL = {
   corpo: '#8a4b22',
@@ -79,6 +80,7 @@ function riflesso(ctx, x, y, rx, ry, rot, alfa = 0.45) {
 export function disegnaScarafaggio(ctx, s) {
   // appena colpito: lampeggia
   if (s.lampo > 0 && Math.floor(s.lampo * 40) % 2 === 0) return;
+  if (s.colpoMischia > 0 && s.versoMischia) s.verso = s.versoMischia;   // durante il fendente non si gira
   // colore della corazza scelto dal giocatore (aspetto.js); i rivali restano marroni
   Object.assign(COL, COLORI_CORAZZA[s.costume?.tinta] || COLORI_CORAZZA.marrone);
 
@@ -1331,6 +1333,7 @@ function occhio(ctx, s, ex, ey, lato) {
 // la sinistra sostiene, la destra sta sul grilletto / tira l'elastico.
 // Da annoiato il braccio destro molla e si gratta la testa.
 function braccia(ctx, s, by, passo, mov) {
+  if (s.colpoMischia > 0 && s.mischia) return bracciaMischia(ctx, s, by);
   // direzione dell'arma in coordinate locali (il disegno è specchiato con verso)
   let ax = 0.85, ay = 0.5;                               // a riposo: arma abbassata
   if (s.mira) { ax = s.mira.x * s.verso; ay = s.mira.y; }
@@ -1371,6 +1374,25 @@ function braccia(ctx, s, by, passo, mov) {
   braccio(ctx, -16, -58 + by, (-16 + manoSx.x) / 2 - 4, Math.max(-58 + by, manoSx.y) + 8,
     manoSx.x, manoSx.y, -1, manica);
   braccio(ctx, 16, -58 + by, gomitoDx.x, gomitoDx.y, manoDx.x, manoDx.y, 1, manica);
+}
+
+// Fendente con l'arma corpo a corpo (mischia.js): la destra fa girare l'arma ad arco dalla spalla,
+// con la scia; la sinistra sul fianco. L'arma da fuoco intanto è in tasca.
+function bracciaMischia(ctx, s, by) {
+  const M = CONFIG.mischia[s.mischia];
+  const t = 1 - Math.max(0, s.colpoMischia) / M.durata;   // 0 → 1
+  const fatto = 1 - (1 - t) * (1 - t);                      // parte veloce e rallenta
+  const mira = Math.atan2(Math.sin(s.angoloMischia || 0), Math.cos(s.angoloMischia || 0) * s.verso);
+  const lato = s.latoMischia || 1;
+  const da = mira - lato * 1.5, a = mira + lato * 1.5;
+  const ang = da + (a - da) * fatto;
+  const sx = 14, sy = -58 + by;                            // spalla
+  const hx = sx + Math.cos(ang) * 24, hy = sy + Math.sin(ang) * 22;
+  const L = LUNGHEZZA_MISCHIA[s.mischia];
+  disegnaScia(ctx, s.mischia, sx, sy, 26, 24 + L, da, ang, 1 - t * 0.6);
+  braccio(ctx, -16, -58 + by, -27, -46 + by, -17, -35 + by, -1, null);
+  disegnaArmaMischia(ctx, s.mischia, hx, hy, ang);
+  braccio(ctx, 16, sy, (sx + hx) / 2 + Math.cos(ang + lato * 1.2) * 6, (sy + hy) / 2 + 6, hx, hy, 1, null);
 }
 
 // Braccia senza arma (da morto: si agitano)

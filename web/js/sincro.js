@@ -19,6 +19,7 @@ import { suono, impostaAscoltatore } from './audio.js';
 import { OGGETTI_IN_MANO } from './npc.js';
 import { SUONI_FRASI } from './antipatici.js';
 import { FRASI_BOSS } from './boss.js';
+import { TIPI_MISCHIA } from './mischia.js';
 
 // gli ospiti ricavano lo squittio del boss dalle sue battute
 const SUONI_BOSS = Object.fromEntries([...FRASI_BOSS.arrivo, ...FRASI_BOSS.rinforzi].map((f) => [f, 'squittio']));
@@ -85,7 +86,9 @@ export function creaIstantanea(stato, memoria) {
       r1(c.vita), c.vitaMax, r1(c.armatura), c.armaturaMax, c.morto ? 1 : 0, r1(c.tempoMorte),
       // bit: 1 colpito (lampeggia), 2 stordito, 4 in festa (LÜLÜLÜ), 8 morto per un'esplosione, 16 borsettato
       (c.lampo > 0 ? 1 : 0) | (c.stordito > 0 ? 2 : 0) | (c.festa > 0 ? 4 : 0) | (c.mortoEsplosione ? 8 : 0)
-        | (c.borsettato > 0 ? 16 : 0),
+        | (c.borsettato > 0 ? 16 : 0)
+        // 32 tagliato in due da un colpo corpo a corpo (64 = taglio inclinato dall'altra parte)
+        | (c.tagliato !== undefined ? 32 | (c.tagliato > 0 ? 64 : 0) : 0),
       c.veleno > 0 ? 1 : 0, r1(c.comparsa)];
   };
   const o = stato.ondate;
@@ -96,7 +99,9 @@ export function creaIstantanea(stato, memoria) {
     G: m.giocatori.map((g) => [...pers(g), g.id, Number.isFinite(g.arma.colpi) ? g.arma.colpi : -1,
       g.granate, g.mine, g.c4, g.soldi, g.soldiRaccolti,
       g.armaVicina ? ARMI.indexOf(g.armaVicina.arma) : -1, g.vicinoFrigo ? 1 : 0,
-      r1(g.attesaGranata), r1(g.attesaMina), r1(g.attesaC4), g.ack || 0]),
+      r1(g.attesaGranata), r1(g.attesaMina), r1(g.attesaC4), g.ack || 0,
+      // arma corpo a corpo: tipo, fendente in corso, direzione, da che lato
+      TIPI_MISCHIA.indexOf(g.mischia), r2(g.colpoMischia || 0), r2(g.angoloMischia || 0), g.latoMischia || 1]),
     N: m.nemici.map((n) => {
       const r = [...pers(n), NEMICI.indexOf(n.tipoNemico),
         n.scavo ? [Math.round(n.scavo.x), Math.round(n.scavo.y), r1(n.scavo.progresso)] : 0];
@@ -139,6 +144,7 @@ export function leggiComando(d, precedente) {
     c4: precedente?.c4 || false,
     detona: precedente?.detona || false,
     scambia: precedente?.scambia || false,
+    mischia: precedente?.mischia || false,
     seq: d.s || 0,
   };
   const az = d.a || {};
@@ -147,13 +153,14 @@ export function leggiComando(d, precedente) {
   if (az.c4) cmd.c4 = true;
   if (az.de) cmd.detona = true;
   if (az.sc) cmd.scambia = true;
+  if (az.ms) cmd.mischia = true;
   return cmd;
 }
 
 // Dopo averlo applicato, le azioni una tantum si spengono
 export function consumaComando(cmd) {
   cmd.granata = null;
-  cmd.mina = cmd.c4 = cmd.detona = cmd.scambia = false;
+  cmd.mina = cmd.c4 = cmd.detona = cmd.scambia = cmd.mischia = false;
 }
 
 // =====================================================================================
@@ -243,6 +250,7 @@ function aggiornaPersonaggio(vista, c, riga, nuovo) {
   c.borsVista = !!(bit & 16);
   c.stordito = bit & 2 ? Math.max(c.stordito || 0, 0.15) : 0;
   c.mortoEsplosione = !!(bit & 8);
+  c.tagliato = bit & 32 ? (bit & 64 ? 0.5 : -0.5) : undefined;
   if (!nuovo) {
     if (arm < c.armatura - 0.05) {
       aggiungiBriciole(mondo, c.x, c.y, 55, '#9fb3c8', 4, 120);
@@ -338,6 +346,17 @@ export function applicaIstantanea(vista, ist) {
     c.attesaMina = r[26];
     c.attesaC4 = r[27];
     c.umano = true;
+    if (r.length > 29) {
+      c.mischia = r[29] >= 0 ? TIPI_MISCHIA[r[29]] : null;
+      // fendente nuovo: suono (sullo schermo dell'host lo fa mischia.js)
+      if (r[30] > 0 && (r[30] > (c.colpoMischia || 0) + 0.02 || r[32] !== c.latoMischia) && !nuovo) {
+        suono(c.mischia === 'laser' ? 'laser' : 'fendente', c);
+      }
+      c.colpoMischia = r[30];
+      c.angoloMischia = r[31];
+      c.latoMischia = r[32];
+      if (c.colpoMischia > 0) c.versoMischia = Math.cos(c.angoloMischia) < 0 ? -1 : 1;
+    }
     if (c === mondo.giocatore) {
       correggiPrevisione(vista, c, r[1], r[2], r[28]);
       if (!nuovo && prima.soldi !== undefined) {
@@ -595,6 +614,7 @@ export function aggiornaVista(vista, dt, cmd) {
   me.tempo += dt;
   me.lampo = Math.max(0, me.lampo - dt);
   me.festa = Math.max(0, (me.festa || 0) - dt);
+  for (const g of mondo.giocatori) g.colpoMischia = Math.max(0, (g.colpoMischia || 0) - dt);
 
   // il mio scarafaggio: si muove subito
   if (!me.morto) {
@@ -680,6 +700,7 @@ export function preparaInput(vista, cmd) {
   if (cmd.c4) a.c4 = 1;
   if (cmd.detona) a.de = 1;
   if (cmd.scambia) a.sc = 1;
+  if (cmd.mischia) a.ms = 1;
   return {
     k: 'in',
     s: vista.seq,
