@@ -11,18 +11,7 @@ import { disegnaIconaC4 } from './c4.js';
 import { taneAperte } from './tane.js';
 import { tr } from './lingua.js';
 
-// Margine superiore per notch/barra di stato (letto una volta da CSS env())
-let _alto = null;
-function margineAlto() {
-  if (_alto === null) {
-    const d = document.createElement('div');
-    d.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px);visibility:hidden';
-    document.body.appendChild(d);
-    _alto = d.getBoundingClientRect().height;
-    d.remove();
-  }
-  return _alto;
-}
+// Notch e barra in basso: render.js disegna l'HUD già spostato dentro la zona sicura (schermo.js)
 
 // il testo (in italiano) si mostra nella lingua scelta
 function testo(ctx, t, x, y, { font = 'bold 15px system-ui, sans-serif', colore = '#fff6dc', allinea = 'left', bordo = 4 } = {}) {
@@ -125,7 +114,7 @@ function pulsanteTondo(ctx, stato, id, cx, cy, r, attivo, icona, numero) {
 
 export function disegnaHud(ctx, W, H, stato, touch) {
   const g = stato.mondo.giocatore;
-  const top = 10 + margineAlto();
+  const top = 10;
   stato.pulsanti = [];
   if (stato.finita) return;                    // la schermata finale è in interfaccia.js
 

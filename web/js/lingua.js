@@ -23,6 +23,8 @@ let lingua = (() => {
 const EN = {
   // menu
   'scarafaggi armati, tutti contro tutti': 'armed cockroaches, everyone against everyone',
+  '📲 Per giocare a schermo intero: tocca ⋯ o Condividi ⬆️ e poi «Aggiungi alla schermata Home»':
+    '📲 To play full screen: tap ⋯ or Share ⬆️, then "Add to Home Screen"',
   'Modalità:': 'Mode:',
   'Ambiente:': 'Map:',
   'Lingua:': 'Language:',
@@ -268,7 +270,7 @@ const EN = {
 // Uguali in tutte le lingue (nomi propri, tormentoni): non sono "traduzioni mancanti"
 const UGUALI = new Set([
   'LÜLÜ BUGS', 'Lülü Bugs', 'LÜLÜLÜÜÜ!', 'LÜLÜLÜLÜ!', 'DÜKTUR YOKMU DÜKTUR!', 'LÜLÜ CREW', 'MOZZARELLA', 'FRAGILE',
-  'MARGHERITA 5€', 'DIAVOLA 6€', 'C4', '+1 C4', 'BOOM', 'SPLAT!', 'Stimpack', 'Garage', 'Pizzeria',
+  'MARGHERITA 5€', 'DIAVOLA 6€', 'C4', '+1 C4', 'BOOM', 'SPLAT!', 'Stimpack', 'Garage', 'Pizzeria', '×',
 ]);
 
 // ---------------- motore ----------------

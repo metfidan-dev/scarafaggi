@@ -166,7 +166,14 @@ Modalità originarie del progetto:
 - `web/js/partita.js` — TUTTA la logica di una partita (`nuovaPartita()`, `aggiornaPartita(stato, comandi, dt)`),
   indipendente da schermo e input: la usano sia il gioco sia `dev/simulazione.html`.
 - `web/js/ciclo.js` — game loop a passo fisso.
-- `web/js/schermo.js` — canvas, ridimensionamento, devicePixelRatio.
+- `web/js/schermo.js` — canvas, ridimensionamento, devicePixelRatio. Zona sicura (`schermo.sicura`, da CSS env(),
+  rimisurata a ogni rotazione): gli HUD si disegnano con `dentroZonaSicura()` (sposta il disegno e i pulsanti
+  toccabili), così notch e barra in basso non coprono niente anche in orizzontale.
+- iPhone e schermo intero (richiesta utente 2026-12-05): Safari su iPhone NON permette lo schermo intero alle
+  pagine (Android sì, al primo tocco). Si ottiene con "Aggiungi alla schermata Home": `web/manifest.webmanifest`
+  (display fullscreen, start_url `/?ref=app` → su GoatCounter si vede chi gioca dall'icona), meta apple-* in
+  index.html, icone in `web/icone/` (create da `web/dev/icona.html` con `node video/crea_icone.mjs`).
+  Nel menu, solo su iPhone/iPad da Safari, un avviso spiega come fare (si chiude con ×, `scarafaggi.avvisoHome`).
 - `web/js/input.js` — tocchi/puntatori e tastiera (`tasti` tenuti, `appenaPremuti` una tantum).
 - `web/js/joystick.js` — joystick virtuale flottante.
 - `web/js/mappe.js` — DATI degli ambienti (`MAPPE`): Appartamento, Pizzeria (2080×1480),
@@ -222,6 +229,16 @@ Modalità originarie del progetto:
   disegna il fotogramma finale. Negli screenshot headless il canvas va copiato in un'immagine (la pagina lo
   fa già), altrimenti esce nero; per leggere il log usare `--dump-dom`.
 
+- `web/dev/regista.html` + `video/gira_short.mjs` — STRUMENTO: gira uno YouTube Short verticale 1080×1920 a 30 fps
+  col gioco vero (scene a copione: granata + LÜLÜLÜÜÜ, Percorso nel bagno, morte con DÜKTUR, chiusura con
+  lulubugs.online; didascalie `?lingua=en|it`). Due copioni: `?video=trailer` (quello sopra) e `?video=tane`
+  (Chiudi le tane: tana che sputa rivali, C4 piazzato e fatto esplodere, scavatore che apre una tana nuova, ultime
+  due tane chiuse = vittoria). Ogni scena: `crea`, `comando`, `didascalia`, opzionali `inquadra` (punto da tenere
+  al centro) e `yDidascalia`. Senza tane aperte scatta la vittoria: nelle scene se ne lascia una lontana.
+  I suoni si registrano con l'istante (`registraSuoni` in audio.js) e
+  si producono offline (`renderizzaSuoni`), più una base musicale sintetizzata originale. Uso (server su 8550):
+  `node video/gira_short.mjs <cartella> en|it trailer|tane`, poi ffmpeg (fotogrammi f/%04d.jpg + suoni.wav + musica.wav ×0,45,
+  `loudnorm=I=-14`). Gli mp4 in `video/` non vanno nel repository (.gitignore).
 - `web/dev/galleria.html` — STRUMENTO DI SVILUPPO: tutti i personaggi (rivali, pose, NPC) ingranditi
   (`?scala=2.6&tempo=1.3`) per controllare i dettagli del disegno. Stile "alta definizione" deciso con
   l'utente: tutto a codice, contorno a inchiostro (`COL.inchiostro`), arti a tre toni (`arto()`), riflessi

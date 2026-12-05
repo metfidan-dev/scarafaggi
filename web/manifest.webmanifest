@@ -1,0 +1,19 @@
+{
+  "name": "Lülü Bugs",
+  "short_name": "Lülü Bugs",
+  "description": "Armed cockroaches in the kitchen. Waves, holes to blow shut with C4 and a platform run, also in co-op with friends.",
+  "id": "/",
+  "start_url": "/?ref=app",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#2b2118",
+  "theme_color": "#2b2118",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icone/icona-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone/icona-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icone/icona-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

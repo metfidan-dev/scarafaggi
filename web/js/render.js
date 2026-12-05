@@ -17,6 +17,7 @@ import { disegnaBottino } from './bottino.js';
 import { disegnaTesti } from './testi.js';
 import { disegnaJoystick } from './joystick.js';
 import { disegnaHud } from './hud.js';
+import { dentroZonaSicura } from './schermo.js';
 import { calcolaVisione, inVista, disegnaBuio } from './visione.js';
 import { disegnaMina } from './mine.js';
 import { disegnaPercorso } from './disegnoPercorso.js';
@@ -203,7 +204,7 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
       righe.forEach((r, i) => suggerimento(ctx, W, H - (righe.length - 1 - i) * 44, r));
     }
   }
-  disegnaHud(ctx, W, H, stato, touch);
+  dentroZonaSicura(schermo, stato, (w, h) => disegnaHud(ctx, w, h, stato, touch));   // lontano da notch e barra
 
   if (CONFIG.debug.mostraTocchi) disegnaTocchi(ctx, input);
   if (CONFIG.debug.mostraFps) disegnaDebug(ctx, H, schermo, stat, input);

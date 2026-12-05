@@ -4,6 +4,7 @@
 import { CONFIG } from './config.js';
 import { disegnaScarafaggio } from './disegnoScarafaggio.js';
 import { disegnaJoystick } from './joystick.js';
+import { dentroZonaSicura } from './schermo.js';
 import { disegnaTesti } from './testi.js';
 import { tile, fuocoAttivo, fuocoInArrivo } from './percorso.js';
 import { audioAttivo } from './audio.js';
@@ -771,7 +772,7 @@ export function disegnaPercorso(schermo, stato, input, joystick, stat, soloScena
     ctx.fillRect(0, 0, W, H);
   }
   if (soloScena) return;
-  hud(ctx, W, H, stato, input, joystick);
+  dentroZonaSicura(schermo, stato, (w, h, z) => hud(ctx, w, h, stato, input, joystick, z));   // lontano da notch e barra
 }
 
 // ---------------- interfaccia ----------------
@@ -789,7 +790,8 @@ function scritta(ctx, t, x, y, { font = 'bold 16px system-ui, sans-serif', color
   ctx.fillText(t, x, y);
 }
 
-function hud(ctx, W, H, stato, input, joystick) {
+// W, H = zona sicura; il disegno è già spostato di (z.sx, z.alto)
+function hud(ctx, W, H, stato, input, joystick, z) {
   const g = stato.mondo.giocatore;
   const P = CONFIG.percorso;
   const touch = input.ultimoTipo === 'touch' || input.ultimoTipo === 'pen';
@@ -816,7 +818,11 @@ function hud(ctx, W, H, stato, input, joystick) {
   // comandi touch: joystick a sinistra (solo avanti/indietro), SALTA e SPARA a destra
   stato.pulsantiTenuti = [];
   if (touch) {
-    disegnaJoystick(ctx, joystick, !stato.aiuti.mosso ? { x: W * 0.18, y: H - 120 } : null, 'corri');
+    // il joystick sta dove tocchi (coordinate dello schermo intero): si annulla lo spostamento
+    ctx.save();
+    ctx.translate(-z.sx, -z.alto);
+    disegnaJoystick(ctx, joystick, !stato.aiuti.mosso ? { x: z.sx + W * 0.18, y: z.alto + H - 120 } : null, 'corri');
+    ctx.restore();
     const salta = { id: 'salta', x: W - 92, y: H - 96, r: 54 };
     const spara = { id: 'spara', x: W - 214, y: H - 70, r: 44 };
     for (const b of [salta, spara]) {

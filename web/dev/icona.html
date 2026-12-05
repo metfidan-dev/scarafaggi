@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="it">
+<head><meta charset="utf-8"><title>Icona</title>
+<style>body { margin: 0; background: #333; } canvas { margin: 8px; }</style></head>
+<body>
+<script type="module">
+// STRUMENTO DI SVILUPPO: icona dell'app (schermata Home di iPhone/Android, manifest).
+// window.icona(dim, maskable) -> PNG dataURL. maskable: il disegno sta nell'80% centrale (Android ritaglia).
+import { creaScarafaggio } from '../js/scarafaggio.js';
+import { disegnaScarafaggio } from '../js/disegnoScarafaggio.js';
+import { costumePer } from '../js/aspetto.js';
+
+function icona(dim, maskable = false) {
+  const c = document.createElement('canvas');
+  c.width = c.height = dim;
+  const ctx = c.getContext('2d');
+  const k = dim / 512;
+  // sfondo: raggi caldi come nella chiusura degli short
+  const g = ctx.createRadialGradient(dim / 2, dim * 0.42, dim * 0.05, dim / 2, dim / 2, dim * 0.75);
+  g.addColorStop(0, '#ffd84a');
+  g.addColorStop(0.55, '#f08a24');
+  g.addColorStop(1, '#8a3d12');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, dim, dim);
+  ctx.save();
+  ctx.translate(dim / 2, dim * 0.42);
+  ctx.fillStyle = 'rgba(255, 246, 200, 0.18)';
+  for (let i = 0; i < 12; i++) {
+    ctx.rotate(Math.PI / 6);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-40 * k, -dim);
+    ctx.lineTo(40 * k, -dim);
+    ctx.fill();
+  }
+  ctx.restore();
+  // lo scarafaggio: testa e busto, grande
+  const s = creaScarafaggio(0, 0, { costume: costumePer({ colore: 'dorato', tipo: 'tamarro' }, '#2e6bd1'), arma: 'fionda' });
+  s.sguardo = { x: 0.15, y: 0.25 };
+  s.tempo = 1;
+  const scala = (maskable ? 3.2 : 3.9) * k;
+  ctx.save();
+  ctx.translate(dim / 2, dim * (maskable ? 0.9 : 0.98));
+  ctx.scale(scala, scala);
+  disegnaScarafaggio(ctx, s);
+  ctx.restore();
+  return c.toDataURL('image/png');
+}
+window.icona = icona;
+for (const [d, m] of [[512, false], [512, true], [180, false]]) {
+  const img = new Image();
+  img.src = icona(d, m);
+  img.width = 256;
+  document.body.append(img);
+}
+document.title = 'pronto';
+</script>
+</body>
+</html>

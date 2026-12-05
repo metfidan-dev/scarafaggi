@@ -14,6 +14,7 @@ import { ELENCO_MAPPE } from './mappa.js';
 import { tr, LINGUE, linguaAttuale, impostaLingua } from './lingua.js';
 import { COLORI_CORAZZA, TIPI_SCARAFAGGIO, aspettoValido, costumePer } from './aspetto.js';
 import { LIVELLI } from './livelli.js';
+import { suIOS, comeApp } from './schermo.js';
 
 const MODALITA = {
   ondate: { nome: 'Ondate', spiega: 'resisti a ondate sempre più toste; negozio tra un\'ondata e l\'altra' },
@@ -119,6 +120,23 @@ function el(tag, classe, testo) {
   return e;
 }
 
+// iPhone da Safari: lo schermo intero non esiste per le pagine web, si ottiene aggiungendo il gioco alla Home
+// (manifest.webmanifest + meta apple-*). L'avviso si chiude con la × e non torna più.
+const CHIAVE_AVVISO_HOME = 'scarafaggi.avvisoHome';
+function avvisoSchermataHome() {
+  if (!suIOS || comeApp || localStorage.getItem(CHIAVE_AVVISO_HOME)) return null;
+  const box = el('div', 'avviso-home');
+  box.append(el('span', '', '📲 Per giocare a schermo intero: tocca ⋯ o Condividi ⬆️ e poi «Aggiungi alla schermata Home»'));
+  const chiudi = el('button', 'chiudi', '×');
+  chiudi.addEventListener('click', (e) => {
+    e.stopPropagation();
+    localStorage.setItem(CHIAVE_AVVISO_HOME, '1');
+    box.remove();
+  });
+  box.append(chiudi);
+  return box;
+}
+
 function bottone(testo, azione, classe = '') {
   const b = el('button', `bottone ${classe}`, testo);
   b.addEventListener('click', (e) => {
@@ -217,6 +235,8 @@ export function creaInterfaccia(radice, azioni) {
     disegnaScarafaggioIcona(ctx, 60, 142, 0.95, costumePer(profilo.aspetto), profilo.armaIniziale);
     c.className = 'eroe';
     s.append(c, el('h1', '', 'LÜLÜ BUGS'), el('p', 'sottotitolo', 'scarafaggi armati, tutti contro tutti'));
+    const avviso = avvisoSchermataHome();
+    if (avviso) s.append(avviso);
 
     // scelta della modalità
     const sceltaModo = el('div', 'scelta');
