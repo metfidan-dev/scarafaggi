@@ -1,6 +1,7 @@
 // Scritte volanti nel mondo ("+1", "PISTOLA!", ...): salgono e svaniscono.
 
 import { nuovoUid } from './uid.js';
+import { tr } from './lingua.js';
 
 // grande: scritta più grossa, più in alto e più lunga (il "LÜLÜLÜLÜ!")
 export function aggiungiTesto(mondo, testo, x, y, colore = '#fff6dc', uid = nuovoUid(), grande = false) {
@@ -34,9 +35,10 @@ export function disegnaTesti(ctx, mondo) {
       ctx.lineWidth = 4;
     }
     ctx.strokeStyle = 'rgba(40, 20, 5, 0.85)';
-    ctx.strokeText(t.testo, 0, 0);
+    const scritta = tr(t.testo);                // nella lingua di chi guarda (anche nel co-op)
+    ctx.strokeText(scritta, 0, 0);
     ctx.fillStyle = t.colore;
-    ctx.fillText(t.testo, 0, 0);
+    ctx.fillText(scritta, 0, 0);
     ctx.restore();
   }
   ctx.globalAlpha = 1;

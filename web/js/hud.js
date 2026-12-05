@@ -9,6 +9,7 @@ import { disegnaFormaGranata, disegnaIconaMina } from './disegnoOggetti.js';
 import { disegnaArma } from './disegnoArmi.js';
 import { disegnaIconaC4 } from './c4.js';
 import { taneAperte } from './tane.js';
+import { tr } from './lingua.js';
 
 // Margine superiore per notch/barra di stato (letto una volta da CSS env())
 let _alto = null;
@@ -23,7 +24,9 @@ function margineAlto() {
   return _alto;
 }
 
+// il testo (in italiano) si mostra nella lingua scelta
 function testo(ctx, t, x, y, { font = 'bold 15px system-ui, sans-serif', colore = '#fff6dc', allinea = 'left', bordo = 4 } = {}) {
+  t = tr(String(t));
   ctx.font = font;
   ctx.textAlign = allinea;
   ctx.textBaseline = 'middle';
@@ -181,7 +184,7 @@ export function disegnaHud(ctx, W, H, stato, touch) {
   if (stato.bannerStanza) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, stato.bannerStanza.vita * 2);
-    testo(ctx, stato.bannerStanza.nome.toUpperCase(), W / 2, top + 52, {
+    testo(ctx, tr(stato.bannerStanza.nome).toUpperCase(), W / 2, top + 52, {
       font: '900 18px system-ui, sans-serif', allinea: 'center', colore: '#ffe9b0', bordo: 5,
     });
     ctx.restore();
@@ -287,7 +290,9 @@ export function disegnaHud(ctx, W, H, stato, touch) {
 
   // ---------- pulsante "Prendi <arma>" / "Apri il frigo" ----------
   if (stato.armaVicina || stato.vicinoFrigo) {
-    const nome = stato.armaVicina ? `Prendi ${CONFIG.armi[stato.armaVicina.arma].nome.toUpperCase()}` : 'Apri il frigo 🛒';
+    const nome = stato.armaVicina
+      ? tr('Prendi {arma}', { arma: tr(CONFIG.armi[stato.armaVicina.arma].nome).toUpperCase() })
+      : tr('Apri il frigo 🛒');
     const etichetta = touch ? nome : `${nome}  [E]`;
     ctx.font = 'bold 16px system-ui, sans-serif';
     const w = ctx.measureText(etichetta).width + 36;

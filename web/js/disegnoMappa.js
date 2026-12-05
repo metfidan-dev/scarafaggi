@@ -2,6 +2,7 @@
 // si dipingono anche le macchie), pezzi di muro in vista 3/4 e tane.
 
 import { CONFIG } from './config.js';
+import { tr } from './lingua.js';
 
 // Numeri pseudo-casuali ripetibili: il pavimento viene uguale a ogni partita
 function generatore(seme) {
@@ -350,7 +351,7 @@ function tappeto(c, t) {
     c.font = '900 34px system-ui, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(t.scritta, t.x + t.w / 2, t.y + t.h / 2 + 2);
+    c.fillText(tr(t.scritta), t.x + t.w / 2, t.y + t.h / 2 + 2);
   }
 }
 
@@ -921,7 +922,7 @@ const DETTAGLI_MOBILI = {
       ctx.fillStyle = 'rgba(40, 20, 5, 0.55)';
       ctx.font = '900 14px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(p.etichetta, p.x + p.w / 2, fondo - 60);
+      ctx.fillText(tr(p.etichetta), p.x + p.w / 2, fondo - 60);
     }
   },
   cassonetto: (ctx, p, fondo) => {
@@ -1286,11 +1287,11 @@ const DECORI_MURO = {
     c.fillStyle = 'rgba(240, 240, 230, 0.85)';
     c.font = '900 9px system-ui, sans-serif';
     c.textAlign = 'center';
-    c.fillText('OGGI', 0, -36);
+    c.fillText(tr('OGGI'), 0, -36);
     c.font = '700 7px system-ui, sans-serif';
     c.fillText('MARGHERITA 5€', 0, -25);
     c.fillText('DIAVOLA 6€', 0, -16);
-    c.fillText('BRICIOLE GRATIS', 0, -8);
+    c.fillText(tr('BRICIOLE GRATIS'), 0, -8);
     c.restore();
   } },
   graffito: { w: 130, d: (c, x, H, rnd) => {
@@ -1301,7 +1302,7 @@ const DECORI_MURO = {
     c.textAlign = 'center';
     c.lineWidth = 3;
     c.strokeStyle = 'rgba(20, 20, 20, 0.7)';
-    const testo = variante(['LÜLÜ CREW', 'W LE BRICIOLE', 'ZONA ANTENNE'], rnd);
+    const testo = tr(variante(['LÜLÜ CREW', 'W LE BRICIOLE', 'ZONA ANTENNE'], rnd));
     c.strokeText(testo, 0, 0);
     c.fillStyle = variante(['#ff5fa2', '#4fd1ff', '#ffd23f'], rnd);
     c.fillText(testo, 0, 0);

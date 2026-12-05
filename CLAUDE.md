@@ -4,6 +4,14 @@ Nome del gioco (DECISO con l'utente il 2026-12-05): **Lülü Bugs** (prima "Scar
 lo vede il giocatore (titolo, menu, inviti, graffito); cartella, repository, codice, chiavi di salvataggio
 (`scarafaggi.*`) e server `scarafaggi-coop` restano col vecchio nome per non rompere link e salvataggi.
 
+Lingue (richiesta utente 2026-12-05: "almeno tutto in inglese"): il gioco è bilingue, `web/js/lingua.js`.
+Si parte in inglese, in italiano se il dispositivo è in italiano; scelta nel menu (🌐), ricordata.
+REGOLA: nel codice i testi si scrivono in ITALIANO e si traducono solo quando si MOSTRANO, con `tr()`
+(già dentro `el()`/`bottone()` di interfaccia.js, `testo()` di hud.js, `disegnaTesti`, joystick,
+suggerimenti, `scritta()` del Percorso). Chiavi con segnaposto: `'Ondata {n} superata!'` riconosce
+`'Ondata 3 superata!'`. Ogni NUOVO testo visibile va aggiunto al dizionario `EN` di lingua.js; i testi
+senza traduzione finiscono in `window.__lingua.mancanti` (controllarli con una prova in inglese).
+
 ## Idea
 Gioco comico e splatter in stile cartoon, giocabile da mobile (touch).
 Il giocatore è uno scarafaggio armato in un appartamento contro umani, ciabatte,

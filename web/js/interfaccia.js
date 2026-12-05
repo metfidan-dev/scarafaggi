@@ -11,6 +11,7 @@ import { creaScarafaggio } from './scarafaggio.js';
 import { disegnaScarafaggio } from './disegnoScarafaggio.js';
 import { disegnaIconaC4 } from './c4.js';
 import { ELENCO_MAPPE } from './mappa.js';
+import { tr, LINGUE, linguaAttuale, impostaLingua } from './lingua.js';
 
 const MODALITA = {
   ondate: { nome: 'Ondate', spiega: 'resisti a ondate sempre più toste; negozio tra un\'ondata e l\'altra' },
@@ -101,10 +102,11 @@ function icona(id) {
 
 // ---------- costruzione ----------
 
+// i testi si scrivono in italiano e si mostrano nella lingua scelta (lingua.js)
 function el(tag, classe, testo) {
   const e = document.createElement(tag);
   if (classe) e.className = classe;
-  if (testo !== undefined) e.textContent = testo;
+  if (testo !== undefined) e.textContent = tr(String(testo));
   return e;
 }
 
@@ -222,6 +224,19 @@ export function creaInterfaccia(radice, azioni) {
       bottone('⭐ Potenziamenti', () => mostra('potenziamenti')),
       rigaAudio(),
     );
+    // lingua (si ricorda; il mondo si ridisegna con le scritte nella nuova lingua)
+    const sceltaLingua = el('div', 'scelta');
+    sceltaLingua.append(el('span', 'etichetta', '🌐'));
+    for (const [id, nome] of Object.entries(LINGUE)) {
+      const b = bottone('', () => {
+        impostaLingua(id);
+        azioni.anteprima?.(profilo.mappa);
+        ridisegna();
+      }, `chip ${linguaAttuale() === id ? 'scelto' : ''}`);
+      b.textContent = nome;
+      sceltaLingua.append(b);
+    }
+    s.append(sceltaLingua);
     s.append(azioniMenu, el('p', 'comandi', percorso
       ? 'PC: A/D o frecce corri · Spazio/W salta (tieni premuto per saltare più in alto) · J o clic spara · P pausa · M audio'
       : 'PC: WASD muovi · mouse mira e spara · Spazio granata · Q mina · F piazza C4 · G detona · E prendi/frigo · P pausa · M audio'));
@@ -300,7 +315,7 @@ export function creaInterfaccia(radice, azioni) {
     s.append(el('h2', '', '👥 Gioca con gli amici'), el('p', 'sottotitolo', `Fino a ${CONFIG.coop.maxGiocatori} giocatori insieme, sulla stessa casa`));
     if (dati.errore) s.append(el('p', 'errore', dati.errore));
     const nome = el('input', 'campo');
-    nome.placeholder = 'Il tuo nome';
+    nome.placeholder = tr('Il tuo nome');
     nome.maxLength = 14;
     nome.value = profilo.nome || '';
     const leggiNome = () => {
@@ -317,7 +332,7 @@ export function creaInterfaccia(radice, azioni) {
 
     s.append(el('p', 'sottotitolo separatore', 'oppure entra con il codice di un amico'));
     const codice = el('input', 'campo codice');
-    codice.placeholder = 'CODICE';
+    codice.placeholder = tr('CODICE');
     codice.maxLength = 4;
     codice.value = dati.codice || '';
     codice.autocapitalize = 'characters';
@@ -350,11 +365,11 @@ export function creaInterfaccia(radice, azioni) {
     const link = `${location.origin}${location.pathname}?stanza=${dati.codice}`;
     const condividi = el('div', 'azioni');
     condividi.append(bottone('📤 Invita', async () => {
-      const testo = `Vieni a schiacciare rivali con me su Lülü Bugs! Codice ${dati.codice}`;
+      const testo = tr('Vieni a schiacciare rivali con me su Lülü Bugs! Codice {c}', { c: dati.codice });
       if (navigator.share) {
         try { await navigator.share({ title: 'Lülü Bugs', text: testo, url: link }); } catch { /* annullato */ }
       } else {
-        try { await navigator.clipboard.writeText(link); alert('Link copiato! Incollalo su WhatsApp.'); } catch { prompt('Copia questo link:', link); }
+        try { await navigator.clipboard.writeText(link); alert(tr('Link copiato! Incollalo su WhatsApp.')); } catch { prompt(tr('Copia questo link:'), link); }
       }
     }));
     s.append(condividi);

@@ -20,6 +20,7 @@ import { disegnaHud } from './hud.js';
 import { calcolaVisione, inVista, disegnaBuio } from './visione.js';
 import { disegnaMina } from './mine.js';
 import { disegnaPercorso } from './disegnoPercorso.js';
+import { tr } from './lingua.js';
 
 // soloScena = true: niente joystick né HUD (sotto i menu)
 export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, soloScena = false) {
@@ -124,7 +125,7 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(35, 20, 8, 0.85)';
-    const scritta = c.morto ? `${c.nome} · torna tra ${Math.max(0, Math.ceil(CONFIG.coop.rinascita - c.tempoMorte))}` : c.nome;
+    const scritta = c.morto ? tr('{nome} · torna tra {n}', { nome: c.nome, n: Math.max(0, Math.ceil(CONFIG.coop.rinascita - c.tempoMorte)) }) : c.nome;
     ctx.strokeText(scritta, c.x, c.y - 136);
     ctx.fillStyle = c.costume.colore || '#fff6dc';
     ctx.fillText(scritta, c.x, c.y - 136);
@@ -143,9 +144,9 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(35, 20, 8, 0.85)';
-    ctx.strokeText(a.nome, a.x, a.y - 136);
+    ctx.strokeText(tr(a.nome), a.x, a.y - 136);
     ctx.fillStyle = '#ffe066';
-    ctx.fillText(a.nome, a.x, a.y - 136);
+    ctx.fillText(tr(a.nome), a.x, a.y - 136);
     ctx.fillStyle = 'rgba(30, 15, 5, 0.7)';
     ctx.fillRect(a.x - 20, a.y - 127, 40, 5);
     ctx.fillStyle = '#ffe066';
@@ -233,6 +234,7 @@ function bordiSchermo(ctx, W, H, dolore, g) {
 }
 
 function suggerimento(ctx, W, H, testo) {
+  testo = tr(testo);
   ctx.font = 'bold 16px system-ui, sans-serif';
   const w = ctx.measureText(testo).width + 28;
   ctx.fillStyle = 'rgba(40, 25, 10, 0.75)';

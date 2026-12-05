@@ -7,6 +7,7 @@ import { disegnaJoystick } from './joystick.js';
 import { disegnaTesti } from './testi.js';
 import { tile } from './percorso.js';
 import { audioAttivo } from './audio.js';
+import { tr } from './lingua.js';
 
 const SOLIDI = new Set(['#', 'B', '?', '!', 'x']);
 
@@ -210,7 +211,7 @@ function fiammiferi(ctx, x, y, T, c) {
   ctx.font = '900 9px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('FIAMMIFERI', x + T / 2, y + T / 2);
+  ctx.fillText(tr('FIAMMIFERI'), x + T / 2, y + T / 2);
   ctx.fillStyle = '#5a3a2a';                                    // striscia per accenderli
   ctx.fillRect(x + 1, y + T - 9, T - 2, 6);
   ctx.strokeStyle = 'rgba(40, 10, 5, 0.6)';
@@ -371,7 +372,7 @@ function zuccheriera(ctx, f, tempo) {
   ctx.fillStyle = '#7a4a1c';
   ctx.font = '900 16px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('ZUCCHERO', f.x, f.y - 60);
+  ctx.fillText(tr('ZUCCHERO'), f.x, f.y - 60);
 }
 
 // ---------------- scena ----------------
@@ -458,6 +459,7 @@ export function disegnaPercorso(schermo, stato, input, joystick, stat, soloScena
 // ---------------- interfaccia ----------------
 
 function scritta(ctx, t, x, y, { font = 'bold 16px system-ui, sans-serif', colore = '#fff6dc', allinea = 'left' } = {}) {
+  t = tr(String(t));
   ctx.font = font;
   ctx.textAlign = allinea;
   ctx.textBaseline = 'middle';

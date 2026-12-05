@@ -2,6 +2,7 @@
 // e restituisce un vettore di lunghezza 0..1 in joystick.vettore.
 
 import { CONFIG } from './config.js';
+import { tr } from './lingua.js';
 
 export function creaJoystick({ zona }) {
   const j = {
@@ -87,7 +88,7 @@ export function disegnaJoystick(ctx, j, fantasma, etichetta) {
     ctx.font = '14px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillText(etichetta, cx, cy + R + 10);
+    ctx.fillText(tr(etichetta), cx, cy + R + 10);
   }
   ctx.restore();
 }

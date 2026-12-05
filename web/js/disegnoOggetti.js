@@ -2,6 +2,7 @@
 
 import { CONFIG } from './config.js';
 import { disegnaZampa } from './splatter.js';
+import { tr } from './lingua.js';
 
 function ellisse(ctx, x, y, rx, ry) {
   ctx.beginPath();
@@ -109,7 +110,7 @@ export function disegnaOstacolo(ctx, o, tempo) {
     ctx.font = '900 12px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('FARINA', 0, -o.altezza * 0.45);
+    ctx.fillText(tr('FARINA'), 0, -o.altezza * 0.45);
     ctx.fillStyle = 'rgba(250, 248, 240, 0.6)';
     ctx.beginPath();
     ctx.ellipse(o.r * 0.6, 4, 18, 6, 0, 0, Math.PI * 2);
