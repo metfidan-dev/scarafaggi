@@ -236,6 +236,8 @@ try {
   scrivi(`rivali col giubbotto in scena: ${m.nemici.filter((n) => n.armaturaMax > 0).length} · alleati: ${m.alleati.length}`);
   scrivi(`tipi di rivali visti: ${Object.keys(tipiVisti).join(', ') || 'nessuno'} | in scena: ${m.nemici.map((n) => n.tipoNemico + (n.morto ? '†' : '')).join(', ')}`);
   scrivi(`a terra: ${m.bottino.map((b) => b.tipo + (b.arma ? ':' + b.arma : '')).join(', ') || 'niente'} | particelle ${m.particelle.length}`);
+  // guarda=tipo: la foto finale inquadra quel rivale (es. guarda=topo)
+  if (q.get('guarda')) bot.segui = m.nemici.find((n) => n.tipoNemico === q.get('guarda')) || null;
   // lingua=en: traduce tutte le scritte comparse (e le schede) e dice quali mancano nel dizionario
   if (q.get('lingua')) {
     const { impostaLingua, tr } = await import('../js/lingua.js');

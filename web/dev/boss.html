@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Boss (sviluppo)</title>
+<style>
+  body { margin: 0; background: #6b5a48; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="tela"></canvas>
+<script type="module">
+// STRUMENTO DI SVILUPPO: il boss (Sergente Sorcio) grande e intero, in tutte le pose, su un pavimento.
+// ?scala=2.4&tempo=1.3&pose=normale,mira,preavviso,carica,infuriato,stordito,morto&confronto=0
+// confronto=1: accanto a uno scarafaggio, alla grandezza vera del gioco (per le proporzioni)
+import { creaScarafaggio, animaScarafaggio } from '../js/scarafaggio.js';
+import { disegnaScarafaggio } from '../js/disegnoScarafaggio.js';
+import { disegnaTopo } from '../js/disegnoTopo.js';
+import { creaArma } from '../js/armi.js';
+import { CONFIG } from '../js/config.js';
+
+const q = new URLSearchParams(location.search);
+const scala = +(q.get('scala') || 2.4);
+const tempo = +(q.get('tempo') || 1.3);
+const POSE = {
+  normale: {},
+  mira: { mira: { x: 0.95, y: -0.3 }, arma: { rinculo: 0.6 } },
+  preavviso: { preavviso: true, colpo: 0.6 },
+  carica: { inCarica: true, velRel: 1 },
+  infuriato: { furiosa: 1, mira: { x: 0.9, y: 0.4 } },
+  stordito: { stordito: 1 },
+  morto: { morto: true, tempoMorte: 1 },
+};
+const nomi = (q.get('pose') || 'normale,mira,preavviso,carica,infuriato,stordito,morto').split(',');
+const confronto = q.get('confronto') === '1';
+const tela = document.getElementById('tela');
+const ctx = tela.getContext('2d');
+const passoX = 210 * scala, alto = 245 * scala;
+tela.width = nomi.length * passoX + (confronto ? 80 * scala : 0) + 20;
+tela.height = alto + 30;
+// pavimento a piastrelle
+ctx.fillStyle = '#b9a688';
+ctx.fillRect(0, 0, tela.width, tela.height);
+ctx.strokeStyle = 'rgba(90, 70, 50, 0.25)';
+for (let x = 0; x < tela.width; x += 40 * scala) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, tela.height); ctx.stroke(); }
+for (let y = 0; y < tela.height; y += 40 * scala) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(tela.width, y); ctx.stroke(); }
+nomi.forEach((nome, i) => {
+  const n = creaScarafaggio(0, 0, { squadra: 'nemici', arma: 'mitra' });
+  n.arma = creaArma('mitra');
+  n.boss = true;
+  n.tempo = tempo + i * 0.41;
+  n.fase = n.tempo * 6;
+  animaScarafaggio(n, 0.016, { x: 0, y: 0 }, null, false);
+  const extra = { ...POSE[nome] };
+  if (extra.arma) { Object.assign(n.arma, extra.arma); delete extra.arma; }
+  Object.assign(n, extra);
+  const x = 10 + i * passoX + passoX * 0.36, y = alto - 6 * scala;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scala, scala);
+  disegnaTopo(ctx, n);
+  ctx.restore();
+  ctx.fillStyle = '#3a2410';
+  ctx.font = 'bold 16px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText(nome, x, alto + 20);
+});
+if (confronto) {
+  const s = creaScarafaggio(0, 0, { costume: { maglia: 'canottiera' } });
+  s.tempo = 1;
+  animaScarafaggio(s, 0.016, { x: 0, y: 0 }, null, false);
+  ctx.save();
+  ctx.translate(10 + nomi.length * passoX + 40 * scala, alto - 6 * scala);
+  ctx.scale(scala, scala);
+  disegnaScarafaggio(ctx, s);
+  ctx.restore();
+}
+document.title = 'pronta';
+</script>
+</body>
+</html>

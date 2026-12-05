@@ -345,6 +345,11 @@ Muri: rettangoli a terra; si disegnano con la cima spostata in su di `CONFIG.map
   carica col "!" di preavviso (se sbatte contro un muro resta stordito 1,4 s), 3 granate, rinforzi sotto 2/3 e 1/3;
   sotto 1/3 infuriato. Le esplosioni lo stordiscono al massimo 0,35 s. Barra della vita in basso al centro (hud.js).
   Da morto: tante monete, stimpack, granate, "BOSS SCONFITTO!" e festa. Co-op: bit 128 carica, 256 preavviso.
+  Disegno (rifatto con l'utente il 2026-12-05, approvato): DI FRONTE alla camera come gli altri personaggi (di
+  profilo le braccia non tornavano mai), mitragliatrice a CANNE ROTANTI orizzontale davanti alle anche con due
+  maniglie sopra; ogni braccio scende dalla sua spalla (gomito in fuori) al pugno sulla maniglia dalla sua parte:
+  le braccia non si incrociano e non attraversano l'arma. L'arma si inclina poco con la mira (solo disegno).
+  Anteprima: `dev/boss.html?scala=2.4&pose=normale,mira,...&confronto=1`.
 - Più avanti come nemici speciali/boss: Ciabatta volante, Spruzzino insetticida (a distanza),
   Aspirapolvere (carica e risucchia), Boss: Ciabatta Gigante.
 
