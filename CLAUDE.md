@@ -205,6 +205,7 @@ Modalità originarie del progetto:
   distanza, giro laterale e raffiche se ti vedono), bottino.
 - `web/js/antipatici.js` — nemici speciali (antipatici dagli shorts + mosche e formiche): mosse, battute, comparse.
 - `web/js/disegnoInsetti.js` — disegno di mosche (volano, ombra a terra) e formiche.
+- `web/js/boss.js` / `web/js/disegnoTopo.js` — il boss Sergente Sorcio: arrivo, attacchi, disegno.
 - `web/js/ondate.js` — pausa → combattimento → ondata superata; tane lontane e fuori dalla tua vista.
 - `web/js/bottino.js` — monete, armi, munizioni, granate a terra; raccolta e scambio arma.
 - `web/js/combattimento.js` — danni (con splatter e suoni), morte, separazione tra personaggi.
@@ -323,6 +324,14 @@ Muri: rettangoli a terra; si disegnano con la cima spostata in su di `CONFIG.map
   GRANDEZZA fisica (insetti piccoli); per altre distanze usare altri nomi (es. `raggioUrlo`).
   Prova: `dev/simulazione.html?speciali=sciura,mosca&pacifista=1&fermo=1&unaTana=1&soldi=30&monete=5&lingua=en`
   (`debugSpeciali=1` stampa posizioni e stato), galleria `dev/galleria.html?da=13`.
+- **Boss (FATTO 2026-12-05, richiesta utente: "un topo rambo... molto molto più difficile da uccidere"):** il
+  SERGENTE SORCIO, topo commando ORIGINALE (non Rambo: bandana, cinturone, sigaro, cicatrice), `web/js/boss.js` +
+  `disegnoTopo.js`, parametri `CONFIG.nemici.tipi.topo` e `CONFIG.boss`. Arriva a caso dall'ondata 5 (mai due ondate
+  di fila, sicuro dopo 3 senza; a un punto a caso dell'ondata) o a un nuovo livello delle tane dal 3; allarme +
+  banner/avviso; vita 140 (+10%/ondata, +50% per ogni giocatore in più). Attacchi a turno: spazzata col mitra,
+  carica col "!" di preavviso (se sbatte contro un muro resta stordito 1,4 s), 3 granate, rinforzi sotto 2/3 e 1/3;
+  sotto 1/3 infuriato. Le esplosioni lo stordiscono al massimo 0,35 s. Barra della vita in basso al centro (hud.js).
+  Da morto: tante monete, stimpack, granate, "BOSS SCONFITTO!" e festa. Co-op: bit 128 carica, 256 preavviso.
 - Più avanti come nemici speciali/boss: Ciabatta volante, Spruzzino insetticida (a distanza),
   Aspirapolvere (carica e risucchia), Boss: Ciabatta Gigante.
 

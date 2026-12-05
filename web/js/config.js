@@ -193,6 +193,7 @@ export const CONFIG = {
     valori: {
       teppista: 10, mitragliere: 20, bombarolo: 30, scavatore: 40,
       sciura: 25, viscido: 25, bullo: 30, caporale: 35, dottoreLosco: 40, infermiera: 30, riccone: 50, mosca: 5, formica: 5,
+      topo: 500,
     },
     bonusOndata: 50,           // per ogni ondata superata (moltiplicato per il numero)
   },
@@ -451,6 +452,20 @@ export const CONFIG = {
         costume: { maglia: 'completo', colore: '#22252e', cravatta: '#c9a227', sigaro: true, orologio: true },
         distanza: 380, ogni: [7, 9], quanti: 2, maxChiamate: 3, tipoChiamato: 'teppista',
       },
+      // ---- BOSS (boss.js): arriva a caso, tanta vita, attacchi a turno; barra della vita in alto ----
+      topo: {
+        speciale: true, boss: true, nome: 'Sergente Sorcio', arma: 'mitra', vita: 140, velocita: 140,
+        soldi: [35, 50], raggio: 26,          // (raggio = grandezza fisica)
+        costume: { maglia: 'nessuna' },
+        distanza: 250,
+        pausa: [0.9, 1.6],                    // tra un attacco e l'altro (meno quando è infuriato)
+        raffica: { durata: 1.7, ampiezza: 0.65 },          // spazzata col mitragliatore (radianti per lato)
+        carica: { preavviso: 0.7, velocita: 560, durata: 0.9, danno: 5, spinta: 520, stordimento: 0.8, sbatte: 1.4 },
+        granate: { quante: 3, sparpaglia: 90 },
+        rinforzi: { quanti: 2, soglie: [0.66, 0.33] },     // chiama aiuto quando scende sotto queste frazioni di vita
+        infuriato: 0.33,                      // sotto questa frazione: più veloce e senza pause
+        stordimentoMax: 0.35,                 // le esplosioni lo stordiscono solo per poco
+      },
       // ---- INSETTI: arrivano in gruppo (CONFIG.speciali.gruppi) ----
       mosca: {
         speciale: true, insetto: true, vola: true, nome: 'Mosche', vita: 1, velocita: 245, soldi: [0, 1], raggio: 11,
@@ -463,6 +478,14 @@ export const CONFIG = {
         danno: 0.5, morsi: 1, vistaMonete: 520,
       },
     },
+  },
+
+  // Boss: dall'ondata "da" (tane: dal livello "daLivello") può arrivare a caso durante un'ondata;
+  // mai in due ondate di fila; se non arriva per "garantitoOgni" ondate, arriva di sicuro. Uno alla volta.
+  boss: {
+    da: 5, probabilita: 0.45, garantitoOgni: 3, dopo: [0.3, 0.7],  // a che punto dell'ondata (frazione dei rivali usciti)
+    daLivello: 3, probLivello: 0.5,         // tane: a ogni nuovo livello, da questo in poi
+    vitaPerGiocatore: 0.5,                  // co-op: +50% di vita per ogni giocatore in più
   },
 
   // Antipatici e insetti: da quale ondata (o livello delle tane) possono comparire, e quanto spesso

@@ -302,6 +302,18 @@ const RICETTE = {
   carta: (d, t) => [soffio(d, t, 'highpass', 3200, 1600, 0.12, 0.25)],
   // scatolone che si sfascia
   scatolata: (d, t) => [tono(d, t, 'sine', 150, 55, 0.16, 0.6), soffio(d, t, 'lowpass', 900, 200, 0.14, 0.45)],
+  // ---- boss (boss.js) ----
+  // squittio del topo: due strilli acuti col tremolio
+  squittio: (d, t) => [
+    tono(d, t, 'sawtooth', 1500, 2600, 0.12, 0.07),
+    tono(d, t + 0.13, 'sawtooth', 2300, 1300, 0.22, 0.07),
+    tono(d, t, 'square', 760, 1100, 0.3, 0.04),
+  ],
+  // carica: zampate pesanti che rimbombano
+  carica: (d, t) => [0, 0.11, 0.22, 0.33, 0.44].flatMap((k) => [
+    tono(d, t + k, 'sine', 110, 45, 0.12, 0.5),
+    soffio(d, t + k, 'lowpass', 500, 120, 0.1, 0.3),
+  ]),
   // "AHIA!": vocina che sale e poi crolla
   ahia: (d, t) => [tono(d, t, 'square', 330, 560, 0.09, 0.09), tono(d, t + 0.09, 'square', 600, 260, 0.28, 0.1)],
   vittoria: (d, t) => [

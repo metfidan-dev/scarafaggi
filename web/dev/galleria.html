@@ -16,6 +16,7 @@
 import { creaScarafaggio, animaScarafaggio } from '../js/scarafaggio.js';
 import { disegnaScarafaggio } from '../js/disegnoScarafaggio.js';
 import { disegnaInsetto } from '../js/disegnoInsetti.js';
+import { disegnaTopo } from '../js/disegnoTopo.js';
 import { creaArma } from '../js/armi.js';
 import { TIPI_NPC } from '../js/npc.js';
 import { CONFIG } from '../js/config.js';
@@ -50,6 +51,11 @@ const tutte = [
   ['mosca in picchiata', null, { tipoNemico: 'mosca', insetto: true, colpo: 1 }],
   ['formica', null, { tipoNemico: 'formica', insetto: true, velRel: 1 }],
   ['formica con moneta', null, { tipoNemico: 'formica', insetto: true, carica: 1 }],
+  // il boss (disegnoTopo.js)
+  ['Sergente Sorcio', { squadra: 'nemici', arma: 'mitra' }, { boss: true, mira: { x: 0.9, y: 0.3 } }],
+  ['boss: preavviso', { squadra: 'nemici', arma: 'mitra' }, { boss: true, preavviso: true }],
+  ['boss: carica', { squadra: 'nemici', arma: 'mitra' }, { boss: true, inCarica: true, velRel: 1 }],
+  ['boss infuriato, stordito', { squadra: 'nemici', arma: 'mitra' }, { boss: true, furiosa: 1, stordito: 1 }],
 ];
 // ?da=N&a=M: solo una parte (es. ?da=14 = gli antipatici)
 const pose = tutte.slice(+(q.get('da') || 0), q.get('a') ? +q.get('a') : undefined);
@@ -74,7 +80,10 @@ pose.forEach(([nome, opz, extra], i) => {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scala, scala);
-  if (s.insetto) {
+  if (s.boss) {
+    ctx.scale(0.75, 0.75);
+    disegnaTopo(ctx, s);
+  } else if (s.insetto) {
     s.velRel = vel;
     s.fase = s.tempo * 8;
     ctx.translate(0, -10);

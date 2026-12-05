@@ -277,6 +277,19 @@ export function disegnaHud(ctx, W, H, stato, touch) {
     }
   }
 
+  // ---------- boss: nome e barra della vita in basso al centro (in alto c'è già troppa roba) ----------
+  const boss = stato.mondo.nemici.find((n) => n.boss && !n.morto);
+  if (boss) {
+    const w = Math.min(320, W * 0.5);
+    const x = (W - w) / 2, y = H - 34;
+    pannello(ctx, x - 8, y - 24, w + 16, 40, 10);
+    testo(ctx, tr(CONFIG.nemici.tipi.topo.nome).toUpperCase(), W / 2, y - 12, {
+      font: '900 13px system-ui, sans-serif', allinea: 'center', colore: boss.furiosa ? '#ff7a6a' : '#ffcf8a', bordo: 3,
+    });
+    const lampeggia = boss.furiosa && Math.floor(stato.tempo * 6) % 2 === 0;
+    barra(ctx, x, y - 2, w, 10, boss.vita / boss.vitaMax, lampeggia ? '#ff8a5a' : '#e0533d');
+  }
+
   // ---------- pulsante "Prendi <arma>" / "Apri il frigo" ----------
   if (stato.armaVicina || stato.vicinoFrigo) {
     const nome = stato.armaVicina

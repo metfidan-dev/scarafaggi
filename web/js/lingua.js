@@ -321,12 +321,26 @@ const EN = {
   'Tenete il resto!': 'Keep the change!',
   'Moneta rubata!': 'Coin stolen!',
   'COMBO x{n}!': 'COMBO x{n}!',
+  // il boss (boss.js)
+  'Sergente Sorcio': 'Sergeant Squeaks',
+  'ARRIVA IL SERGENTE SORCIO!': 'SERGEANT SQUEAKS IS COMING!',
+  'Il boss: tanta vita e attacchi tosti': 'The boss: lots of health, nasty attacks',
+  'IL BOSS! Fallo sbattere contro un muro quando carica': 'THE BOSS! Make him hit a wall when he charges',
+  'ATTENTI, VERMI!': 'LISTEN UP, MAGGOTS!',
+  'CHI HA TOCCATO IL MIO FORMAGGIO?': 'WHO TOUCHED MY CHEESE?',
+  'RAGAZZI, A ME!': 'BOYS, TO ME!',
+  'RINFORZI!': 'BACKUP!',
+  'TRAVOLGO TUTTO!': 'COMING THROUGH!',
+  'LEVATEVI!': 'OUTTA MY WAY!',
+  '...chi ha messo qui il muro?': '...who put this wall here?',
+  'SBADABAM!': 'KA-BLAM!',
+  'BOSS SCONFITTO!': 'BOSS DEFEATED!',
 };
 
 // Uguali in tutte le lingue (nomi propri, tormentoni): non sono "traduzioni mancanti"
 const UGUALI = new Set([
   'LÜLÜ BUGS', 'Lülü Bugs', 'LÜLÜLÜÜÜ!', 'LÜLÜLÜLÜ!', 'DÜKTUR YOKMU DÜKTUR!', 'LÜLÜ CREW', 'MOZZARELLA', 'FRAGILE',
-  'MARGHERITA 5€', 'DIAVOLA 6€', 'C4', '+1 C4', 'BOOM', 'SPLAT!', 'Stimpack', 'Garage', 'Pizzeria', '×', 'JACKPOT!',
+  'MARGHERITA 5€', 'DIAVOLA 6€', 'C4', '+1 C4', 'BOOM', 'SPLAT!', 'Stimpack', 'Garage', 'Pizzeria', '×', 'JACKPOT!', 'BONK!',
 ]);
 
 // ---------------- motore ----------------

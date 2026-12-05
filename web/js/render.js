@@ -8,6 +8,7 @@
 import { CONFIG } from './config.js';
 import { disegnaScarafaggio } from './disegnoScarafaggio.js';
 import { disegnaInsetto, altezzaMosca } from './disegnoInsetti.js';
+import { disegnaTopo } from './disegnoTopo.js';
 import {
   disegnaOstacolo, disegnaProiettile, disegnaParticella, disegnaGranata, disegnaEsplosione,
 } from './disegnoOggetti.js';
@@ -85,7 +86,7 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
   const compagniVisti = mondo.giocatori.filter((x) => x !== g && inquadrato(x.x, x.y) && visibile(x.x, x.y));
   for (const c of compagniVisti) el.push({ y: c.y, d: () => disegnaScarafaggio(ctx, c) });
   const nemiciVisti = mondo.nemici.filter((n) => inquadrato(n.x, n.y) && visibile(n.x, n.y));
-  for (const n of nemiciVisti) el.push({ y: n.y, d: () => (n.insetto ? disegnaInsetto(ctx, n) : disegnaScarafaggio(ctx, n)) });
+  for (const n of nemiciVisti) el.push({ y: n.y, d: () => disegnaNemico(ctx, n) });
   const alleatiVisti = mondo.alleati.filter((a) => inquadrato(a.x, a.y) && visibile(a.x, a.y));
   for (const a of alleatiVisti) el.push({ y: a.y, d: () => disegnaScarafaggio(ctx, a) });
   const npcVisti = (mondo.npc || []).filter((n) => inquadrato(n.x, n.y) && visibile(n.x, n.y));
@@ -106,8 +107,12 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
   for (const e of espVisibili) disegnaEsplosione(ctx, e);
   for (const n of nemiciVisti) {
     if (n.morto || n.comparsa < 1) continue;
-    // sopra la testa: più in basso per gli insetti (la mosca vola)
+    // sopra la testa: più in basso per gli insetti (la mosca vola); il boss ha la sua barra nell'HUD
     const yb = n.y - (n.insetto ? (n.vola ? altezzaMosca(n) + 32 : 40) : 122);
+    if (n.boss) {
+      nomeSopra(ctx, n, g, 'bold 14px system-ui, sans-serif', '#ff9a7a', 215);
+      continue;
+    }
     // giubbotto (azzurro) sopra la vita (rossa): si vedono solo se intaccati
     if (n.armatura > 0) {
       ctx.fillStyle = 'rgba(30, 15, 5, 0.7)';
@@ -122,22 +127,7 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
       ctx.fillRect(n.x - 15, yb + 1, 30 * (n.vita / n.vitaMax), 3);
     }
     // gli antipatici hanno il nome sopra la testa, quando ti sono vicini
-    if (n.speciale && !n.insetto) {
-      const d = Math.hypot(n.x - g.x, n.y - g.y);
-      if (d < 480) {
-        ctx.globalAlpha = Math.min(1, (480 - d) / 80);
-        ctx.font = 'italic bold 12px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(35, 20, 8, 0.85)';
-        const nome = tr(CONFIG.nemici.tipi[n.tipoNemico].nome);
-        ctx.strokeText(nome, n.x, n.y - 140);
-        ctx.fillStyle = '#ffcf8a';
-        ctx.fillText(nome, n.x, n.y - 140);
-        ctx.globalAlpha = 1;
-      }
-    }
+    if (n.speciale && !n.insetto) nomeSopra(ctx, n, g, 'italic bold 12px system-ui, sans-serif', '#ffcf8a', 140);
   }
   presentaNuovi(stato, nemiciVisti);
   // compagni: nome (e conto alla rovescia se a terra)
@@ -234,6 +224,30 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
   if (CONFIG.debug.mostraFps) disegnaDebug(ctx, H, schermo, stat, input);
 }
 
+// Rivali di ogni tipo: scarafaggi, insetti, il boss
+function disegnaNemico(ctx, n) {
+  if (n.boss) disegnaTopo(ctx, n);
+  else if (n.insetto) disegnaInsetto(ctx, n);
+  else disegnaScarafaggio(ctx, n);
+}
+
+// Nome sopra la testa (antipatici e boss), quando sono vicini
+function nomeSopra(ctx, n, g, font, colore, altezza) {
+  const d = Math.hypot(n.x - g.x, n.y - g.y);
+  if (d >= 480) return;
+  ctx.globalAlpha = Math.min(1, (480 - d) / 80);
+  ctx.font = font;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(35, 20, 8, 0.85)';
+  const nome = tr(CONFIG.nemici.tipi[n.tipoNemico].nome);
+  ctx.strokeText(nome, n.x, n.y - altezza);
+  ctx.fillStyle = colore;
+  ctx.fillText(nome, n.x, n.y - altezza);
+  ctx.globalAlpha = 1;
+}
+
 // La prima volta che vedi un antipatico (o un gruppo di insetti) in una partita, una scheda in alto ti dice
 // chi è e cosa fa. È solo di questo schermo (nel co-op ognuno vede la sua).
 const DESCRIZIONI = {
@@ -246,6 +260,7 @@ const DESCRIZIONI = {
   riccone: 'Paga altri rivali. Pieno di soldi!',
   mosca: 'Ti ronzano intorno e mordono',
   formica: 'Si portano via le monete a terra',
+  topo: 'IL BOSS! Fallo sbattere contro un muro quando carica',
 };
 const DURATA_SCHEDA = 3.6;
 
@@ -287,11 +302,10 @@ function disegnaPresentazione(ctx, W, stato) {
   ctx.fillStyle = 'rgba(255, 230, 190, 0.12)';
   ctx.fillRect(x + 6, y + 6, 62, h - 12);
   const r = { ...p.n, x: 0, y: 0, verso: 1, lampo: 0, comparsa: 1, morto: false, stordito: 0 };
-  ctx.translate(x + 37, y + h - (r.insetto ? 22 : 4));
-  const k = r.insetto ? 1.5 : 0.55;
+  ctx.translate(x + 37 - (r.boss ? 6 : 0), y + h - (r.insetto ? 22 : 4));
+  const k = r.boss ? 0.36 : r.insetto ? 1.5 : 0.55;
   ctx.scale(k, k);
-  if (r.insetto) disegnaInsetto(ctx, r);
-  else disegnaScarafaggio(ctx, r);
+  disegnaNemico(ctx, { ...r, preavviso: false, inCarica: false });
   ctx.restore();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';

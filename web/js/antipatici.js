@@ -113,12 +113,18 @@ export function preparaSpeciale(n, T) {
     ia.ritirata = 0;
   }
   if (n.tipoNemico === 'formica') { ia.morso = 0; ia.cerca = 0; ia.moneta = null; }
+  if (T.boss) {
+    n.boss = true;
+    ia.fase = 'avvicina';
+    ia.timer = 2;
+    ia.soglie = [...T.rinforzi.soglie];
+  }
 }
 
 // ---------------- aiuti ----------------
 
 // Bersaglio, distanza, direzione e se lo vede (muri in mezzo / troppo lontano)
-function punta(n, mondo, soloUmani = false) {
+export function punta(n, mondo, soloUmani = false) {
   let b;
   if (soloUmani) {
     const vivi = mondo.giocatori.filter((g) => !g.morto);
@@ -135,7 +141,7 @@ function punta(n, mondo, soloUmani = false) {
 }
 
 // Verso il bersaglio: dritto se lo vede, altrimenti per la strada tra le stanze
-function avvicina(n, mondo, ux, uy, vede) {
+export function avvicina(n, mondo, ux, uy, vede) {
   if (vede) return { x: ux, y: uy };
   return direzioneFlusso(mondo.mappa.griglia, n.x, n.y) || { x: ux, y: uy };
 }

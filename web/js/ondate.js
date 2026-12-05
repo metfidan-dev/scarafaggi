@@ -4,6 +4,7 @@
 import { CONFIG } from './config.js';
 import { conFacilita } from './nemici.js';
 import { scegliSpeciale, generaRivali } from './antipatici.js';
+import { preparaBossOndata, controllaBossOndata } from './boss.js';
 import { lineaLibera } from './collisioni.js';
 import { suono } from './audio.js';
 import { festeggiaTutti } from './festa.js';
@@ -24,7 +25,7 @@ function banner(o, titolo, sotto, durata = 2.2) {
 }
 
 // Sceglie una tana lontana dai giocatori e fuori dalla loro vista (se nessuna va bene, la più lontana)
-function scegliTana(mondo) {
+export function scegliTana(mondo) {
   const vivi = mondo.giocatori.filter((g) => !g.morto);
   const muri = mondo.mappa.muri;
   const dist = (t) => Math.min(...vivi.map((g) => Math.hypot(t.x - g.x, t.y - g.y)));
@@ -79,6 +80,7 @@ export function aggiornaOndate(stato, dt) {
       o.prossima = 0.5;
       banner(o, `Ondata ${o.numero}`, `${o.totale} rivali in arrivo`);
       suono('ondata');
+      preparaBossOndata(o);                    // arriverà il boss in questa ondata? (boss.js)
     }
     return;
   }
@@ -97,6 +99,7 @@ export function aggiornaOndate(stato, dt) {
     o.daGenerare--;
     o.prossima = conFacilita(o.numero, O.intervalloComparsa, F.intervallo);
   }
+  controllaBossOndata(stato);
   if (o.daGenerare === 0 && vivi === 0) {
     for (const g of mondo.giocatori) {
       if (!g.morto) g.vita = Math.min(g.vitaMax, g.vita + CONFIG.giocatore.curaFineOndata);

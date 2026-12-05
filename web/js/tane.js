@@ -6,6 +6,7 @@ import { CONFIG } from './config.js';
 import { creaNemico, conFacilita } from './nemici.js';
 import { scegliTipo } from './ondate.js';
 import { scegliSpeciale, generaRivali } from './antipatici.js';
+import { controllaBossTane } from './boss.js';
 import { creaCampo, calcolaFlusso, cellaLiberaCasuale } from './navigazione.js';
 import { stanzaDi } from './mappa.js';
 import { suono } from './audio.js';
@@ -87,7 +88,9 @@ export function aggiornaTane(stato, dt) {
 
   if (s.vinta || mondo.giocatori.every((g) => g.morto)) return;
   s.tempo += dt;
+  const livelloPrima = s.livello;
   s.livello = 1 + Math.floor(s.tempo / T.livelloOgni);
+  controllaBossTane(stato, livelloPrima);            // a un nuovo livello può arrivare il boss (boss.js)
 
   const aperte = mondo.tane.filter((t) => t.aperta);
   if (!aperte.length) {

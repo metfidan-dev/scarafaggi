@@ -18,6 +18,10 @@ import { schizzo, spiaccica, bruciatura, fiamme, fumo, bossolo } from './splatte
 import { suono, impostaAscoltatore } from './audio.js';
 import { OGGETTI_IN_MANO } from './npc.js';
 import { SUONI_FRASI } from './antipatici.js';
+import { FRASI_BOSS } from './boss.js';
+
+// gli ospiti ricavano lo squittio del boss dalle sue battute
+const SUONI_BOSS = Object.fromEntries([...FRASI_BOSS.arrivo, ...FRASI_BOSS.rinforzi].map((f) => [f, 'squittio']));
 
 // Suoni degli NPC che l'ospite ricava dalle loro battute (arrivano come scritte)
 const SUONI_BATTUTE = { 'EHI BELLA!': 'fischio', 'Ciao bambola!': 'fischio', 'Bella borsetta...': 'fischio', 'AHIA! IL PIEDE!': 'ahia' };
@@ -32,7 +36,8 @@ const SUONO_PROIETTILE = { briciola: 'fionda', pallottola: 'pistola', razzo: 'la
 // 16 mani vuote (il Bullo ha appena lanciato), 32 sbuffa, 64 si china (cura)
 function bitSpeciale(n) {
   return (n.carica ? 1 : 0) | (n.furia > 0 ? 2 : 0) | (n.urla > 0 ? 4 : 0) | (n.furiosa > 0 ? 8 : 0)
-    | (n.vuoto > 0 ? 16 : 0) | (n.sbuffo > 0 ? 32 : 0) | (n.chino ? 64 : 0);
+    | (n.vuoto > 0 ? 16 : 0) | (n.sbuffo > 0 ? 32 : 0) | (n.chino ? 64 : 0)
+    | (n.inCarica ? 128 : 0) | (n.preavviso ? 256 : 0);           // (il boss: carica, "!" prima di caricare)
 }
 const COLORI_BRICIOLA = ['#e8c27a', '#d9a95b', '#f0d49a', '#c98f45'];
 
@@ -363,6 +368,7 @@ export function applicaIstantanea(vista, ist) {
         if (T.insetto) c.insetto = true;
         if (T.vola) c.vola = true;
         if (T.raggio) c.raggio = T.raggio;
+        if (T.boss) { c.boss = true; suono('squittio', c); }
       }
       const colpo = r[18] || 0;
       if (c.tipoNemico === 'mosca' && colpo > 0 && !(c.colpo > 0) && !nuovo) suono('ronzio', c);
@@ -376,6 +382,9 @@ export function applicaIstantanea(vista, ist) {
       c.vuoto = b & 16 ? 1 : 0;
       c.sbuffo = b & 32 ? 1 : 0;
       c.chino = !!(b & 64);
+      if (b & 128 && !c.inCarica && !nuovo) suono('carica', c);
+      c.inCarica = !!(b & 128);
+      c.preavviso = !!(b & 256);
     }
     if (r[17]) {
       const [sx, sy, prog] = r[17];
@@ -515,7 +524,7 @@ export function applicaIstantanea(vista, ist) {
     if (vista.visti.testi.has(uid)) continue;
     vista.visti.testi.add(uid);
     aggiungiTesto(mondo, testo, x, y, colore, uid, !!grande);
-    const s = SUONI_BATTUTE[testo] || SUONI_FRASI[testo];
+    const s = SUONI_BATTUTE[testo] || SUONI_FRASI[testo] || SUONI_BOSS[testo] || (testo === 'BONK!' ? 'scatolata' : null);
     if (s) suono(s, { x, y });
     if (testo === 'JACKPOT!') suono('cassa', { x, y });
   }

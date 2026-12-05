@@ -15,6 +15,8 @@ import { fumo } from './splatter.js';
 import { suono } from './audio.js';
 import { aggiungiTesto } from './testi.js';
 import { decidiSpeciale, preparaSpeciale } from './antipatici.js';
+import { decidiBoss } from './boss.js';
+import { festeggiaTutti } from './festa.js';
 
 const caso = (a, b) => a + Math.random() * (b - a);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -199,6 +201,7 @@ function decidi(n, mondo, dt) {
   const ia = n.ia;
   if (n.scavo) return { ...decidiScavatore(n, mondo, dt), fuoco: false };
   if (n.comparsa < 1 || mondo.giocatori.every((g) => g.morto)) return { dir: FERMO, mira: null, fuoco: false };
+  if (T.boss) return decidiBoss(n, mondo, dt);
   if (T.speciale) return decidiSpeciale(n, mondo, dt, T);
 
   const b = scegliBersaglio(n, mondo);
@@ -258,6 +261,16 @@ function lasciaBottino(mondo, n) {
       suono('cassa', n);
     }
     if (n.rubati > 0) aggiungiTesto(mondo, 'Soldi recuperati!', n.x, n.y - 30, '#9cff8a');
+    if (T.boss) {
+      // boss sconfitto: scritta grande, stimpack e granate sicuri, e tutti festeggiano
+      for (const tipo of ['stimpack', 'stimpack', 'granate', 'granate', 'mine']) mondo.bottino.push(creaBottino(tipo, n.x, n.y));
+      aggiungiTesto(mondo, 'BOSS SCONFITTO!', n.x, n.y - 70, '#ffd84a', undefined, true);
+      suono('vittoria');
+      mondo.scossa = Math.max(mondo.scossa, 0.6);
+      for (const g of mondo.giocatori) g.attesaFesta = 0;
+      festeggiaTutti(mondo, 0.5);
+      return;
+    }
     if (T.insetto) return;
     if (Math.random() < B.probGranate) mondo.bottino.push(creaBottino('granate', n.x, n.y));
     if (Math.random() < B.probStimpack * 2) mondo.bottino.push(creaBottino('stimpack', n.x, n.y));
@@ -305,9 +318,12 @@ export function aggiornaNemici(mondo, dt) {
     // in furia (ha sentito il Caporale): più veloce e con meno pause
     n.furia = Math.max(0, (n.furia || 0) - dt);
     n.velocitaMax = n.velocitaBase * (n.furia > 0 ? CONFIG.nemici.tipi.caporale.velocitaFuria : 1);
+    // il boss: le esplosioni lo stordiscono solo per un attimo (ma se sbatte contro un muro resta intontito)
+    if (n.boss && !n.ia.sbattuto) n.stordito = Math.min(n.stordito || 0, CONFIG.nemici.tipi.topo.stordimentoMax);
     // stordito da un'esplosione: barcolla sul posto, niente colpi
     if (n.stordito > 0) {
       if (n.speciale) n.colpo = 0;
+      if (n.boss) { n.inCarica = false; n.preavviso = false; if (n.ia.fase !== 'avvicina') { n.ia.fase = 'avvicina'; n.ia.timer = 0.6; } }
       aggiornaScarafaggio(n, dt, FERMO, null, false, mondo);
       aggiornaArma(n.arma, n, false, mondo, dt, n.imprecisione);
       continue;
