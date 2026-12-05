@@ -12,7 +12,7 @@ suggerimenti, `scritta()` del Percorso). Chiavi con segnaposto: `'Ondata {n} sup
 `'Ondata 3 superata!'`. Ogni NUOVO testo visibile va aggiunto al dizionario `EN` di lingua.js; i testi
 senza traduzione finiscono in `window.__lingua.mancanti` (controllarli con una prova in inglese).
 
-Statistiche visite: GoatCounter (scelto dall'utente), script in web/index.html, sito `lulubugs.goatcounter.com`.
+Statistiche visite: GoatCounter (scelto dall'utente), script in web/index.html, sito `met92.goatcounter.com`.
 Senza cookie. Eventi da main.js `contaEvento()`: `partita-<modalita>`, `coop-<modalita>-<n>giocatori`,
 `coop-entrato-con-codice`. Nei link degli shorts usare `?ref=nome-short` per sapere da dove arriva la gente.
 
