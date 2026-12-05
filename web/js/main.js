@@ -87,7 +87,13 @@ const stanzaInvito = new URLSearchParams(location.search).get('stanza');
 if (stanzaInvito) ui.mostra('coop', { codice: stanzaInvito.toUpperCase().slice(0, 4) });
 else ui.mostra('menu');
 
+// Statistiche (GoatCounter, vedi index.html): conta un evento, es. "partita-ondate". Senza rete: niente.
+function contaEvento(nome) {
+  try { window.goatcounter?.count?.({ path: nome, title: nome, event: true }); } catch { /* pazienza */ }
+}
+
 function avviaPartita() {
+  contaEvento(`partita-${profilo.modalita}`);
   stato = nuovaPartita(aiuti, profilo, profilo.modalita, null, profilo.mappa);
   aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
   ui.imposta(profilo, stato);
@@ -223,6 +229,7 @@ function inviaInizio(a = 'tutti') {
 }
 
 function iniziaCoop() {
+  contaEvento(`coop-${lobby.modalita}-${lobby.giocatori.length}giocatori`);
   stato = nuovaPartita(aiuti, profilo, lobby.modalita,
     lobby.giocatori.map((g) => ({ id: g.id, nome: g.nome, profilo: g.id === 0 ? profilo : g.profilo })), lobby.mappa);
   host.comandi = {};
@@ -259,6 +266,7 @@ function gestisciMessaggio(m) {
     lobby = { codice: m.codice, mioId: 0, modalita: modoCoop, mappa: profilo.mappa, giocatori: [{ id: 0, nome: profilo.nome || 'Host', profilo: datiProfilo() }] };
     mostraLobby();
   } else if (m.t === 'entrato') {
+    contaEvento('coop-entrato-con-codice');
     ruolo = 'ospite';
     lobby = { codice: m.codice, mioId: m.id, modalita: profilo.modalita, giocatori: [] };
     mostraLobby();

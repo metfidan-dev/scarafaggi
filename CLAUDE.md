@@ -12,6 +12,10 @@ suggerimenti, `scritta()` del Percorso). Chiavi con segnaposto: `'Ondata {n} sup
 `'Ondata 3 superata!'`. Ogni NUOVO testo visibile va aggiunto al dizionario `EN` di lingua.js; i testi
 senza traduzione finiscono in `window.__lingua.mancanti` (controllarli con una prova in inglese).
 
+Statistiche visite: GoatCounter (scelto dall'utente), script in web/index.html, sito `lulubugs.goatcounter.com`.
+Senza cookie. Eventi da main.js `contaEvento()`: `partita-<modalita>`, `coop-<modalita>-<n>giocatori`,
+`coop-entrato-con-codice`. Nei link degli shorts usare `?ref=nome-short` per sapere da dove arriva la gente.
+
 ## Idea
 Gioco comico e splatter in stile cartoon, giocabile da mobile (touch).
 Il giocatore è uno scarafaggio armato in un appartamento contro umani, ciabatte,
