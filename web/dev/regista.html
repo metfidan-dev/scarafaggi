@@ -68,6 +68,15 @@ const DIDASCALIE = {
     t3b: 'bro. 😐',
     t4: 'close the LAST one\n= YOU WIN 🏆',
     modoTane: 'MODE: CLOSE THE HOLES',
+    m1a: 'POV: your cockroach\ngot a LASER SWORD ⚔️',
+    m1b: '…it cuts them\nIN HALF 😳',
+    m2: 'or old school:\nSPIKED CLUB 🔨',
+    m4a: 'then THIS guy\nshows up 😰',
+    m4b: 'SERGEANT SQUEAKS\n(the boss) 🐀',
+    m5a: 'make him charge\ninto a WALL…',
+    m5b: '…then SLICE ⚔️',
+    m5c: 'BOSS DEFEATED 🏆',
+    modoBoss: 'MELEE WEAPONS + BOSS',
   },
   it: {
     a: 'POV: sei uno scarafaggio\ncon una granata',
@@ -84,6 +93,15 @@ const DIDASCALIE = {
     t3b: 'fratello. 😐',
     t4: "chiudi l'ULTIMA\n= HAI VINTO 🏆",
     modoTane: 'MODALITÀ: CHIUDI LE TANE',
+    m1a: 'POV: il tuo scarafaggio\nha una SPADA LASER ⚔️',
+    m1b: '…li taglia\nIN DUE 😳',
+    m2: 'oppure alla vecchia:\nMAZZA CHIODATA 🔨',
+    m4a: 'poi arriva\nQUESTO qui 😰',
+    m4b: 'SERGENTE SORCIO\n(il boss) 🐀',
+    m5a: 'fallo caricare\ncontro un MURO…',
+    m5b: '…e poi TAGLIA ⚔️',
+    m5c: 'BOSS SCONFITTO 🏆',
+    modoBoss: 'ARMI CORPO A CORPO + BOSS',
   },
 }[LINGUA];
 
@@ -225,7 +243,8 @@ function partitaTane(tane) {
   st.mondo.tane = tane.map(([x, y, timer = 999]) => ({ x, y, aperta: true, timer }));
   return st;
 }
-const fermo = (n) => { n.comparsa = 1; n.ia.pausa = 99; n.velocitaMax = 0.01; return n; };
+// (velocitaBase: la velocità si ricalcola a ogni passo da lì; non 0: l'animazione divide per la velocità)
+const fermo = (n) => { n.comparsa = 1; n.ia.pausa = 99; n.velocitaMax = n.velocitaBase = 0.01; return n; };
 const immortale = (g) => { g.vita = Math.max(g.vita, g.vitaMax * 0.7); };
 const TANA_BAGNO = [1800, 380];
 // punto da inquadrare a metà tra lo scarafaggio e un punto (la camera segue lui, non il giocatore)
@@ -348,9 +367,169 @@ const sceneT4 = {
   didascalia: () => D.t4,
 };
 
-const VIDEO = q.get('video') === 'tane' ? 'tane' : 'trailer';
-const MODO = VIDEO === 'tane' ? D.modoTane : null;     // riga in più nella chiusura
-const SCENE = VIDEO === 'tane' ? [sceneT1, sceneT2, sceneT3, sceneT4, sceneD] : [sceneA, sceneB, sceneC, sceneD];
+// ---------------- video "boss": armi corpo a corpo e Sergente Sorcio ----------------
+// Rivali "fermi" (non sparano, non si muovono) per i fendenti; il boss col suo comportamento vero,
+// ma gli attacchi partono quando servono al copione.
+const partitaMischia = (mischia) => {
+  const st = nuovaPartita(AIUTI, profiloBase(), 'ondate', null, 'appartamento');
+  st.ondate.timer = 9999;
+  st.mondo.giocatore.mischia = mischia;
+  return st;
+};
+// il giocatore va verso il rivale vivo più vicino e lo colpisce quando è a tiro
+function vaiEColpisci(st, rivali, velocita = 0.6) {
+  const g = st.mondo.giocatore;
+  immortale(g);
+  const n = rivali.filter((r) => !r.morto).sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0];
+  if (!n) return { dir: { x: 0, y: 0 }, mira: null, fuoco: false };
+  const d = Math.hypot(n.x - g.x, n.y - g.y);
+  const aTiro = d < CONFIG.mischia[g.mischia].portata + (n.raggio || 18) - 6;
+  return { dir: aTiro ? { x: 0, y: 0 } : unit((n.x - g.x) * velocita, (n.y - g.y) * velocita), mira: unit(n.x - g.x, n.y - g.y), fuoco: false, mischia: aTiro };
+}
+
+// M1: soggiorno, spada laser: tre rivali in fila, uno dopo l'altro tagliati in due
+const sceneM1 = {
+  durata: 4,
+  crea() {
+    const st = partitaMischia('laser');
+    const m = st.mondo, g = m.giocatore;
+    g.x = 880; g.y = 470;
+    // distanziati: la spada ne prende uno alla volta
+    this.rivali = [[990, 460], [1110, 480], [1230, 460]].map(([x, y], i) =>
+      fermo(creaNemico(i === 1 ? 'mitragliere' : 'teppista', x, y, 1)));
+    m.nemici.push(...this.rivali);
+    return st;
+  },
+  comando(st, t) { return t < 0.4 ? { dir: { x: 0, y: 0 }, mira: unit(1, 0), fuoco: false } : vaiEColpisci(st, this.rivali, 0.5); },
+  inquadra: (st) => ({ x: Math.max(1000, st.mondo.giocatore.x + 60), y: 470, verso: 1 }),
+  didascalia: (t) => (t < 1.7 ? D.m1a : D.m1b),
+};
+
+// M2: mazza chiodata: botta (stordito, stelline) e poi giù, tagliato in due
+const sceneM2 = {
+  durata: 3.4,
+  crea() {
+    const st = partitaMischia('mazza');
+    const m = st.mondo, g = m.giocatore;
+    g.x = 960; g.y = 470;
+    this.rivali = [fermo(creaNemico('teppista', 1060, 465, 3)), fermo(creaNemico('mitragliere', 1150, 480, 1))];
+    m.nemici.push(...this.rivali);
+    return st;
+  },
+  comando(st, t) {
+    // la mazza: botta, mezzo secondo per vedere le stelline, poi il colpo che lo finisce
+    const cmd = vaiEColpisci(st, this.rivali, 0.5);
+    if (cmd.mischia && t - (this.ultimo ?? -9) < 0.75) cmd.mischia = false;
+    if (cmd.mischia) this.ultimo = t;
+    return cmd;
+  },
+  inquadra: () => ({ x: 1060, y: 470, verso: 1 }),
+  didascalia: () => D.m2,
+};
+
+// M4: arriva il boss (esce dalla tana con l'allarme) e spazza col mitragliatore: lo scarafaggio scappa di lato
+const TANA_BOSS = [700, 330];
+const sceneM4 = {
+  durata: 5,
+  crea() {
+    const st = partitaMischia('laser');
+    const m = st.mondo, g = m.giocatore;
+    g.x = 700; g.y = 590;
+    m.tane = [{ x: TANA_BOSS[0], y: TANA_BOSS[1], aperta: true, timer: 999 }];
+    this.boss = creaNemico('topo', TANA_BOSS[0], TANA_BOSS[1] + 10, 5);
+    m.nemici.push(this.boss);
+    eventi.push({ nome: 'allarme', t: tVideo + 0.1, vol: 3, pan: 0 }, { nome: 'squittio', t: tVideo + 0.5, vol: 1.5, pan: 0 });
+    this.raffica = false;
+    return st;
+  },
+  comando(st, t) {
+    const g = st.mondo.giocatore, b = this.boss;
+    immortale(g);
+    if (t > 1.5 && !this.raffica) {
+      this.raffica = true;
+      b.ia.fase = 'raffica';
+      b.ia.timer = CONFIG.nemici.tipi.topo.raffica.durata;
+      b.ia.angolo = Math.atan2(g.y - b.y, g.x - b.x);
+      b.ia.lato = 1;
+    }
+    if (!this.raffica || b.ia.fase !== 'raffica') b.ia.timer = Math.max(b.ia.timer, 0.5);   // niente altri attacchi
+    const scappa = t > 1.7 ? { x: Math.sin(t * 5) > 0 ? -1 : 1, y: 0 } : { x: 0, y: 0 };
+    return { dir: scappa, mira: unit(b.x - g.x, b.y - g.y), fuoco: false };
+  },
+  inquadra(st) { return inquadraBoss(st.mondo.giocatore, this.boss); },
+  yDidascalia: 1480,                                  // in alto c'è la testa del boss
+  didascalia: (t) => (t < 2.2 ? D.m4a : D.m4b),
+};
+
+// inquadra lo scarafaggio e tutto il boss (anche la testa, che sta ~200 pixel sopra i piedi)
+function inquadraBoss(g, b) {
+  const alto = Math.min(g.y - 110, b.y - 210), basso = Math.max(g.y, b.y) + 20;
+  return { x: (g.x + b.x) / 2, y: (alto + basso) / 2 + 40, verso: 1 };
+}
+
+// M5: il boss carica, lo scarafaggio si sposta, il boss sbatte contro il muro (BONK, stordito):
+// tre fendenti di spada laser e il boss è tagliato in due -> BOSS SCONFITTO, LÜLÜLÜÜÜ
+const sceneM5 = {
+  durata: 5.6,
+  crea() {
+    const st = partitaMischia('laser');
+    const m = st.mondo, g = m.giocatore;
+    g.x = 1060; g.y = 590;                            // soggiorno: c'è spazio per scansarsi, il muro è sotto
+    this.boss = creaNemico('topo', 1060, 370, 5);
+    this.boss.comparsa = 1;
+    this.boss.vita = 28;                              // gli manca poco: bastano tre fendenti
+    this.boss.ia.soglie = [];                         // (con poca vita chiamerebbe i rinforzi)
+    m.nemici.push(this.boss);
+    this.fase = 'attesa';
+    this.tFine = null;
+    return st;
+  },
+  comando(st, t) {
+    const g = st.mondo.giocatore, b = this.boss;
+    immortale(g);
+    const fermoCmd = { dir: { x: 0, y: 0 }, mira: unit(b.x - g.x, b.y - g.y), fuoco: false };
+    if (this.fase === 'attesa') {
+      b.ia.timer = 1;
+      if (t > 0.4) {
+        // carica dritta verso il giocatore (che sta davanti al muro)
+        b.ia.fase = 'preavviso';
+        b.ia.timer = CONFIG.nemici.tipi.topo.carica.preavviso;
+        b.ia.dirCarica = unit(g.x - b.x, g.y - b.y);
+        b.preavviso = true;
+        this.fase = 'carica';
+        this.tCarica = t;
+      }
+      return fermoCmd;
+    }
+    if (this.fase === 'carica') {
+      if (b.ia.sbattuto) { this.fase = 'stordito'; this.tBonk = t; b.stordito = 3; return fermoCmd; }
+      // all'ultimo momento si sposta di lato
+      return t - this.tCarica > 0.38 && t - this.tCarica < 1.0 ? { dir: { x: 1, y: -0.1 }, mira: null, fuoco: false } : fermoCmd;
+    }
+    if (b.morto) {
+      if (!this.tFine) this.tFine = t;
+      return { dir: { x: 0, y: 0 }, mira: null, fuoco: false };
+    }
+    if (t - this.tBonk < 0.8) return fermoCmd;                  // un attimo per vederlo stordito
+    // un fendente ogni mezzo secondo (più lento del massimo: si vedono bene)
+    const cmd = vaiEColpisci(st, [b], 0.8);
+    if (cmd.mischia && t - (this.ultimo ?? -9) < 0.5) cmd.mischia = false;
+    if (cmd.mischia) this.ultimo = t;
+    return cmd;
+  },
+  inquadra(st) { return inquadraBoss(st.mondo.giocatore, this.boss); },
+  yDidascalia: 1480,
+  didascalia(t) {
+    if (this.fase !== 'stordito') return D.m5a;
+    return this.tFine && t > this.tFine + 0.2 ? D.m5c : D.m5b;
+  },
+};
+
+const VIDEO = ['tane', 'boss'].includes(q.get('video')) ? q.get('video') : 'trailer';
+const MODO = VIDEO === 'tane' ? D.modoTane : VIDEO === 'boss' ? D.modoBoss : null;     // riga in più nella chiusura
+const SCENE = VIDEO === 'tane' ? [sceneT1, sceneT2, sceneT3, sceneT4, sceneD]
+  : VIDEO === 'boss' ? [sceneM1, sceneM2, sceneM4, sceneM5, sceneD]
+  : [sceneA, sceneB, sceneC, sceneD];
 const inizi = [];
 let tot = 0;
 for (const s of SCENE) { inizi.push(tot); tot += s.durata; }

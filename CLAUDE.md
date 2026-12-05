@@ -239,7 +239,8 @@ Modalità originarie del progetto:
   col gioco vero (scene a copione: granata + LÜLÜLÜÜÜ, Percorso nel bagno, morte con DÜKTUR, chiusura con
   lulubugs.online; didascalie `?lingua=en|it`). Due copioni: `?video=trailer` (quello sopra) e `?video=tane`
   (Chiudi le tane: tana che sputa rivali, C4 piazzato e fatto esplodere, scavatore che apre una tana nuova, ultime
-  due tane chiuse = vittoria). Ogni scena: `crea`, `comando`, `didascalia`, opzionali `inquadra` (punto da tenere
+  due tane chiuse = vittoria) e `?video=boss` (spada laser che taglia in due tre rivali, mazza chiodata, arriva il
+  Sergente Sorcio e spazza col mitragliatore, carica contro il muro + BONK, tre fendenti, BOSS SCONFITTO). Ogni scena: `crea`, `comando`, `didascalia`, opzionali `inquadra` (punto da tenere
   al centro) e `yDidascalia`. Senza tane aperte scatta la vittoria: nelle scene se ne lascia una lontana.
   I suoni si registrano con l'istante (`registraSuoni` in audio.js) e
   si producono offline (`renderizzaSuoni`), più una base musicale sintetizzata originale. Uso (server su 8550):
