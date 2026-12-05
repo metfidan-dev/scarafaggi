@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Regista (video per gli Shorts)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #gioco { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="gioco"></canvas>
+<script type="module">
+// STRUMENTO DI SVILUPPO: "gira" un video verticale (Shorts) recitando scene a copione con il gioco vero.
+// Va aperto con la finestra a 1080x1920. Lo pilota uno script (node + DevTools) che chiede i fotogrammi
+// uno alla volta: window.regista.fotogramma(i) -> JPEG; alla fine window.regista.audio() -> WAV (base64).
+// I suoni non si sentono: si registrano con l'istante esatto (registraSuoni) e si producono alla fine.
+// ?lingua=en|it
+import { CONFIG } from '../js/config.js';
+import { creaSchermo } from '../js/schermo.js';
+import { creaInput } from '../js/input.js';
+import { creaJoystick } from '../js/joystick.js';
+import { nuovaPartita, aggiornaPartita } from '../js/partita.js';
+import { aggiornaCamera } from '../js/camera.js';
+import { disegnaScena } from '../js/render.js';
+import { creaNemico } from '../js/nemici.js';
+import { creaArma } from '../js/armi.js';
+import { colpisci } from '../js/combattimento.js';
+import { registraSuoni, renderizzaSuoni } from '../js/audio.js';
+import { impostaLingua } from '../js/lingua.js';
+import { creaScarafaggio, animaScarafaggio } from '../js/scarafaggio.js';
+import { disegnaScarafaggio } from '../js/disegnoScarafaggio.js';
+import { costumePer } from '../js/aspetto.js';
+import { tile, solido } from '../js/percorso.js';
+
+const q = new URLSearchParams(location.search);
+const LINGUA = q.get('lingua') === 'it' ? 'it' : 'en';
+impostaLingua(LINGUA);
+CONFIG.camera.zoomMax = 3;                         // in verticale si inquadra più da vicino
+CONFIG.camera.latoCortoVisibile = 380;
+
+const FPS = 30;
+const DT = 1 / 60;
+const schermo = creaSchermo(document.getElementById('gioco'));
+const input = creaInput(schermo.canvas);
+const joy = creaJoystick({ zona: () => false });
+const W = schermo.larghezza, H = schermo.altezza;
+const { ctx } = schermo;
+
+// suoni: (nome, volume, pan, ritardo) con l'istante del video
+const eventi = [];
+let tVideo = 0;
+registraSuoni((nome, vol, pan, ritardo) => eventi.push({ nome, t: tVideo + ritardo, vol, pan }));
+
+const DIDASCALIE = {
+  en: {
+    a: "POV: you're a cockroach\nwith a grenade",
+    b: '5 levels…\none is a BATHTUB 🛁',
+    c: '…and when it goes wrong:',
+    gioca: 'PLAY FREE',
+    sotto: 'browser · phone · co-op with friends',
+    t1a: 'your house has 6\ncockroach HOLES 🕳️',
+    t1b: '…and they NEVER\nstop coming',
+    t2a: 'plant C4 on the hole 💣',
+    t2b: 'walk away…',
+    t2c: 'BOOM 💥',
+    t3a: 'but THIS guy\ndigs NEW holes 😤',
+    t3b: 'bro. 😐',
+    t4: 'close the LAST one\n= YOU WIN 🏆',
+    modoTane: 'MODE: CLOSE THE HOLES',
+  },
+  it: {
+    a: 'POV: sei uno scarafaggio\ncon una granata',
+    b: '5 livelli…\nuno è una VASCA DA BAGNO 🛁',
+    c: '…e quando va male:',
+    gioca: 'GIOCA GRATIS',
+    sotto: 'browser · telefono · co-op con gli amici',
+    t1a: 'casa tua ha 6\nTANE di scarafaggi 🕳️',
+    t1b: '…e non smettono\nMAI di uscire',
+    t2a: 'metti il C4 sulla tana 💣',
+    t2b: 'allontanati…',
+    t2c: 'BOOM 💥',
+    t3a: 'ma QUESTO qui\nscava TANE NUOVE 😤',
+    t3b: 'fratello. 😐',
+    t4: "chiudi l'ULTIMA\n= HAI VINTO 🏆",
+    modoTane: 'MODALITÀ: CHIUDI LE TANE',
+  },
+}[LINGUA];
+
+const profiloBase = () => ({
+  salvadanaio: 0, livelli: { vita: 0, giubbotto: 0, granate: 0, mine: 0 }, armiSbloccate: ['fionda'], armaIniziale: 'fionda',
+  aspetto: { colore: 'dorato', tipo: 'tamarro' }, livelloPercorso: 1, percorsoSbloccati: 5,
+});
+const AIUTI = { mosso: true, sparato: true };
+const unit = (dx, dy) => { const d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d }; };
+
+// ---------------- scene ----------------
+
+// A: soggiorno, mitra contro un rivale, poi granata su due rivali vicini -> LÜLÜLÜÜÜ
+const sceneA = {
+  durata: 5.6,
+  crea() {
+    const st = nuovaPartita(AIUTI, profiloBase(), 'ondate', null, 'appartamento');
+    const m = st.mondo;
+    const g = m.giocatore;
+    g.x = 1080; g.y = 470;
+    g.arma = creaArma('mitra');
+    g.granate = 3;
+    st.ondate.timer = 9999;
+    const metti = (tipo, x, y, pausa) => { const n = creaNemico(tipo, x, y, 1); n.comparsa = 1; n.ia.pausa = pausa; m.nemici.push(n); return n; };
+    this.solo = metti('teppista', 960, 360, 0.8);
+    this.coppia = [metti('teppista', 1205, 350, 99), metti('mitragliere', 1240, 385, 99)];
+    for (const n of this.coppia) { n.vita = 4; n.velocitaMax = 0.01; }   // non 0: l'animazione divide per la velocità
+    return st;
+  },
+  comando(st, t) {
+    const g = st.mondo.giocatore;
+    if (t < 1.7) {
+      const s = this.solo;
+      return { dir: { x: 0.15, y: 0 }, mira: unit(s.x - g.x, s.y - 30 - g.y + 38), fuoco: !s.morto };
+    }
+    const c = { x: (this.coppia[0].x + this.coppia[1].x) / 2, y: (this.coppia[0].y + this.coppia[1].y) / 2 };
+    const cmd = { dir: { x: 0, y: 0 }, mira: unit(c.x - g.x, c.y - g.y), fuoco: false };
+    if (!this.lanciata) { this.lanciata = true; cmd.granata = c; }
+    return cmd;
+  },
+  didascalia: (t) => (t < 3.0 ? DIDASCALIE.a : null),
+};
+
+// B: Percorso, livello del bagno: il bot corre, salta l'acqua, spara, sale sulla saponetta
+const sceneB = {
+  durata: 7,
+  crea() {
+    const st = nuovaPartita(AIUTI, profiloBase(), 'percorso');
+    st.mondo.mappa.latoCortoVisibile = 470;
+    const g = st.mondo.giocatore;
+    g.x = 2600; st.ripartenza.x = 2600;             // da qui il bot passa l'acqua sulle saponette senza cadere
+    this.tien = 0;
+    return st;
+  },
+  comando(st) {
+    const m = st.mondo, g = m.giocatore, mappa = m.mappa, T = CONFIG.percorso.piastrella;
+    const c = Math.floor(g.x / T), rPiedi = Math.floor((g.y - 4) / T), rSotto = Math.floor((g.y + 4) / T);
+    let salta = false, x = 1;
+    const piatt = mappa.piattaforme;
+    const raggiungibile = () => piatt.find((p) => p !== g.supporto && Math.abs(p.y - g.y) < 150
+      && p.x - p.w / 2 > g.x - 10 && p.x - p.w / 2 < g.x + 3.1 * T && p.x + p.w / 2 > g.x + T);
+    if (g.supporto) {
+      const p = g.supporto, bordo = p.x + p.w / 2;
+      const terra = [1, 2, 3].some((k) => { const cc = Math.floor((bordo + (k - 0.5) * T) / T); return solido(mappa, cc, rSotto) || solido(mappa, cc, rSotto + 1); });
+      if (terra || raggiungibile()) { salta = true; this.tien = 0.35; } else x = 0;
+      if (g.x < p.x) x = 0.4;
+    } else if (g.terra) {
+      const davanti = Math.floor((g.x + g.mezza + 20) / T);
+      const muro = solido(mappa, davanti, rPiedi) || solido(mappa, davanti, rPiedi - 1);
+      const buco = [1, 2].some((k) => !solido(mappa, c + k, rSotto) && tile(mappa, c + k, rSotto) !== '=') && !solido(mappa, c + 1, rSotto);
+      const rivale = m.nemici.find((n) => !n.morto && n.x > g.x && n.x - g.x < 150 && Math.abs(n.y - g.y) < 60);
+      const mobileAvanti = piatt.find((p) => p.x > g.x && p.x - g.x < 12 * T && Math.abs(p.y - g.y) < 150);
+      if (buco && mobileAvanti && !raggiungibile()) x = 0;
+      else if (muro || buco || rivale || [1, 2].some((k) => ['^', '*'].includes(tile(mappa, c + k, rPiedi)))) { salta = true; this.tien = 0.35; }
+    }
+    if (this.tien > 0) { salta = true; this.tien -= DT; }
+    const bersaglio = m.nemici.find((n) => !n.morto && n.x > g.x && n.x - g.x < 450 && Math.abs(n.y - g.y) < 90);
+    return { x, salta, spara: !!bersaglio };
+  },
+  didascalia: (t) => (t < 3.2 ? DIDASCALIE.b : null),
+};
+
+// C: in pizzeria, tre rivali col mitra: lo scarafaggio viene steso -> "DÜKTUR YOKMU DÜKTUR!"
+const sceneC = {
+  durata: 4.8,
+  crea() {
+    const st = nuovaPartita(AIUTI, profiloBase(), 'ondate', null, 'pizzeria');
+    const m = st.mondo;
+    const g = m.giocatore;
+    g.x = 600; g.y = 450;
+    st.ondate.timer = 9999;
+    this.rivali = [[470, 350], [740, 375], [610, 610]].map(([x, y]) => {
+      const n = creaNemico('mitragliere', x, y, 6); n.comparsa = 1; n.ia.pausa = 0.2; m.nemici.push(n); return n;
+    });
+    this.steso = false;
+    return st;
+  },
+  comando(st, t) {
+    const g = st.mondo.giocatore;
+    if (t > 1.5 && !this.steso) {
+      this.steso = true;
+      const r = this.rivali[1];
+      colpisci(st.mondo, g, 999, g.x - r.x, g.y - r.y, { autore: r, spinta: 260 });
+    }
+    if (g.morto) return { dir: { x: 0, y: 0 }, mira: null, fuoco: false };
+    if (!this.steso) g.vita = Math.max(g.vita, 10);
+    const r = this.rivali[0];
+    return { dir: { x: -0.2, y: 0.1 }, mira: unit(r.x - g.x, r.y - g.y), fuoco: true };
+  },
+  didascalia: (t) => (t < 1.5 ? DIDASCALIE.c : null),
+};
+
+// D: chiusura: titolo, scarafaggi che festeggiano, indirizzo del gioco
+const sceneD = {
+  durata: 4.2,
+  crea() {
+    const p = (aspetto, maglia) => {
+      const s = creaScarafaggio(0, 0, { costume: costumePer(aspetto, maglia), arma: 'fionda' });
+      s.festa = 99;
+      return s;
+    };
+    this.attori = [
+      p({ colore: 'marrone', tipo: 'classico' }),
+      p({ colore: 'dorato', tipo: 'tamarro' }, '#2e6bd1'),
+      p({ colore: 'rosso', tipo: 'diva' }, '#ffb3c7'),
+    ];
+    eventi.push({ nome: 'vittoria', t: tVideo, vol: 1, pan: 0 }, { nome: 'lululu', t: tVideo + 0.3, vol: 1, pan: -0.3 },
+      { nome: 'lululu', t: tVideo + 0.55, vol: 0.9, pan: 0.3 });
+    return null;
+  },
+};
+
+// ---------------- video "tane": modalità Chiudi le tane ----------------
+// Le tane sono solo dati: per il copione si mettono dove servono (punti liberi delle stanze).
+const D = DIDASCALIE;
+function partitaTane(tane) {
+  const st = nuovaPartita(AIUTI, profiloBase(), 'tane', null, 'appartamento');
+  st.tane.prossimoScavatore = 9999;                  // lo scavatore lo mette il copione
+  st.mondo.tane = tane.map(([x, y, timer = 999]) => ({ x, y, aperta: true, timer }));
+  return st;
+}
+const fermo = (n) => { n.comparsa = 1; n.ia.pausa = 99; n.velocitaMax = 0.01; return n; };
+const immortale = (g) => { g.vita = Math.max(g.vita, g.vitaMax * 0.7); };
+const TANA_BAGNO = [1800, 380];
+// punto da inquadrare a metà tra lo scarafaggio e un punto (la camera segue lui, non il giocatore)
+const tra = (g, [x, y]) => ({ x: (g.x + x) / 2, y: (g.y + y) / 2 + 60, verso: 1 });
+const LONTANA = [200, 1450];                           // fuori inquadratura: senza tane aperte scatterebbe la vittoria
+
+// T1: bagno, una tana che sputa rivali di continuo, lo scarafaggio li fa fuori col mitra
+const sceneT1 = {
+  durata: 5.5,
+  crea() {
+    const st = partitaTane([[...TANA_BAGNO, 0.3]]);
+    const g = st.mondo.giocatore;
+    g.x = TANA_BAGNO[0] - 30; g.y = TANA_BAGNO[1] + 200;
+    g.arma = creaArma('mitra');
+    this.prossima = 1.2;
+    return st;
+  },
+  inquadra: (st) => tra(st.mondo.giocatore, TANA_BAGNO),
+  comando(st, t) {
+    const m = st.mondo, g = m.giocatore, tana = m.tane[0];
+    if (t > this.prossima) { tana.timer = 0; this.prossima += 1.0; }   // ne esce uno al secondo
+    immortale(g);
+    const bersaglio = m.nemici.filter((n) => !n.morto && n.comparsa >= 1)
+      .sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0];
+    const mira = bersaglio ? unit(bersaglio.x - g.x, bersaglio.y - 30 - g.y + 38) : unit(1, -0.4);
+    return { dir: { x: 0, y: 0 }, mira, fuoco: !!bersaglio && t > 0.8 };
+  },
+  didascalia: (t) => (t < 2.6 ? D.t1a : D.t1b),
+};
+
+// T2: va alla tana, piazza il C4, si allontana, BOOM: tana chiusa -> LÜLÜLÜÜÜ
+const sceneT2 = {
+  durata: 6,
+  crea() {
+    const st = partitaTane([TANA_BAGNO, LONTANA]);
+    const m = st.mondo, g = m.giocatore;
+    g.x = TANA_BAGNO[0] - 20; g.y = TANA_BAGNO[1] + 170;
+    g.c4 = 3;
+    m.nemici.push(fermo(creaNemico('teppista', TANA_BAGNO[0] + 70, TANA_BAGNO[1] - 25, 1)));   // salterà in aria
+    this.fase = 'vai';
+    return st;
+  },
+  comando(st, t) {
+    const g = st.mondo.giocatore;
+    immortale(g);
+    const cmd = { dir: { x: 0, y: 0 }, mira: null, fuoco: false };
+    if (this.fase === 'vai') {
+      const dx = TANA_BAGNO[0] - g.x, dy = TANA_BAGNO[1] - 4 - g.y;
+      if (Math.hypot(dx, dy) > 10) cmd.dir = unit(dx, dy);
+      else { cmd.c4 = true; this.fase = 'via'; this.tVia = t; }
+    } else if (this.fase === 'via') {
+      cmd.dir = unit(-0.15, 1);                       // scappa verso il basso: in verticale si vede tutto
+      if (t - this.tVia > 0.95) { this.fase = 'aspetta'; this.tBoom = t + 0.45; }
+    } else if (this.fase === 'aspetta') {
+      cmd.mira = unit(0.1, -1);
+      if (t > this.tBoom) { cmd.detona = true; this.fase = 'fatto'; this.tFatto = t; }
+    }
+    return cmd;
+  },
+  inquadra: (st) => tra(st.mondo.giocatore, TANA_BAGNO),
+  didascalia(t) {
+    if (this.fase === 'vai' || (this.fase === 'via' && t - this.tVia < 0.5)) return D.t2a;
+    if (this.fase !== 'fatto') return D.t2b;
+    return t - this.tFatto < 1.4 ? D.t2c : null;
+  },
+};
+
+// T3: corridoio, uno scavatore sta finendo una tana nuova; si apre e ne esce subito un rivale
+const sceneT3 = {
+  durata: 5,
+  crea() {
+    const st = partitaTane([LONTANA]);
+    const m = st.mondo, g = m.giocatore;
+    const punto = { x: 1250, y: 790 };
+    g.x = 1060; g.y = 800;
+    const n = creaNemico('scavatore', punto.x + 4, punto.y, 1);
+    n.comparsa = 1;
+    n.scavo = { x: punto.x, y: punto.y, progresso: CONFIG.tane.scavatore.durataScavo - 2.6, campo: null, suono: 0 };
+    m.nemici.push(n);
+    this.aperta = null;
+    return st;
+  },
+  comando(st, t) {
+    const m = st.mondo, g = m.giocatore;
+    immortale(g);
+    if (this.aperta === null && m.tane.length > 1) {
+      this.aperta = t;
+      m.tane[1].timer = 0.5;
+      eventi.push({ nome: 'allarme', t: tVideo, vol: 3, pan: 0 });     // come quando arriva uno scavatore (nel gioco è piano)
+    }
+    return { dir: { x: 0, y: 0 }, mira: null, fuoco: false };
+  },
+  inquadra: (st) => tra(st.mondo.giocatore, [1250, 790]),
+  didascalia(t) { return this.aperta !== null && t > this.aperta + 0.3 ? D.t3b : D.t3a; },
+};
+
+// T4: cucina, C4 già piazzato sulle ultime due tane: BOOM a catena, VITTORIA, festa di tutti
+const sceneT4 = {
+  durata: 4.6,
+  crea() {
+    const tane = [[330, 190], [610, 200]];
+    const st = partitaTane(tane);
+    const m = st.mondo, g = m.giocatore;
+    g.x = 470; g.y = 370;
+    g.arma = creaArma('mitra');
+    for (const [x, y] of tane) m.cariche.push({ uid: 0, x, y: y + 4, autore: g, fase: Math.random(), detonazione: undefined });
+    m.nemici.push(fermo(creaNemico('teppista', 370, 235, 1)), fermo(creaNemico('mitragliere', 575, 245, 1)));
+    this.fatto = false;
+    return st;
+  },
+  comando(st, t) {
+    const g = st.mondo.giocatore;
+    immortale(g);
+    const cmd = { dir: { x: 0, y: 0 }, mira: unit(0, -1), fuoco: false };
+    if (t > 1.1 && !this.fatto) { this.fatto = true; cmd.detona = true; }
+    return cmd;
+  },
+  inquadra: (st) => tra(st.mondo.giocatore, [470, 195]),
+  yDidascalia: 1560,                                  // in alto ci sono le scritte "TANA CHIUSA!"
+  didascalia: () => D.t4,
+};
+
+const VIDEO = q.get('video') === 'tane' ? 'tane' : 'trailer';
+const MODO = VIDEO === 'tane' ? D.modoTane : null;     // riga in più nella chiusura
+const SCENE = VIDEO === 'tane' ? [sceneT1, sceneT2, sceneT3, sceneT4, sceneD] : [sceneA, sceneB, sceneC, sceneD];
+const inizi = [];
+let tot = 0;
+for (const s of SCENE) { inizi.push(tot); tot += s.durata; }
+const DURATA = tot;
+const FOTOGRAMMI = Math.round(DURATA * FPS);
+
+// ---------------- disegno ----------------
+
+function testoGrande(t, y, { dim = 70, colore = '#ffffff', bordo = '#1a0f06' } = {}) {
+  ctx.save();
+  ctx.font = `900 ${dim}px system-ui, "Segoe UI Emoji", sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  t.split('\n').forEach((riga, i) => {
+    const yy = y + i * dim * 1.15;
+    ctx.lineWidth = dim * 0.2;
+    ctx.strokeStyle = bordo;
+    ctx.strokeText(riga, W / 2, yy);
+    ctx.fillStyle = colore;
+    ctx.fillText(riga, W / 2, yy);
+  });
+  ctx.restore();
+}
+
+function chiusura(t) {
+  const s = sceneD;
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#3a2414');
+  g.addColorStop(1, '#170d06');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  // raggi di luce che girano
+  ctx.save();
+  ctx.translate(W / 2, H * 0.52);
+  ctx.rotate(t * 0.3);
+  ctx.fillStyle = 'rgba(255, 214, 90, 0.07)';
+  for (let k = 0; k < 12; k++) {
+    ctx.rotate(Math.PI / 6);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-90, -1400);
+    ctx.lineTo(90, -1400);
+    ctx.fill();
+  }
+  ctx.restore();
+  const entra = Math.min(1, t / 0.35);
+  testoGrande('LÜLÜ BUGS', 420, { dim: 150 * (0.6 + 0.4 * entra), colore: '#ffd84a' });
+  if (MODO) testoGrande(MODO, 560, { dim: 56, colore: '#ff9a2e' });
+  // i tre scarafaggi che trillano
+  s.attori.forEach((a, i) => {
+    a.tempo = t * 1 + i * 0.4;
+    a.festa = 0.3 + ((t * 0.9 + i * 0.3) % 1.1);
+    animaScarafaggio(a, 1 / FPS, { x: 0, y: 0 }, null, false);
+    ctx.save();
+    ctx.translate(W / 2 + (i - 1) * 320, H * 0.63 + (i === 1 ? -40 : 0));
+    ctx.scale(3.3, 3.3);
+    a.verso = i === 2 ? -1 : 1;
+    disegnaScarafaggio(ctx, a);
+    ctx.restore();
+  });
+  const pulsa = 1 + Math.sin(t * 6) * 0.04;
+  testoGrande(DIDASCALIE.gioca, H * 0.76, { dim: 78 * pulsa, colore: '#ffffff' });
+  testoGrande('lulubugs.online', H * 0.76 + 110, { dim: 92 * pulsa, colore: '#9cff8a' });
+  testoGrande(DIDASCALIE.sotto, H * 0.76 + 210, { dim: 40, colore: '#f3e6c8' });
+}
+
+// ---------------- fotogrammi ----------------
+
+let scena = -1;
+let stato = null;
+let tScena = 0;
+
+function avanza(f) {
+  const t = f / FPS;
+  let k = SCENE.length - 1;
+  while (k > 0 && t < inizi[k]) k--;
+  if (k !== scena) {
+    scena = k;
+    tVideo = inizi[k];
+    stato = SCENE[k].crea();
+    tScena = 0;
+    if (stato) aggiornaCamera(stato.camera, SCENE[k].inquadra?.(stato) || stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
+  }
+  const S = SCENE[scena];
+  if (stato) {
+    for (let i = 0; i < 2; i++) {                    // 2 passi da 1/60 per ogni fotogramma a 30 al secondo
+      tVideo = inizi[scena] + tScena;
+      aggiornaPartita(stato, S.comando(stato, tScena), DT);
+      if (stato.modalita === 'percorso') stato.mondo.giocatore.cuori = Math.max(1, stato.mondo.giocatore.cuori);
+      tScena += DT;
+    }
+    stato.camera.scossa *= 0.6;
+    aggiornaCamera(stato.camera, S.inquadra?.(stato) || stato.mondo.giocatore, schermo, 1 / FPS, stato.mondo.mappa);
+    disegnaScena(schermo, stato, input, joy, joy, { fps: 60, ticks: 60 }, true);
+    const d = S.didascalia?.(tScena);
+    if (d) testoGrande(d, S.yDidascalia || 330);
+    testoGrande('lulubugs.online', 150, { dim: 40, colore: '#ffd84a' });
+  } else {
+    tScena += 1 / FPS;
+    chiusura(tScena);
+  }
+}
+
+// Musica di sottofondo originale: batteria e basso sintetizzati, 100 bpm
+async function musica(durata) {
+  const sr = 44100;
+  const off = new OfflineAudioContext(2, Math.ceil(durata * sr), sr);
+  const out = off.createGain();
+  out.gain.value = 0.5;
+  out.connect(off.destination);
+  const rumore = off.createBuffer(1, sr, sr);
+  const d = rumore.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const battito = 60 / 100;
+  const basso = [55, 55, 65.4, 49];                  // La, La, Do, Sol (bassi)
+  for (let b = 0, t = 0; t < durata - 0.1; b++, t = b * battito) {
+    // cassa
+    const o = off.createOscillator(), g = off.createGain();
+    o.frequency.setValueAtTime(130, t);
+    o.frequency.exponentialRampToValueAtTime(40, t + 0.18);
+    g.gain.setValueAtTime(0.9, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+    o.connect(g).connect(out);
+    o.start(t); o.stop(t + 0.3);
+    // rullante sui tempi 2 e 4
+    if (b % 2 === 1) {
+      const s = off.createBufferSource(), f = off.createBiquadFilter(), gs = off.createGain();
+      s.buffer = rumore; f.type = 'bandpass'; f.frequency.value = 1800;
+      gs.gain.setValueAtTime(0.5, t); gs.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      s.connect(f).connect(gs).connect(out);
+      s.start(t, Math.random() * 0.5); s.stop(t + 0.2);
+    }
+    // charleston a ottavi
+    for (const h of [0, 0.5]) {
+      const s = off.createBufferSource(), f = off.createBiquadFilter(), gh = off.createGain();
+      s.buffer = rumore; f.type = 'highpass'; f.frequency.value = 7000;
+      gh.gain.setValueAtTime(0.18, t + h * battito); gh.gain.exponentialRampToValueAtTime(0.001, t + h * battito + 0.05);
+      s.connect(f).connect(gh).connect(out);
+      s.start(t + h * battito, Math.random() * 0.5); s.stop(t + h * battito + 0.06);
+    }
+    // basso che cammina
+    const nota = basso[Math.floor(b / 2) % basso.length];
+    for (const h of [0, 0.5]) {
+      const ob = off.createOscillator(), fb = off.createBiquadFilter(), gb = off.createGain();
+      ob.type = 'sawtooth';
+      ob.frequency.value = nota * (h ? 2 : 1);
+      fb.type = 'lowpass'; fb.frequency.value = 500;
+      const tb = t + h * battito;
+      gb.gain.setValueAtTime(0.0001, tb); gb.gain.exponentialRampToValueAtTime(0.35, tb + 0.02); gb.gain.exponentialRampToValueAtTime(0.001, tb + battito * 0.45);
+      ob.connect(fb).connect(gb).connect(out);
+      ob.start(tb); ob.stop(tb + battito * 0.5);
+    }
+  }
+  return off.startRendering();
+}
+
+function wavBase64(buf) {
+  const n = buf.length, canali = buf.numberOfChannels;
+  const dati = new DataView(new ArrayBuffer(44 + n * canali * 2));
+  const scrivi = (o, s) => [...s].forEach((c, i) => dati.setUint8(o + i, c.charCodeAt(0)));
+  scrivi(0, 'RIFF'); dati.setUint32(4, 36 + n * canali * 2, true); scrivi(8, 'WAVEfmt ');
+  dati.setUint32(16, 16, true); dati.setUint16(20, 1, true); dati.setUint16(22, canali, true);
+  dati.setUint32(24, buf.sampleRate, true); dati.setUint32(28, buf.sampleRate * canali * 2, true);
+  dati.setUint16(32, canali * 2, true); dati.setUint16(34, 16, true); scrivi(36, 'data'); dati.setUint32(40, n * canali * 2, true);
+  const ch = [...Array(canali)].map((_, c) => buf.getChannelData(c));
+  for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < canali; c++, o += 2) dati.setInt16(o, Math.max(-1, Math.min(1, ch[c][i])) * 32767, true);
+  const byte = new Uint8Array(dati.buffer);
+  let s = '';
+  for (let i = 0; i < byte.length; i += 8192) s += String.fromCharCode(...byte.subarray(i, i + 8192));
+  return btoa(s);
+}
+
+window.regista = {
+  fotogrammi: FOTOGRAMMI,
+  durata: DURATA,
+  fotogramma(f) {
+    avanza(f);
+    return schermo.canvas.toDataURL('image/jpeg', 0.92);
+  },
+  async audio() {
+    const suoni = await renderizzaSuoni(eventi, DURATA);
+    const base = await musica(DURATA);
+    return { suoni: wavBase64(suoni), musica: wavBase64(base), eventi: eventi.length };
+  },
+  info: () => ({ W, H, ratio: schermo.ratio, scene: inizi }),
+};
+document.title = 'pronto';
+</script>
+</body>
+</html>

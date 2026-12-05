@@ -279,10 +279,52 @@ const RICETTE = {
   ],
 };
 
+// ---- video (dev/regista.html): i suoni si registrano con l'istante e si producono dopo, fuori tempo reale ----
+let registratore = null;
+export function registraSuoni(fn) {
+  registratore = fn;                               // fn(nome, vol, pan, ritardo); null = suoni normali
+}
+
+// Produce in un colpo solo la traccia audio di una lista di eventi { nome, t, vol, pan } (secondi)
+export async function renderizzaSuoni(eventi, durata, sr = 44100) {
+  const salvati = { ac, uscita, rumore, frasi: { ...frasiCaricate } };
+  const off = new OfflineAudioContext(2, Math.ceil(durata * sr), sr);
+  ac = off;
+  ONDE = null;                                     // le forme d'onda appartengono al loro contesto
+  uscita = off.createGain();
+  uscita.gain.value = CONFIG.audio.volume;
+  uscita.connect(off.destination);
+  rumore = off.createBuffer(1, sr, sr);
+  const d = rumore.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  for (const [nome, file] of Object.entries(FRASI)) {
+    frasiCaricate[nome] = [];
+    for (const f of file) {
+      try {
+        const b = await (await fetch(new URL(`../audio/${f}`, import.meta.url))).arrayBuffer();
+        frasiCaricate[nome].push(await new Promise((ok, ko) => off.decodeAudioData(b, ok, ko)));
+      } catch { /* senza frase */ }
+    }
+  }
+  for (const e of eventi) {
+    if (!RICETTE[e.nome] || e.t >= durata) continue;
+    const g = off.createGain();
+    g.gain.value = e.vol;
+    const p = off.createStereoPanner();
+    p.pan.value = e.pan;
+    g.connect(p).connect(uscita);
+    RICETTE[e.nome](g, e.t);
+  }
+  const buf = await off.startRendering();
+  ({ ac, uscita, rumore } = salvati);
+  Object.assign(frasiCaricate, salvati.frasi);
+  ONDE = null;
+  return buf;
+}
+
 // pos: { x, y } nel mondo (facoltativa: senza = suono "in testa", es. interfaccia)
 // ritardo: secondi prima che parta
 export function suono(nome, pos, ritardo = 0) {
-  if (!ac || !attivo || ac.state !== 'running' || attivi > 24) return;
   let vol = 1;
   let pan = 0;
   if (pos) {
@@ -292,6 +334,8 @@ export function suono(nome, pos, ritardo = 0) {
     if (vol < 0.05) return;
     pan = Math.max(-1, Math.min(1, dx / 600));
   }
+  if (registratore) { registratore(nome, vol, pan, ritardo); return; }   // (dev/regista.html)
+  if (!ac || !attivo || ac.state !== 'running' || attivi > 24) return;
   const g = ac.createGain();
   g.gain.value = vol;
   let dest = g;
