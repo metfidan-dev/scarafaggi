@@ -55,6 +55,13 @@ const ui = creaInterfaccia(document.getElementById('interfaccia'), {
   ricomincia: () => (ruolo === 'host' ? iniziaCoop() : avviaPartita()),
   riprendi: () => { ui.chiudi(); modalita = 'gioco'; },
   menu: () => tornaAlMenu(),
+  // Percorso: a fine livello si passa al successivo
+  prossimoLivello: () => {
+    if (stato.prossimo === null || stato.prossimo === undefined) return;
+    profilo.livelloPercorso = stato.prossimo;
+    salvaProfilo(profilo);
+    avviaPartita();
+  },
   chiudiNegozio: () => chiudiNegozioLocale(),
   compra: (id) => compraLocale(id),
   creaCoop: (nome) => collegati(() => rete.invia({ t: 'crea', dati: { nome } })),
@@ -140,6 +147,8 @@ function finePartita() {
     if (stato.vittoria) {
       r.vittorie++;
       if (!r.tempoMigliore || stato.tempo < r.tempoMigliore) r.tempoMigliore = Math.round(stato.tempo);
+      // finito un livello: si sblocca il successivo
+      if (stato.prossimo !== null) profilo.percorsoSbloccati = Math.max(profilo.percorsoSbloccati || 1, stato.prossimo + 1);
     }
   } else if (stato.modalita === 'tane') {
     const r = profilo.recordTane;
@@ -164,6 +173,9 @@ function finePartita() {
     tempo: stato.modalita === 'percorso' ? stato.tempo : stato.tane?.tempo || 0,
     taneAperte: stato.mondo.tane.filter((t) => t.aperta).length,
     vite: io.vite, briciole: io.briciole,
+    livello: stato.modalita === 'percorso' ? stato.livello + 1 : null,
+    nomeLivello: stato.modalita === 'percorso' ? stato.mondo.mappa.nome : null,
+    prossimo: stato.modalita === 'percorso' && stato.vittoria ? stato.prossimo : null,
     soldiRaccolti: io.soldiRaccolti, salvato, nuovoRecord,
   });
 }

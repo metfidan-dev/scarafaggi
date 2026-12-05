@@ -68,7 +68,13 @@ Nel menu si sceglie tra due modalità top-down (stesso motore, `stato.modalita`)
   partita.js/render.js passano la mano a questi file quando `modalita === 'percorso'`; main.js ha
   `comandoPercorso()` (A/D o frecce, Spazio/W salta, J/X/clic spara; touch: joystick + metà destra =
   SALTA, pulsante SPARA) e il record `profilo.recordPercorso`. Test: `web/dev/percorso.html` (bot che
-  corre, salta e spara; `?t=SECONDI&immortale=1&touch=1&x=..`).
+  corre, salta e spara; `?livello=N&t=SECONDI&immortale=1&touch=1&x=..`, registra dove muore).
+  5 LIVELLI con difficoltà crescente (richiesta utente 2026-12-05): 1 La cucina, 2 Il bagno (acqua `~`, saponette
+  mobili `M`, mitragliere `m`), 3 La pizzeria (fornelli a tempo `*`, saltatore `u`), 4 La cantina (buia, tutto
+  insieme), 5 Il tetto di notte (finale). `difficolta` per livello (velocità, pause, vita dei rivali). Temi grafici in
+  `TEMI` di disegnoPercorso.js. Livelli scritti con gli aiuti `R()`/`S()` di livelli.js. Sblocco progressivo:
+  `profilo.percorsoSbloccati`, scelta `profilo.livelloPercorso`, pulsante "Livello successivo" a fine livello.
+  Verificato col bot che tutti e 5 si possono finire.
 
 Modalità originarie del progetto:
 1. **Top-down tutti contro tutti** (tempo reale, twin-stick): è il PRIMO prototipo, segue il piano qui sotto.

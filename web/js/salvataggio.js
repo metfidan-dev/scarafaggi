@@ -14,6 +14,8 @@ function vuoto() {
     record: { punteggio: 0, ondata: 0, uccisi: 0 },
     recordTane: { punteggio: 0, vittorie: 0, tempoMigliore: 0 },
     recordPercorso: { punteggio: 0, vittorie: 0, tempoMigliore: 0 },
+    livelloPercorso: 0,                      // livello del Percorso scelto (0 = il primo)
+    percorsoSbloccati: 1,                    // quanti livelli si possono giocare (si sbloccano finendo il precedente)
     aspetto: { colore: 'marrone', tipo: 'classico' },   // il proprio scarafaggio (aspetto.js)
     partite: 0,
   };

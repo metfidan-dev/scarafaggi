@@ -184,6 +184,17 @@ const EN = {
   'Ripostiglio': 'Storage room',
   'Garage': 'Garage',
   'La cucina': 'The Kitchen',
+  'Il bagno': 'The Bathroom',
+  'La pizzeria': 'The Pizzeria',
+  'La cantina': 'The Cellar',
+  'Il tetto': 'The Rooftop',
+  'Livello:': 'Level:',
+  'Livello': 'Level',
+  'Livello {n}: {nome}': 'Level {n}: {nome}',
+  '{n} · {nome}': '{n} · {nome}',
+  '{n} · {nome} 🔒': '{n} · {nome} 🔒',
+  '▶ Livello successivo': '▶ Next level',
+  '🏆 Hai finito tutti i livelli!': '🏆 You beat every level!',
   // armi e personaggi
   'Fionda di briciole': 'Crumb slingshot',
   'Pistola': 'Pistol',
@@ -280,8 +291,11 @@ function compila() {
   modelli.sort((a, b) => b.lunghezza - a.lunghezza);    // prima i più specifici
 }
 
+const giaTradotti = new Set();        // testi già usciti tradotti da tr(chiave, valori): non vanno ritradotti
+
 function traduciEn(s) {
   if (Object.prototype.hasOwnProperty.call(EN, s)) return EN[s];
+  if (giaTradotti.has(s)) return s;
   if (UGUALI.has(s) || !/[a-zà-ü]{3,}/i.test(s)) return s;      // numeri, simboli, sigle corte
   if (!modelli) compila();
   const base = maiuscole.get(s) ?? (s.endsWith('!') ? maiuscole.get(s.slice(0, -1)) : undefined);
@@ -303,6 +317,10 @@ export function tr(s, valori) {
   if (valori) {
     let out = lingua === 'en' ? (EN[s] ?? s) : s;
     for (const [k, v] of Object.entries(valori)) out = out.replace(`{${k}}`, typeof v === 'string' ? tr(v) : v);
+    if (lingua === 'en') {
+      if (giaTradotti.size > 2000) giaTradotti.clear();
+      giaTradotti.add(out);
+    }
     return out;
   }
   if (lingua === 'it') return s;

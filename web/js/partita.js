@@ -78,7 +78,10 @@ export function creaGiocatore(mappa, modalita, info, indice) {
 // giocatori (co-op): [{ id, nome, profilo }]; senza = partita da soli.
 export function nuovaPartita(aiuti = { mosso: true, sparato: true }, profilo = null, modalita = 'ondate', giocatori = null, mappaId = 'appartamento') {
   // la modalità Percorso (piattaforme 2D) ha una partita tutta sua: percorso.js
-  if (modalita === 'percorso') return nuovoPercorso(aiuti, profilo, 0);
+  if (modalita === 'percorso') {
+    const sbloccati = profilo?.percorsoSbloccati ?? 1;
+    return nuovoPercorso(aiuti, profilo, Math.min(profilo?.livelloPercorso ?? 0, sbloccati - 1));
+  }
   const mappa = creaMappa(mappaId);
   const infos = giocatori || [{ id: 0, nome: 'Tu', profilo }];
   const lista = infos.map((info, i) => creaGiocatore(mappa, modalita, info, i));

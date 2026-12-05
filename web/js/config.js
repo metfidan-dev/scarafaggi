@@ -72,7 +72,13 @@ export const CONFIG = {
     rivali: {
       camminatore: { vita: 2, velocita: 85 },
       pistolero: { vita: 3, pausa: [1.9, 2.8], portata: 560, altezza: 110, velocitaColpo: 430, avviso: 0.45 },
+      mitragliere: { vita: 4, pausa: [2.4, 3.2], portata: 600, altezza: 110, velocitaColpo: 470, avviso: 0.55, raffica: 3, intervallo: 0.14 },
+      saltatore: { vita: 2, velocita: 95, salto: 760, ogni: [0.9, 1.7] },
     },
+    // piattaforme mobili ('M' nei livelli): larghe 3 piastrelle, vanno avanti e indietro
+    piattaforma: { larghezza: 3, ampiezza: 2, periodo: 3.6 },
+    // fornelli ('*'): ogni periodo restano accesi per "acceso" secondi; "preavviso" = fiammella blu prima
+    fuoco: { periodo: 3, acceso: 1.4, preavviso: 0.6 },
     punti: { briciola: 10, rivale: 50, schiacciato: 80, traguardo: 1000, tempoBonus: 15, vitaRimasta: 300 },
   },
 

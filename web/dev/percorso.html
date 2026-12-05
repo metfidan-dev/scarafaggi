@@ -37,7 +37,9 @@ try {
   if (q.get('touch')) input.ultimoTipo = 'touch';
   j1 = creaJoystick({ zona: () => true });
   j2 = creaJoystick({ zona: () => false });
-  stato = nuovaPartita({ mosso: !q.get('touch'), sparato: !q.get('touch') }, null, 'percorso');
+  // ?livello=N (1..5)
+  const profiloProva = { livelloPercorso: +(q.get('livello') || 1) - 1, percorsoSbloccati: 99 };
+  stato = nuovaPartita({ mosso: !q.get('touch'), sparato: !q.get('touch') }, profiloProva, 'percorso');
   const m = stato.mondo;
   const g = m.giocatore;
   if (q.get('x')) { g.x = +q.get('x'); stato.ripartenza.x = g.x; }
@@ -50,19 +52,42 @@ try {
     const c = Math.floor(g.x / T), rPiedi = Math.floor((g.y - 4) / T), rSotto = Math.floor((g.y + 4) / T);
     const davanti = Math.floor((g.x + g.mezza + 20) / T);
     let salta = false;
-    if (g.terra) {
+    let x = 1;
+    const piatt = mappa.piattaforme;
+    // una piattaforma mobile raggiungibile adesso (bordo sinistro poco davanti, più o meno alla mia altezza)
+    const raggiungibile = () => piatt.find((p) => p !== g.supporto && Math.abs(p.y - g.y) < 150
+      && p.x - p.w / 2 > g.x - 10 && p.x - p.w / 2 < g.x + 3.1 * T && p.x + p.w / 2 > g.x + T);
+    if (g.supporto) {
+      // sulla piattaforma: fermo finché davanti (entro ~3 piastrelle) c'è terra o un'altra piattaforma
+      const p = g.supporto;
+      const bordo = p.x + p.w / 2;
+      const terra = [1, 2, 3].some((k) => {
+        const cc = Math.floor((bordo + (k - 0.5) * T) / T);
+        return solido(mappa, cc, rSotto) || solido(mappa, cc, rSotto + 1);   // il pavimento può essere una riga più giù
+      });
+      if (terra || raggiungibile()) { salta = true; tienSalto = 0.35; } else x = 0;
+      if (g.x < p.x) x = 0.4;                          // portati verso il bordo davanti
+    } else if (g.terra) {
       const muro = solido(mappa, davanti, rPiedi) || solido(mappa, davanti, rPiedi - 1);
       const buco = [1, 2].some((k) => !solido(mappa, c + k, rSotto) && tile(mappa, c + k, rSotto) !== '=')
         && !solido(mappa, c + 1, rSotto);
-      const puntine = [1, 2].some((k) => tile(mappa, c + k, rPiedi) === '^');
+      const pericolo = [1, 2].some((k) => ['^', '*'].includes(tile(mappa, c + k, rPiedi)));
       const rivale = m.nemici.find((n) => !n.morto && n.x > g.x && n.x - g.x < 150 && Math.abs(n.y - g.y) < 60);
-      if (muro || buco || puntine || rivale) { salta = true; tienSalto = 0.35; }
+      // davanti un buco con una piattaforma mobile che va e viene: aspetta che arrivi
+      const mobileAvanti = piatt.find((p) => p.x > g.x && p.x - g.x < 12 * T && Math.abs(p.y - g.y) < 150);
+      if (buco && mobileAvanti && !raggiungibile()) x = 0;
+      else if (muro || buco || pericolo || rivale) { salta = true; tienSalto = 0.35; }
     }
     if (tienSalto > 0) { salta = true; tienSalto -= dt; }
     const bersaglio = m.nemici.find((n) => !n.morto && n.x > g.x && n.x - g.x < 450 && Math.abs(n.y - g.y) < 90);
-    const cmd = { x: 1, salta, spara: !!bersaglio };
+    const cmd = { x, salta, spara: !!bersaglio };
     aggiornaPartita(stato, cmd, dt);
-    if (immortale) g.cuori = Math.max(g.cuori, 1);
+    if (immortale) { g.cuori = Math.max(g.cuori, 1); g.vite = Math.max(g.vite, 2); }
+    // dove muore: posizione e sezione (20 colonne ciascuna)
+    if (g.morto && !g.mortoLog) {
+      scrivi(`${stato.tempo.toFixed(1)}s MORTE x=${Math.round(g.x)} y=${Math.round(g.y)} sezione ${Math.floor(g.x / T / 20) + 1} colonna ${Math.floor(g.x / T) % 20}`);
+    }
+    g.mortoLog = g.morto;
     // --- log ---
     for (const t of m.testi) {
       if (scritte.has(t)) continue;

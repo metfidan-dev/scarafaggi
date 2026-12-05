@@ -13,6 +13,7 @@ import { disegnaIconaC4 } from './c4.js';
 import { ELENCO_MAPPE } from './mappa.js';
 import { tr, LINGUE, linguaAttuale, impostaLingua } from './lingua.js';
 import { COLORI_CORAZZA, TIPI_SCARAFAGGIO, aspettoValido, costumePer } from './aspetto.js';
+import { LIVELLI } from './livelli.js';
 
 const MODALITA = {
   ondate: { nome: 'Ondate', spiega: 'resisti a ondate sempre più toste; negozio tra un\'ondata e l\'altra' },
@@ -239,6 +240,26 @@ export function creaInterfaccia(radice, azioni) {
         azioni.anteprima?.(id);
         ridisegna();
       }));
+    }
+
+    // Percorso: scelta del livello (si sbloccano finendo il precedente)
+    if (percorso) {
+      const sceltaLiv = el('div', 'scelta');
+      sceltaLiv.append(el('span', 'etichetta', 'Livello:'));
+      const sbloccati = profilo.percorsoSbloccati || 1;
+      LIVELLI.forEach((L, i) => {
+        const chiuso = i >= sbloccati;
+        const b = bottone(chiuso ? '{n} · {nome} 🔒' : '{n} · {nome}', () => {
+          profilo.livelloPercorso = i;
+          salvaProfilo(profilo);
+          azioni.anteprima?.(profilo.mappa);
+          ridisegna();
+        }, `chip ${Math.min(profilo.livelloPercorso || 0, sbloccati - 1) === i ? 'scelto' : ''}`);
+        b.textContent = tr(chiuso ? '{n} · {nome} 🔒' : '{n} · {nome}', { n: i + 1, nome: L.nome });
+        b.disabled = chiuso;
+        sceltaLiv.append(b);
+      });
+      s.append(sceltaLiv);
     }
 
     const info = el('div', 'info');
@@ -482,6 +503,7 @@ export function creaInterfaccia(radice, azioni) {
     const t = el('div', 'tabella');
     const righe = [['Punteggio', dati.punteggio]];
     if (dati.modalita === 'percorso') {
+      righe.push(['Livello', tr('{n} · {nome}', { n: dati.livello, nome: dati.nomeLivello })]);
       righe.push(['Tempo', `${Math.floor(dati.tempo / 60)}:${String(Math.floor(dati.tempo % 60)).padStart(2, '0')}`]);
       righe.push(['Vite rimaste', dati.vite]);
     } else if (dati.modalita === 'tane') {
@@ -502,7 +524,10 @@ export function creaInterfaccia(radice, azioni) {
     } else if (dati.coop) {
       s.append(el('p', 'sottotitolo', 'Aspetta che chi ha creato la partita la faccia ripartire…'));
       a.append(bottone('🚪 Esci', azioni.esciCoop));
+    } else if (dati.modalita === 'percorso' && dati.prossimo !== null && dati.prossimo !== undefined) {
+      a.append(bottone('▶ Livello successivo', azioni.prossimoLivello, 'grande'), bottone('↻ Rigioca', azioni.ricomincia), bottone('☰ Menu', azioni.menu));
     } else {
+      if (dati.modalita === 'percorso' && dati.vittoria) s.append(el('p', 'record', '🏆 Hai finito tutti i livelli!'));
       a.append(bottone('↻ Rigioca', azioni.ricomincia, 'grande'), bottone('☰ Menu', azioni.menu));
     }
     s.append(a);
