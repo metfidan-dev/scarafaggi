@@ -61,6 +61,26 @@ try {
     [[-220, -30, 'teppista'], [230, -20, 'mitragliere'], [-160, 150, 'bombarolo'], [190, 160, 'teppista']]
       .forEach(([dx, dy, t]) => { const n = creaNemico(t, g.x + dx, g.y + dy, +(q.get('ondataRivali') || 1)); n.comparsa = 1; n.ia.pausa = 0.3; m.nemici.push(n); });
   }
+  // speciali=sciura,viscido,...: niente ondate, escono subito quegli antipatici/insetti dalle tane più
+  // vicine (soldi=N: monete in tasca, per il Viscido; monete=N: monete sparse a terra, per le formiche)
+  if (q.get('speciali')) {
+    const { generaRivali } = await import('../js/antipatici.js');
+    stato.ondate.timer = 9999;
+    const tane = [...m.tane].sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y));
+    q.get('speciali').split(',').forEach((t, i) => {
+      const tana = q.get('unaTana') ? tane[0] : tane[i % tane.length];
+      m.nemici.push(...generaRivali(t, tana.x, tana.y, +(q.get('ondataRivali') || 3)));
+    });
+    if (q.get('soldi')) g.soldi = g.soldiRaccolti = +q.get('soldi');
+    if (q.get('monete')) {
+      const { creaBottino } = await import('../js/bottino.js');
+      for (let k = 0; k < +q.get('monete'); k++) {
+        const b = creaBottino('soldi', g.x + 150 + Math.random() * 120, g.y - 60 + Math.random() * 120);
+        b.vita = 999;
+        m.bottino.push(b);
+      }
+    }
+  }
   const dt = 1 / 60;
   let armaPrima = g.arma.tipo, ondataPrima = 0, colpiRicevuti = 0, vitaPrima = g.vita, stanzaPrima = '';
   let esplosioni = 0, tipiVisti = {};
@@ -85,6 +105,12 @@ try {
     }
     const scambia = !!(stato.armaVicina && g.arma.colpi < 8);
     if (q.get('posa')) dir = { x: 0, y: 0 };
+    if (q.get('pacifista')) { fuoco = false; granata = null; }       // per vedere le mosse dei rivali
+    if (q.get('fermo')) dir = { x: 0, y: 0 };
+    if (m.biancoNero > 0.85) scrivi(`${stato.tempo.toFixed(1)}s BIANCO E NERO`);
+    if (q.get('debugSpeciali') && i % +(q.get('debugOgni') || 120) === 0) {
+      scrivi(`${stato.tempo.toFixed(1)}s ` + m.nemici.filter((n) => !n.morto).map((n) => `${n.tipoNemico}@${Math.round(n.x)},${Math.round(n.y)} c${n.comparsa.toFixed(1)}${n.furia > 0 ? ' FURIA' : ''}${n.ia?.prossimoUrlo !== undefined ? ' urlo' + n.ia.prossimoUrlo.toFixed(1) : ''}`).join(' | '));
+    }
     let c4 = false, detona = false;
     if (modoTane && !g.morto) {
       if (q.get('c4inf')) g.c4 = Math.max(g.c4, 1);
@@ -181,7 +207,8 @@ try {
     for (const t of m.testi) {
       if (bot.scritte.has(t.uid)) continue;
       bot.scritte.add(t.uid);
-      if (!/^[+]|COMBO|colpi|granat|mine|Munizioni/.test(t.testo)) scrivi(`${stato.tempo.toFixed(1)}s "${t.testo}"`);
+      (bot.tutteScritte ??= []).push(t.testo);
+      if (!/^[+]\d|COMBO|colpi|granat|mine|Munizioni/.test(t.testo)) scrivi(`${stato.tempo.toFixed(1)}s "${t.testo}"`);
     }
     if (q.get('ferma') === 'borsettata' && m.biancoNero > 0 && m.biancoNero < 0.75) break;
     const stordito = m.nemici.find((n) => !n.morto && n.stordito > 0 && n.stordito < CONFIG.stordimento.durata - 0.3);
@@ -192,6 +219,14 @@ try {
   scrivi(`rivali col giubbotto in scena: ${m.nemici.filter((n) => n.armaturaMax > 0).length} · alleati: ${m.alleati.length}`);
   scrivi(`tipi di rivali visti: ${Object.keys(tipiVisti).join(', ') || 'nessuno'} | in scena: ${m.nemici.map((n) => n.tipoNemico + (n.morto ? '†' : '')).join(', ')}`);
   scrivi(`a terra: ${m.bottino.map((b) => b.tipo + (b.arma ? ':' + b.arma : '')).join(', ') || 'niente'} | particelle ${m.particelle.length}`);
+  // lingua=en: traduce tutte le scritte comparse (e le schede) e dice quali mancano nel dizionario
+  if (q.get('lingua')) {
+    const { impostaLingua, tr } = await import('../js/lingua.js');
+    impostaLingua(q.get('lingua'));
+    for (const t of bot.scritte ? [...m.testi.map((x) => x.testo), ...(bot.tutteScritte || [])] : []) tr(t);
+    for (const T of Object.values(CONFIG.nemici.tipi)) if (T.nome) tr(T.nome);
+    setTimeout(() => scrivi(`TRADUZIONI MANCANTI: ${[...window.__lingua.mancanti].join(' | ') || 'nessuna'}`), 400);
+  }
 } catch (e) {
   scrivi('ECCEZIONE: ' + e.message + '\n' + e.stack);
 }

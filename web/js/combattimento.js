@@ -87,14 +87,16 @@ export function aggiornaVeleno(mondo, lista, dt) {
 }
 
 // Gli scarafaggi vivi non si compenetrano: si spingono a vicenda
+// (le mosche volano: non spingono nessuno; gli insetti piccoli ingombrano meno)
 export function separaPersonaggi(lista) {
-  const minimo = CONFIG.giocatore.raggio * 1.6;
+  const R = CONFIG.giocatore.raggio;
   for (let i = 0; i < lista.length; i++) {
     const a = lista[i];
-    if (a.morto) continue;
+    if (a.morto || a.vola) continue;
     for (let j = i + 1; j < lista.length; j++) {
       const b = lista[j];
-      if (b.morto) continue;
+      if (b.morto || b.vola) continue;
+      const minimo = ((a.raggio || R) + (b.raggio || R)) * 0.8;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const d = Math.hypot(dx, dy);

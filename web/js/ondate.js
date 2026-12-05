@@ -2,7 +2,8 @@
 // ondata superata (riepilogo soldi, un po' di vita) → pausa → ondata successiva.
 
 import { CONFIG } from './config.js';
-import { creaNemico, conFacilita } from './nemici.js';
+import { conFacilita } from './nemici.js';
+import { scegliSpeciale, generaRivali } from './antipatici.js';
 import { lineaLibera } from './collisioni.js';
 import { suono } from './audio.js';
 import { festeggiaTutti } from './festa.js';
@@ -82,14 +83,17 @@ export function aggiornaOndate(stato, dt) {
     return;
   }
 
-  // combattimento
+  // combattimento (gli insetti non contano per il limite di rivali insieme: sono piccoli e in gruppo)
   const vivi = mondo.nemici.filter((n) => !n.morto).length;
+  const viviGrossi = mondo.nemici.filter((n) => !n.morto && !n.insetto).length;
   o.prossima -= dt;
   const F = CONFIG.facilita;
   const maxInsieme = Math.round(conFacilita(o.numero, O.maxInsieme, F.maxInsieme));
-  if (o.daGenerare > 0 && o.prossima <= 0 && vivi < maxInsieme) {
+  if (o.daGenerare > 0 && o.prossima <= 0 && viviGrossi < maxInsieme) {
     const t = scegliTana(mondo);
-    mondo.nemici.push(creaNemico(scegliTipo(o.numero), t.x, t.y, o.numero));
+    // ogni tanto, al posto di un rivale normale, un antipatico o un gruppo di insetti (antipatici.js)
+    const tipo = scegliSpeciale(o.numero, mondo) || scegliTipo(o.numero);
+    mondo.nemici.push(...generaRivali(tipo, t.x, t.y, o.numero));
     o.daGenerare--;
     o.prossima = conFacilita(o.numero, O.intervalloComparsa, F.intervallo);
   }

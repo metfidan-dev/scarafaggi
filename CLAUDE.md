@@ -203,6 +203,8 @@ Modalità originarie del progetto:
 - `web/js/disegnoArmi.js` — disegno di fionda/pistola/mitra/lanciarazzi + punti dove vanno le mani.
 - `web/js/nemici.js` — rivali: costume casuale, comportamento (strada tra le stanze se non ti vedono;
   distanza, giro laterale e raffiche se ti vedono), bottino.
+- `web/js/antipatici.js` — nemici speciali (antipatici dagli shorts + mosche e formiche): mosse, battute, comparse.
+- `web/js/disegnoInsetti.js` — disegno di mosche (volano, ombra a terra) e formiche.
 - `web/js/ondate.js` — pausa → combattimento → ondata superata; tane lontane e fuori dalla tua vista.
 - `web/js/bottino.js` — monete, armi, munizioni, granate a terra; raccolta e scambio arma.
 - `web/js/combattimento.js` — danni (con splatter e suoni), morte, separazione tra personaggi.
@@ -300,6 +302,27 @@ Muri: rettangoli a terra; si disegnano con la cima spostata in su di `CONFIG.map
   casuali. Escono da crepe nel pavimento (tane), stanno a distanza, girano di lato, sparano a raffiche e si
   colpiscono anche tra loro (fuoco amico: tutti contro tutti). Tipi: teppista (pistola), mitragliere (mitra,
   più resistente, sempre più frequente nelle ondate avanzate), bombarolo (lanciarazzi, elmetto, dall'ondata 3).
+- **Antipatici e insetti (FATTO 2026-12-05, richiesta utente "vai con i prossimi personaggi... mosche? formiche?"):**
+  `web/js/antipatici.js` (comportamenti, battute, comparse), parametri in `CONFIG.nemici.tipi` (`speciale: true`)
+  e `CONFIG.speciali` (da quale ondata/livello, probabilità, limiti, gruppi). Sono i personaggi degli shorts resi
+  ANTIPATICI, come tipi di nemici IN PIÙ (i rivali di sempre restano). Niente armi da fuoco, ognuno ha la sua mossa:
+  la Sciura (borsettata: stordisce + bianco e nero), il Viscido (ti sfila fino a 6 monete e scappa: se sparisce sono
+  perse, se lo abbatti le lascia; toglie anche da `soldiRaccolti`), il Bullo del cantiere (scatoloni a parabola,
+  proiettile `scatola` con `p.parabola`), il Caporale (megafono: `furia` ai rivali vicini = +40% velocità, meno pause),
+  il Dottore losco (cura i rivali feriti con la siringa, se lo tocchi punge e avvelena), l'Infermiera furiosa
+  (cartelline a raffica, proiettile `cartellina`; ferita si infuria: raffiche lunghe e colpi in bianco e nero),
+  il Riccone (paga 2 teppisti che escono subito dalla tana, max 3 volte; JACKPOT di monete). Insetti in gruppo
+  (`generaRivali`, escono sfasati con `comparsa` negativa): mosche (`vola`: ignorano ostacoli e mine, non spingono,
+  ronzano intorno e picchiano giù) e formiche (in fila: prendono le monete a terra e le portano nella tana
+  del gruppo, `n.carica`; senza monete mordono). Disegno: costumi nuovi in disegnoScarafaggio.js (occhialiFronte,
+  ciuffo, stuzzicadenti, ghigno, monociglio, vena, occhiaie, cuffietta, sigaro, maglie `divisa`/`completo`, `sporco`,
+  oggetti in mano scatolaLancio/megafono/siringa/cartelline/mazzetta), insetti in `disegnoInsetti.js`. La prima volta
+  che ne vedi uno, una scheda in alto dice chi è (render.js `presentaNuovi`); nome sopra la testa quando sono vicini.
+  Co-op: le righe N hanno in più `colpo` e un numero di bit (`bitSpeciale` in sincro.js); i suoni delle battute gli
+  ospiti li ricavano dalle scritte (`SUONI_FRASI`). ATTENZIONE: in `CONFIG.nemici.tipi` la chiave `raggio` è la
+  GRANDEZZA fisica (insetti piccoli); per altre distanze usare altri nomi (es. `raggioUrlo`).
+  Prova: `dev/simulazione.html?speciali=sciura,mosca&pacifista=1&fermo=1&unaTana=1&soldi=30&monete=5&lingua=en`
+  (`debugSpeciali=1` stampa posizioni e stato), galleria `dev/galleria.html?da=13`.
 - Più avanti come nemici speciali/boss: Ciabatta volante, Spruzzino insetticida (a distanza),
   Aspirapolvere (carica e risucchia), Boss: Ciabatta Gigante.
 
@@ -336,3 +359,5 @@ https://scarafaggi-coop.onrender.com: entrambi si aggiornano a ogni push su gith
 Valutate le alternative a Render (Cloudflare Pages + Durable Objects, Oracle Always Free, VPS Hetzner):
 per ora si resta su Render; se il traffico cresce, la prima scelta è Cloudflare (serve riscrivere server.js).
 Poi passo 7 (power-up temporanei), 8 (boss), 9 (umorismo), 10 (PWA + favicon).
+Antipatici e insetti FATTI (2026-12-05) nelle modalità top-down; possibili seguiti: metterli anche nel Percorso,
+regolarne la difficoltà dopo le prove dell'utente (tutto in `CONFIG.nemici.tipi` e `CONFIG.speciali`).

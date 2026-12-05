@@ -3,6 +3,7 @@
 import { CONFIG } from './config.js';
 import { disegnaZampa } from './splatter.js';
 import { tr } from './lingua.js';
+import { cartellina } from './disegnoScarafaggio.js';
 
 function ellisse(ctx, x, y, rx, ry) {
   ctx.beginPath();
@@ -299,6 +300,28 @@ export function disegnaProiettile(ctx, p) {
     ctx.moveTo(p.x - ux * 8, y - uy * 8);
     ctx.lineTo(p.x, y);
     ctx.stroke();
+    return;
+  }
+
+  if (p.tipo === 'scatola') {
+    // scatolone del Bullo che gira in volo
+    ctx.save();
+    ctx.translate(p.x, y);
+    ctx.rotate(p.rot || 0);
+    ctx.fillStyle = '#c49a5e';
+    ctx.strokeStyle = '#6e4c22';
+    ctx.lineWidth = 1.2;
+    ctx.fillRect(-11, -9, 22, 18);
+    ctx.strokeRect(-11, -9, 22, 18);
+    ctx.fillStyle = '#a8803f';
+    ctx.fillRect(5, -9, 6, 18);
+    ctx.fillStyle = 'rgba(230, 215, 170, 0.85)';
+    ctx.fillRect(-11, -1.5, 22, 3);
+    ctx.restore();
+    return;
+  }
+  if (p.tipo === 'cartellina') {
+    cartellina(ctx, p.x, y, p.rot || 0);
     return;
   }
 

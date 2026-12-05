@@ -293,8 +293,11 @@ function corpo(ctx, by, respiro, costume, giubbotto) {
   if (costume.maglia === 'tuta') tuta(ctx, cy, rx, ry, costume.colore);
   else if (costume.maglia === 'camicia') camicia(ctx, cy, rx, ry, costume.colore, costume.fiori);
   else if (costume.maglia === 'camice') camice(ctx, cy, rx, ry);
+  else if (costume.maglia === 'divisa') camice(ctx, cy, rx, ry, costume.colore);
+  else if (costume.maglia === 'completo') completo(ctx, cy, rx, ry, costume.colore, costume.cravatta);
   else if (costume.maglia !== 'nessuna') canottiera(ctx, cy, rx, ry, costume.colore);
   if (costume.gilet) gilet(ctx, cy, rx, ry, costume.gilet);
+  if (costume.sporco) macchie(ctx, cy);
   if (giubbotto) giubbottoAntiproiettile(ctx, cy, rx, ry);
   ctx.restore();
 
@@ -302,10 +305,10 @@ function corpo(ctx, by, respiro, costume, giubbotto) {
   ctx.lineWidth = 2;
   ellisse(ctx, 0, cy, rx, ry);
   ctx.stroke();
-  // il camice è lungo: le falde scendono sotto la pancia
-  if (costume.maglia === 'camice') {
-    ctx.fillStyle = '#f2f3f1';
-    ctx.strokeStyle = '#b9c0c4';
+  // il camice (e la divisa) è lungo: le falde scendono sotto la pancia
+  if (costume.maglia === 'camice' || costume.maglia === 'divisa') {
+    ctx.fillStyle = costume.maglia === 'divisa' ? costume.colore : '#f2f3f1';
+    ctx.strokeStyle = costume.maglia === 'divisa' ? 'rgba(0, 0, 0, 0.3)' : '#b9c0c4';
     ctx.lineWidth = 1.2;
     for (const lato of [-1, 1]) {
       ctx.beginPath();
@@ -320,13 +323,14 @@ function corpo(ctx, by, respiro, costume, giubbotto) {
   }
 }
 
-// Camice bianco da dottore: risvolti, taschino con la penna, bottoni
-function camice(ctx, cy, rx, ry) {
-  ctx.fillStyle = '#f2f3f1';
+// Camice bianco da dottore: risvolti, taschino con la penna, bottoni.
+// Con un colore: la divisa dell'infermiera (colletto bianco)
+function camice(ctx, cy, rx, ry, colore = null) {
+  ctx.fillStyle = colore || '#f2f3f1';
   ctx.fillRect(-rx - 1, cy - ry, rx * 2 + 2, ry * 2 + 2);
   ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
   ctx.fillRect(-rx - 1, cy - ry, 6, ry * 2);
-  ctx.fillStyle = '#d9dde0';                               // risvolti a V
+  ctx.fillStyle = colore ? '#f6f6f2' : '#d9dde0';          // risvolti a V
   for (const lato of [-1, 1]) {
     ctx.beginPath();
     ctx.moveTo(lato * 2, cy - ry + 4);
@@ -350,6 +354,69 @@ function camice(ctx, cy, rx, ry) {
   for (const y of [cy, cy + 8, cy + 16]) {
     ctx.beginPath();
     ctx.arc(2, y, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// Completo scuro del Riccone: giacca coi risvolti, camicia bianca, cravatta, bottoni d'oro, pochette
+function completo(ctx, cy, rx, ry, colore, cravatta = '#c9a227') {
+  ctx.fillStyle = colore;
+  ctx.fillRect(-rx - 1, cy - ry, rx * 2 + 2, ry * 2 + 2);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';             // lucido del tessuto
+  ctx.fillRect(-rx + 2, cy - ry, 5, ry * 2);
+  ctx.fillStyle = '#f4f1ea';                                // camicia a V
+  ctx.beginPath();
+  ctx.moveTo(-8, cy - ry);
+  ctx.lineTo(8, cy - ry);
+  ctx.lineTo(0, cy + 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = cravatta;                                 // cravatta: nodo e pala
+  ctx.beginPath();
+  ctx.moveTo(-2.5, cy - ry + 1);
+  ctx.lineTo(2.5, cy - ry + 1);
+  ctx.lineTo(1.6, cy - ry + 5);
+  ctx.lineTo(3.2, cy - 2);
+  ctx.lineTo(0, cy + 3);
+  ctx.lineTo(-3.2, cy - 2);
+  ctx.lineTo(-1.6, cy - ry + 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';                     // risvolti della giacca
+  for (const lato of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(lato * 8, cy - ry);
+    ctx.lineTo(lato * 13, cy - ry + 3);
+    ctx.lineTo(lato * 2, cy + 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = '#e8b830';                                // bottoni d'oro
+  for (const y of [cy + 7, cy + 14]) {
+    ctx.beginPath();
+    ctx.arc(1, y, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = cravatta;                                 // pochette
+  ctx.beginPath();
+  ctx.moveTo(-15, cy - 3);
+  ctx.lineTo(-9, cy - 3);
+  ctx.lineTo(-12, cy - 8);
+  ctx.closePath();
+  ctx.fill();
+}
+
+// Macchie sui vestiti (il Bullo, il Dottore losco): sugo, caffè, succo verdognolo
+function macchie(ctx, cy) {
+  for (const [x, y, r, c] of [[-9, 2, 3.5, 'rgba(150, 90, 30, 0.4)'], [7, 10, 2.6, 'rgba(140, 170, 50, 0.4)'],
+    [-3, 15, 2.2, 'rgba(120, 70, 25, 0.35)'], [11, -6, 1.8, 'rgba(150, 90, 30, 0.35)']]) {
+    ctx.fillStyle = c;
+    ellisse(ctx, x, cy + y, r, r * 0.8);
+    ctx.fill();
+    ellisse(ctx, x + r * 0.9, cy + y + r * 0.6, r * 0.4, r * 0.35);
     ctx.fill();
   }
 }
@@ -721,6 +788,22 @@ function testa(ctx, s, by) {
     }
     ctx.fillStyle = COL.occhio;                          // il dentino resta in vista
     ctx.fillRect(hx - 2, my - 3.5, 3.6, 3.5);
+  } else if (s.costume.ghigno && !s.morto) {
+    // ghigno storto: sale da un lato solo, due denti in vista
+    ctx.fillStyle = '#2a0f06';
+    ctx.beginPath();
+    ctx.moveTo(hx - 7, my + 1);
+    ctx.quadraticCurveTo(hx + 2, my + 6, hx + 11, my - 4);
+    ctx.quadraticCurveTo(hx + 3, my + 1.5, hx - 7, my + 1);
+    ctx.fill();
+    ctx.fillStyle = COL.occhio;
+    ctx.fillRect(hx + 1, my - 0.5, 2.8, 2.8);
+    ctx.fillRect(hx + 5.5, my - 2.2, 2.6, 2.6);
+    ctx.strokeStyle = COL.corpoOmbra;                    // fossetta del ghigno
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(hx + 12, my - 4, 2.2, -0.6, 1.2);
+    ctx.stroke();
   } else if (s.costume.sorrisone && !s.morto) {
     // sorrisone a trentadue denti... anzi tre, ben distanziati
     ctx.fillStyle = '#2a0f06';
@@ -732,9 +815,10 @@ function testa(ctx, s, by) {
     ctx.fillStyle = COL.occhio;
     for (const dx of [-5, 1.5, 7]) ctx.fillRect(hx + dx, my - 1.5, 3, 3.4);
   } else if (s.costume.ciglia && !s.morto) {
-    // boccuccia col rossetto (stretta e offesa quando è arrabbiata)
+    // boccuccia col rossetto (stretta e offesa quando è arrabbiata; la Sciura la storce, sprezzante)
     ctx.fillStyle = '#c8344a';
-    ellisse(ctx, hx + 1, my + 1, s.espressione === 'arrabbiata' ? 3 : 4.5, s.espressione === 'arrabbiata' ? 1.6 : 2.4);
+    if (s.costume.sprezzante && s.espressione !== 'arrabbiata') ellisse(ctx, hx + 4, my, 4, 1.8, -0.3);
+    else ellisse(ctx, hx + 1, my + 1, s.espressione === 'arrabbiata' ? 3 : 4.5, s.espressione === 'arrabbiata' ? 1.6 : 2.4);
     ctx.fill();
     ctx.fillStyle = 'rgba(255, 140, 150, 0.35)';         // guance rosate
     for (const lato of [-1, 1]) {
@@ -757,16 +841,203 @@ function testa(ctx, s, by) {
     ctx.fill();
   }
 
+  const c = s.costume;
+  if (!s.morto && !festa) {
+    if (c.stuzzicadenti) stuzzicadenti(ctx, s, hx, my);
+    if (c.sigaro) sigaro(ctx, s, hx, my);
+  }
+
   // occhioni sporgenti: la parte più comica
   for (const lato of [-1, 1]) occhio(ctx, s, hx + lato * 9.5, hy - 7, lato);
+  if (!s.morto) {
+    if (c.occhiaie) occhiaie(ctx, hx, hy);
+    if (c.monociglio) monociglio(ctx, s, hx, hy);
+    if (c.vena) vena(ctx, s, hx, hy);
+  }
 
-  const c = s.costume;
   if (c.occhiali && !s.morto) occhiali(ctx, hx, hy - 6);
   if (c.cappellino) cappellino(ctx, hx, hy, c.cappellino);
   if (c.elmetto) elmetto(ctx, hx, hy);
-  if (c.casco) casco(ctx, hx, hy);
+  if (c.casco) casco(ctx, hx, hy, c.cascoColore);
   if (c.fiocco) fiocco(ctx, hx, hy, c.fiocco);
   if (c.specchietto) specchietto(ctx, hx, hy);
+  if (c.ciuffo) ciuffo(ctx, hx, hy);
+  if (c.cuffietta) cuffietta(ctx, hx, hy);
+  if (c.occhialiFronte) occhialiFronte(ctx, hx, hy);
+  if (!s.morto && (s.sbuffo > 0 || s.furiosa > 0)) sbuffi(ctx, s, hx, hy);
+  if (!s.morto && s.furia > 0) segnoFuria(ctx, s, hx, hy);
+}
+
+// ---------- dettagli della faccia degli antipatici ----------
+
+// stuzzicadenti all'angolo della bocca (il Viscido): dondola
+function stuzzicadenti(ctx, s, hx, my) {
+  const a = -0.35 + Math.sin(s.tempo * 2.5) * 0.15;
+  ctx.strokeStyle = '#e8d2a0';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(hx + 8, my - 1);
+  ctx.lineTo(hx + 8 + Math.cos(a) * 13, my - 1 + Math.sin(a) * 13);
+  ctx.stroke();
+}
+
+// sigaro acceso (il Riccone), col fumo che sale
+function sigaro(ctx, s, hx, my) {
+  ctx.save();
+  ctx.translate(hx + 7, my + 1);
+  ctx.rotate(-0.15);
+  ctx.fillStyle = '#6b3f1d';
+  ctx.strokeStyle = COL.inchiostro;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(0, -2.2, 15, 4.4, 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#c9a227';                                // anello dorato
+  ctx.fillRect(3, -2.2, 2.2, 4.4);
+  ctx.fillStyle = Math.sin(s.tempo * 6) > 0 ? '#ff7a2e' : '#e0532a';   // brace
+  ctx.fillRect(14, -2, 2, 4);
+  ctx.restore();
+  for (let i = 0; i < 3; i++) {
+    const f = (s.tempo * 0.6 + i / 3) % 1;
+    ctx.fillStyle = `rgba(200, 200, 200, ${0.35 * (1 - f)})`;
+    ellisse(ctx, hx + 23 + Math.sin(s.tempo * 2 + i) * 3, my - 2 - f * 22, 2 + f * 4, 2 + f * 3);
+    ctx.fill();
+  }
+}
+
+// occhiaie viola (il Dottore losco)
+function occhiaie(ctx, hx, hy) {
+  ctx.strokeStyle = 'rgba(80, 35, 70, 0.6)';
+  ctx.lineWidth = 2.2;
+  for (const lato of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(hx + lato * 9.5, hy - 6, 11.5, Math.PI * 0.2, Math.PI * 0.8);
+    ctx.stroke();
+  }
+}
+
+// un sopracciglio solo, lungo e aggrottato (il Bullo)
+function monociglio(ctx, s, hx, hy) {
+  const y = hy - 19 - (s.colpo > 0 ? 1 : 0);
+  ctx.strokeStyle = '#1b1009';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(hx - 20, y - 3);
+  ctx.quadraticCurveTo(hx - 8, y - 1, hx, y + 4);
+  ctx.quadraticCurveTo(hx + 8, y - 1, hx + 20, y - 3);
+  ctx.stroke();
+}
+
+// vena che pulsa sulla tempia (il Caporale; più grossa quando urla)
+function vena(ctx, s, hx, hy) {
+  const k = 1 + (s.urla > 0 ? 0.4 : 0) + Math.sin(s.tempo * 9) * 0.12;
+  ctx.strokeStyle = '#9b2f6b';
+  ctx.lineWidth = 1.8 * k;
+  ctx.beginPath();
+  ctx.moveTo(hx + 15, hy + 4);
+  ctx.quadraticCurveTo(hx + 11, hy + 1, hx + 15, hy - 2);
+  ctx.quadraticCurveTo(hx + 18, hy - 5, hx + 14, hy - 7);
+  ctx.stroke();
+}
+
+// ciuffo con la brillantina (il Viscido)
+function ciuffo(ctx, hx, hy) {
+  ctx.fillStyle = '#1a1410';
+  ctx.strokeStyle = COL.inchiostro;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(hx - 15, hy - 8);
+  ctx.quadraticCurveTo(hx - 14, hy - 22, hx, hy - 25);
+  ctx.quadraticCurveTo(hx + 14, hy - 28, hx + 20, hy - 18);
+  ctx.quadraticCurveTo(hx + 12, hy - 22, hx + 9, hy - 15);
+  ctx.quadraticCurveTo(hx - 2, hy - 18, hx - 15, hy - 8);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';             // lucido della brillantina
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(hx - 9, hy - 18);
+  ctx.quadraticCurveTo(hx + 2, hy - 25, hx + 13, hy - 22);
+  ctx.stroke();
+}
+
+// cuffietta bianca con la riga azzurra (l'Infermiera)
+function cuffietta(ctx, hx, hy) {
+  ctx.fillStyle = '#f6f6f2';
+  ctx.strokeStyle = '#9aa7ad';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(hx - 11, hy - 13);
+  ctx.lineTo(hx - 8, hy - 25);
+  ctx.lineTo(hx + 8, hy - 25);
+  ctx.lineTo(hx + 11, hy - 13);
+  ctx.quadraticCurveTo(hx, hy - 16, hx - 11, hy - 13);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#5aa9c9';
+  ctx.fillRect(hx - 9.5, hy - 19, 19, 2.5);
+}
+
+// occhiali da sole tirati su sulla fronte (la Sciura)
+function occhialiFronte(ctx, hx, hy) {
+  ctx.fillStyle = '#121214';
+  for (const lato of [-1, 1]) {
+    ctx.beginPath();
+    ctx.roundRect(hx + lato * 8 - 7, hy - 23, 14, 7, 3.5);
+    ctx.fill();
+  }
+  ctx.strokeStyle = '#121214';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(hx - 1, hy - 20);
+  ctx.lineTo(hx + 1, hy - 20);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+  ctx.lineWidth = 1;
+  for (const lato of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(hx + lato * 8 - 4, hy - 19);
+    ctx.lineTo(hx + lato * 8 - 1, hy - 21.5);
+    ctx.stroke();
+  }
+}
+
+// sbuffi di vapore dalla testa (l'Infermiera quando sbuffa o è furiosa)
+function sbuffi(ctx, s, hx, hy) {
+  for (const lato of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const f = (s.tempo * 1.8 + i / 3 + (lato > 0 ? 0.5 : 0)) % 1;
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.65 * (1 - f)})`;
+      ellisse(ctx, hx + lato * (17 + f * 10), hy - 8 - f * 16, 3 + f * 4, 2.5 + f * 3);
+      ctx.fill();
+    }
+  }
+  if (s.furiosa > 0) {                                      // guance rosse di rabbia
+    ctx.fillStyle = 'rgba(230, 40, 30, 0.35)';
+    for (const lato of [-1, 1]) {
+      ellisse(ctx, hx + lato * 12, hy + 4, 4.5, 3);
+      ctx.fill();
+    }
+  }
+}
+
+// segno di rabbia sopra la testa: in furia per le urla del Caporale
+function segnoFuria(ctx, s, hx, hy) {
+  const k = 1 + Math.abs(Math.sin(s.tempo * 8)) * 0.25;
+  ctx.save();
+  ctx.translate(hx + 17, hy - 26);
+  ctx.scale(k, k);
+  ctx.strokeStyle = '#e8261c';
+  ctx.lineWidth = 2.4;
+  for (let i = 0; i < 4; i++) {
+    ctx.rotate(Math.PI / 2);
+    ctx.beginPath();
+    ctx.moveTo(2, -5);
+    ctx.quadraticCurveTo(2, -2, 5, -2);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 // Fiocco in testa (la signora)
@@ -807,22 +1078,27 @@ function specchietto(ctx, hx, hy) {
   ctx.stroke();
 }
 
-// Casco giallo da cantiere (scavatori)
-function casco(ctx, hx, hy) {
-  ctx.fillStyle = '#f2c230';
-  ctx.strokeStyle = '#7a5a0a';
+// Casco da cantiere: giallo (scavatori) o bianco (il Caporale, da capo)
+const CASCHI = {
+  '#f2c230': ['#7a5a0a', '#e0ad1c', '#d19c10'],
+  '#f4f1ea': ['#7d786a', '#ddd8ca', '#cbc5b5'],
+};
+function casco(ctx, hx, hy, colore = '#f2c230') {
+  const [bordo, tesa, costola] = CASCHI[colore] || CASCHI['#f2c230'];
+  ctx.fillStyle = colore;
+  ctx.strokeStyle = bordo;
   ctx.lineWidth = 1.3;
   ctx.beginPath();
   ctx.ellipse(hx, hy - 12, 18, 14, 0, Math.PI, 0);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#e0ad1c';                         // tesa
+  ctx.fillStyle = tesa;                              // tesa
   ctx.beginPath();
   ctx.ellipse(hx, hy - 12, 22, 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#d19c10';                         // costola centrale
+  ctx.fillStyle = costola;                           // costola centrale
   ctx.fillRect(hx - 2, hy - 26, 4, 14);
   ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
   ctx.beginPath();
@@ -972,7 +1248,11 @@ function occhio(ctx, s, ex, ey, lato) {
   const festa = s.festa > 0;
   const arrabbiata = s.espressione === 'arrabbiata';
   // in festa: occhi socchiusi beati; arrabbiata: occhiataccia; il marpione ha gli occhi spalancati
-  const chiusa = festa ? 0.5 : arrabbiata ? 0.45 : s.costume.sorrisone ? 0.08 : (s.battito > 0 ? 1 : s.palpebra);
+  // antipatici: la Sciura guarda dall'alto in basso, il Viscido e il Dottore losco socchiudono gli occhi
+  const c = s.costume;
+  const socchiusi = c.sprezzante ? 0.6 : c.ghigno ? 0.52 : c.occhiaie ? 0.58 : null;
+  const chiusa = festa ? 0.5 : arrabbiata ? 0.45 : c.sorrisone ? 0.08
+    : (s.battito > 0 ? 1 : socchiusi !== null ? Math.max(socchiusi, s.palpebra) : s.palpebra);
   // pupilla con riflesso
   const px = ex + s.sguardo.x * s.verso * 5;
   const py = ey + s.sguardo.y * 4 + 1.5;
@@ -1033,9 +1313,12 @@ function occhio(ctx, s, ex, ey, lato) {
       ctx.stroke();
     }
   }
-  // sopracciglio: più assonnato = più cadente verso l'esterno; arrabbiata = puntato verso il centro
-  const sy = ey - r - 0.5 - (1 - s.palpebra) * 2;
-  const cade = arrabbiata ? -8 : (s.palpebra - 0.4) * 8;
+  if (c.monociglio) return;                     // il Bullo ha un sopracciglio solo (disegnato a parte)
+  // sopracciglio: più assonnato = più cadente verso l'esterno; arrabbiata = puntato verso il centro;
+  // la Sciura ne alza uno, sprezzante
+  const alzato = c.sprezzante && !arrabbiata && lato < 0;
+  const sy = ey - r - 0.5 - (1 - s.palpebra) * 2 - (alzato ? 4 : 0);
+  const cade = arrabbiata || s.furiosa > 0 ? -8 : alzato ? 5 : c.ghigno ? -3 : (s.palpebra - 0.4) * 8;
   ctx.strokeStyle = COL.antenna;
   ctx.lineWidth = 2.6;
   ctx.beginPath();
@@ -1103,10 +1386,73 @@ function bracciaLibere(ctx, by, passo, mov, costume) {
 // Braccia degli NPC: tengono il loro oggetto o gesticolano (coordinate locali: +x = davanti)
 function bracciaNpc(ctx, s, by, passo, mov) {
   const c = s.costume;
-  const manica = c.maglia === 'tuta' ? c.colore : c.maglia === 'camice' ? '#f2f3f1' : null;
+  const manica = ['tuta', 'completo', 'divisa', 'camicia'].includes(c.maglia) ? c.colore
+    : c.maglia === 'camice' ? '#f2f3f1' : null;
   const sh = -58 + by;                                       // spalle
   const osc = passo * 4 * mov;
-  if (s.inMano === 'borsetta') {
+  if (s.inMano === 'scatolaLancio') {
+    // il Bullo: scatolone davanti alla pancia, poi su sopra la testa (s.colpo) e via; dopo, pugni sui fianchi
+    if (s.vuoto > 0) {
+      braccio(ctx, -16, sh, -28, sh + 8, -21, sh + 22, -1, manica);
+      braccio(ctx, 16, sh, 29, sh + 8, 22, sh + 22, 1, manica);
+      return;
+    }
+    const t = s.colpo || 0;
+    const bx = lerp(16, 2, t), byy = lerp(-46, -122, t) + by;
+    if (t > 0.3) {
+      braccio(ctx, -16, sh, -20, sh - 18, bx - 16, byy + 12, -1, manica);
+      braccio(ctx, 16, sh, 26, sh - 18, bx + 16, byy + 12, 1, manica);
+      scatolone(ctx, bx, byy);
+    } else {
+      scatolone(ctx, bx, byy);
+      braccio(ctx, -16, sh, -8, sh + 16, -4, byy + 2, -1, manica);
+      braccio(ctx, 16, sh, 32, sh + 12, 36, byy + 2, 1, manica);
+    }
+  } else if (s.inMano === 'megafono') {
+    // il Caporale: una mano sul fianco; il megafono giù, o alla bocca quando urla
+    braccio(ctx, -16, sh, -27, sh + 12, -17, sh + 23, -1, manica);
+    const urla = s.urla > 0;
+    const mx = urla ? 9 : 24, my = (urla ? -74 : -34) + by, ang = urla ? -0.08 : 1.25;
+    const presa = { x: mx + Math.cos(ang) * 7 - Math.sin(ang) * 6, y: my + Math.sin(ang) * 7 + Math.cos(ang) * 6 };
+    braccio(ctx, 16, sh, 30, sh + (urla ? 4 : 12), presa.x, presa.y, 1, manica);
+    megafono(ctx, mx, my, ang, urla ? s.tempo : null);
+  } else if (s.inMano === 'siringa') {
+    // il Dottore losco: siringone puntato in su, minaccioso; affondo quando punge o cura (s.colpo)
+    const t = s.colpo || 0;
+    braccio(ctx, -16, sh, -24, sh + 10, -8, sh + 16, -1, manica);           // mano che si sfrega il mento... quasi
+    const hx = 22 + t * 12, hy = (s.chino ? -36 : -60 + t * 10) + by;
+    const ang = s.chino ? 0.6 : lerp(-1.05, 0.15, t);
+    siringa(ctx, hx, hy, ang);
+    braccio(ctx, 16, sh, 28, sh + 12, hx, hy, 1, manica);
+  } else if (s.inMano === 'cartelline') {
+    // l'Infermiera: pila di cartelline sottobraccio, la destra lancia (s.colpo = braccio teso)
+    pilaCartelline(ctx, -14, -50 + by);
+    braccio(ctx, -16, sh, -26, sh + 8, -16, sh + 14, -1, manica);
+    const t = s.colpo || 0;
+    const hx = lerp(20, 40, t), hy = lerp(-42, -66, t) + by;
+    braccio(ctx, 16, sh, lerp(28, 30, t), lerp(sh + 12, sh - 6, t), hx, hy, 1, manica);
+    if (t < 0.3) cartellina(ctx, hx + 2, hy - 2, 0.3);
+  } else if (s.inMano === 'mazzetta') {
+    // il Riccone: mano sul fianco, nell'altra la mazzetta di banconote (la sventola quando paga)
+    braccio(ctx, -16, sh, -27, sh + 12, -17, sh + 23, -1, manica);
+    const paga = s.colpo > 0;
+    const sv = paga ? Math.sin(s.tempo * 16) * 5 : Math.sin(s.tempo * 2) * 1.5;
+    const hx = 26, hy = (paga ? -90 : -50) + by + sv;
+    braccio(ctx, 16, sh, 32, sh + (paga ? -8 : 10), hx, hy, 1, manica);
+    mazzetta(ctx, hx, hy - 3, paga ? Math.sin(s.tempo * 16) * 0.3 : 0);
+    if (c.orologio) orologio(ctx, hx - 4, hy + 6);
+  } else if (c.ghigno && !s.inMano) {
+    // il Viscido: si sfrega le mani; col bottino tiene il sacchetto delle tue monete
+    const sf = Math.sin(s.tempo * 16) * 2.5;
+    if (s.carica) {
+      braccio(ctx, -16, sh, -26, sh + 12, -18, sh + 22, -1, manica);
+      braccio(ctx, 16, sh, 30, sh + 4, 26, sh - 8, 1, manica);
+      sacchetto(ctx, 28, sh - 16);
+    } else {
+      braccio(ctx, -16, sh, -6, sh + 16, 6 + sf, -46 + by, -1, manica);
+      braccio(ctx, 16, sh, 24, sh + 14, 10 - sf, -44 + by, 1, manica);
+    }
+  } else if (s.inMano === 'borsetta') {
     braccio(ctx, -16, sh, -27, sh + 12, -17, sh + 23, -1, manica);           // mano sul fianco
     // la borsetta: giù davanti; durante la borsettata gira sopra la testa e cala in avanti
     let ang = 1.25;
@@ -1154,6 +1500,168 @@ function bracciaNpc(ctx, s, by, passo, mov) {
     braccio(ctx, -16, sh, -26, sh - 14, -10, -98 + by, -1, manica);
     braccio(ctx, 16, sh, 26, sh - 14, 10, -98 + by, 1, manica);
   }
+}
+
+// Megafono: cono con la bocca larga in avanti e il manico; quando urla escono le onde (tempo != null)
+function megafono(ctx, x, y, ang, tempo) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  ctx.fillStyle = '#3d4148';                                // manico
+  ctx.fillRect(6, 3, 4, 9);
+  const g = ctx.createLinearGradient(0, -10, 0, 10);
+  g.addColorStop(0, '#fff3d6');
+  g.addColorStop(0.5, '#f0c94a');
+  g.addColorStop(1, '#c8952a');
+  ctx.fillStyle = g;
+  ctx.strokeStyle = COL.inchiostro;
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(0, -3.5);
+  ctx.lineTo(26, -11);
+  ctx.lineTo(26, 11);
+  ctx.lineTo(0, 3.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#e8e2d2';                                // bocca larga
+  ellisse(ctx, 26, 0, 3.5, 11);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#d23a2e';                                // striscia rossa
+  ctx.fillRect(9, -6, 3, 12);
+  if (tempo !== null) {
+    ctx.strokeStyle = 'rgba(255, 245, 200, 0.85)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      const f = (tempo * 3 + i / 3) % 1;
+      ctx.beginPath();
+      ctx.arc(30 + f * 22, 0, 6 + f * 12, -0.7, 0.7);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// Siringone del Dottore losco: cilindro con liquido verdognolo, stantuffo, ago lungo (ang = verso l'ago)
+function siringa(ctx, x, y, ang) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(ang);
+  ctx.strokeStyle = COL.inchiostro;
+  ctx.lineWidth = 1.2;
+  ctx.fillStyle = '#c9ced3';                                // stantuffo
+  ctx.fillRect(-16, -1.5, 9, 3);
+  ctx.fillRect(-18, -5, 2.5, 10);
+  ctx.fillStyle = 'rgba(230, 240, 245, 0.85)';              // cilindro
+  ctx.beginPath();
+  ctx.roundRect(-8, -5, 24, 10, 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(120, 210, 60, 0.85)';               // liquido losco
+  ctx.fillRect(-3, -3.6, 18, 7.2);
+  ctx.strokeRect(-8, -5, 24, 10);
+  ctx.strokeStyle = 'rgba(60, 60, 60, 0.6)';                // tacche
+  ctx.lineWidth = 0.8;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-2 + i * 5, -5);
+    ctx.lineTo(-2 + i * 5, -2);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#9aa3ab';                                // ago
+  ctx.fillRect(16, -1.5, 3, 3);
+  ctx.strokeStyle = '#dfe5ea';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(19, 0);
+  ctx.lineTo(32, 0);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';               // riflesso
+  ctx.fillRect(-6, -4, 20, 1.5);
+  ctx.restore();
+}
+
+// Una cartellina (in mano, o in volo: disegnoOggetti.js usa la stessa forma)
+export function cartellina(ctx, x, y, rot) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.fillStyle = '#8a5a2e';
+  ctx.strokeStyle = COL.inchiostro;
+  ctx.lineWidth = 1;
+  ctx.fillRect(-6, -8, 12, 16);
+  ctx.strokeRect(-6, -8, 12, 16);
+  ctx.fillStyle = '#f6f2e6';
+  ctx.fillRect(-4.5, -5.5, 9, 12);
+  ctx.fillStyle = 'rgba(40, 40, 40, 0.5)';
+  for (let yy = -3; yy < 5; yy += 2.5) ctx.fillRect(-3.5, yy, 7, 0.8);
+  ctx.fillStyle = '#9aa1a9';
+  ctx.fillRect(-3, -9.5, 6, 3);
+  ctx.restore();
+}
+
+function pilaCartelline(ctx, x, y) {
+  for (let i = 0; i < 3; i++) cartellina(ctx, x + i * 0.8, y - i * 2.2, -0.15 + i * 0.08);
+}
+
+// Mazzetta di banconote verdi col fermasoldi (niente valute vere)
+function mazzetta(ctx, x, y, rot) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  for (let i = 0; i < 4; i++) {
+    ctx.save();
+    ctx.rotate(-0.35 + i * 0.22);
+    ctx.fillStyle = i % 2 ? '#7fbf5a' : '#6aa84a';
+    ctx.strokeStyle = '#2f5a1e';
+    ctx.lineWidth = 0.9;
+    ctx.fillRect(-4, -16, 8, 15);
+    ctx.strokeRect(-4, -16, 8, 15);
+    ctx.strokeStyle = 'rgba(30, 70, 20, 0.6)';
+    ctx.beginPath();
+    ctx.arc(0, -9, 2.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.fillStyle = '#e8b830';                                // fermasoldi d'oro
+  ctx.fillRect(-5, -6, 10, 3);
+  ctx.restore();
+}
+
+function orologio(ctx, x, y) {
+  ctx.fillStyle = '#e8b830';
+  ctx.strokeStyle = '#8a6a10';
+  ctx.lineWidth = 1;
+  ellisse(ctx, x, y, 4, 3.2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fbf7ee';
+  ellisse(ctx, x, y, 2.2, 1.8);
+  ctx.fill();
+}
+
+// Sacchetto delle monete rubate (il Viscido in fuga)
+function sacchetto(ctx, x, y) {
+  ctx.fillStyle = '#b08a52';
+  ctx.strokeStyle = COL.inchiostro;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(x - 4, y - 8);
+  ctx.quadraticCurveTo(x - 13, y + 8, x, y + 9);
+  ctx.quadraticCurveTo(x + 13, y + 8, x + 4, y - 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#6b4a22';
+  ctx.beginPath();
+  ctx.moveTo(x - 5, y - 6);
+  ctx.lineTo(x + 5, y - 6);
+  ctx.stroke();
+  ctx.fillStyle = '#f2c230';                                // monete che spuntano
+  ellisse(ctx, x - 2, y - 9, 3, 2);
+  ctx.fill();
+  ellisse(ctx, x + 2.5, y - 10, 3, 2);
+  ctx.fill();
 }
 
 function borsetta(ctx, x, y, rot) {

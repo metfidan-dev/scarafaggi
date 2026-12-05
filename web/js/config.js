@@ -190,7 +190,10 @@ export const CONFIG = {
 
   punteggio: {
     combo: 2.5,                // secondi entro cui un'altra uccisione fa salire la combo
-    valori: { teppista: 10, mitragliere: 20, bombarolo: 30, scavatore: 40 },
+    valori: {
+      teppista: 10, mitragliere: 20, bombarolo: 30, scavatore: 40,
+      sciura: 25, viscido: 25, bullo: 30, caporale: 35, dottoreLosco: 40, infermiera: 30, riccone: 50, mosca: 5, formica: 5,
+    },
     bonusOndata: 50,           // per ogni ondata superata (moltiplicato per il numero)
   },
 
@@ -402,7 +405,77 @@ export const CONFIG = {
         soldi: [6, 9],
         vestiti: { colori: ['#556b2f', '#6b5a2f'], cappellino: 0, occhiali: 0.5, elmetto: 1 },
       },
+
+      // ---- ANTIPATICI (dai personaggi degli shorts, antipatici.js): niente armi da fuoco, ognuno ha la sua mossa.
+      // speciale: true = comportamento in antipatici.js; inMano = cosa tengono (disegno); costume fisso.
+      sciura: {
+        speciale: true, nome: 'La Sciura', inMano: 'borsetta', vita: 6, velocita: 150, soldi: [4, 7],
+        costume: { maglia: 'nessuna', fiocco: '#7a1f4a', ciglia: true, collana: true, occhialiFronte: true, sprezzante: true },
+        portata: 58, occhiataccia: 0.35, durataColpo: 0.35, pausa: 1.8, danno: 2, stordimento: 1.1, spinta: 320,
+      },
+      viscido: {
+        speciale: true, nome: 'Il Viscido', inMano: null, vita: 4, velocita: 265, soldi: [3, 5],
+        costume: { maglia: 'camicia', colore: '#5b2a86', catenina: true, ciuffo: true, stuzzicadenti: true, ghigno: true },
+        furto: 6,              // monete che ti sfila
+        fuga: 3,               // secondi di fuga prima di poter sparire (se nessuno lo vede)
+        fugaMax: 8,            // dopo questi secondi sparisce comunque coi tuoi soldi
+      },
+      bullo: {
+        speciale: true, nome: 'Il Bullo del cantiere', inMano: 'scatolaLancio', vita: 8, velocita: 95, soldi: [5, 8],
+        costume: { maglia: 'canottiera', colore: '#d6cdb4', sporco: true, monociglio: true, gilet: '#ff8a1e' },
+        distanza: 260, pausa: [2.0, 3.0], carica: 0.45, mani: 0.8,
+        lancio: { proiettile: 'scatola', velocita: 380, durata: 3, danno: 3, raggio: 14, stordimento: 0.7 },
+      },
+      caporale: {
+        speciale: true, nome: 'Il Caporale', inMano: 'megafono', vita: 7, velocita: 105, soldi: [5, 8],
+        costume: { maglia: 'tuta', colore: '#4f5a3a', gilet: '#c8ec2a', casco: true, cascoColore: '#f4f1ea', vena: true },
+        distanza: 340, ogni: [5, 7], raggioUrlo: 380, durataUrlo: 1.2,
+        furia: 6,              // secondi di furia dei rivali che lo sentono...
+        velocitaFuria: 1.4,    // ...più veloci...
+        pausaFuria: 0.55,      // ...e meno pause tra le raffiche
+      },
+      dottoreLosco: {
+        speciale: true, nome: 'Il Dottore losco', inMano: 'siringa', vita: 5, velocita: 175, soldi: [6, 9],
+        costume: { maglia: 'camice', sporco: true, occhiaie: true, ghigno: true },
+        distanza: 380, cura: 0.6, durataCura: 0.9, attesa: 1.6, soglia: 0.75, vista: 520,
+        puntura: { danno: 1, portata: 46, attesa: 1.4 },   // se gli vai addosso ti punge (e avvelena)
+      },
+      infermiera: {
+        speciale: true, nome: "L'Infermiera furiosa", inMano: 'cartelline', vita: 6, velocita: 115, soldi: [5, 8],
+        costume: { maglia: 'divisa', colore: '#8ccfe0', cuffietta: true, ciglia: true },
+        distanza: 240, pausa: [1.6, 2.4], raffica: 3, rafficaFuriosa: 5, intervallo: 0.18, furiosa: 5,
+        lancio: { proiettile: 'cartellina', velocita: 520, durata: 0.75, danno: 1, raggio: 7 },
+      },
+      riccone: {
+        speciale: true, nome: 'Il Riccone', inMano: 'mazzetta', vita: 10, armatura: 6, velocita: 80, soldi: [14, 20],
+        costume: { maglia: 'completo', colore: '#22252e', cravatta: '#c9a227', sigaro: true, orologio: true },
+        distanza: 380, ogni: [7, 9], quanti: 2, maxChiamate: 3, tipoChiamato: 'teppista',
+      },
+      // ---- INSETTI: arrivano in gruppo (CONFIG.speciali.gruppi) ----
+      mosca: {
+        speciale: true, insetto: true, vola: true, nome: 'Mosche', vita: 1, velocita: 245, soldi: [0, 1], raggio: 11,
+        costume: { maglia: 'nessuna' },
+        giro: [60, 105], picchiata: [1.8, 3.2], danno: 0.6, ritirata: 0.6,
+      },
+      formica: {
+        speciale: true, insetto: true, nome: 'Formiche', vita: 2, velocita: 150, soldi: [0, 1], raggio: 10,
+        costume: { maglia: 'nessuna' },
+        danno: 0.5, morsi: 1, vistaMonete: 520,
+      },
     },
+  },
+
+  // Antipatici e insetti: da quale ondata (o livello delle tane) possono comparire, e quanto spesso
+  // prendono il posto di un rivale normale. Gli insetti escono in gruppo, a uno a uno (sfasati).
+  speciali: {
+    da: { sciura: 2, formica: 2, mosca: 3, viscido: 3, bullo: 4, infermiera: 4, dottoreLosco: 5, caporale: 5, riccone: 6 },
+    probabilita: 0.16,         // dall'ondata in cui il primo è sbloccato...
+    probPerOndata: 0.03,       // ...cresce di tanto a ondata...
+    probMax: 0.4,              // ...fino a questo
+    maxVivi: 1,                // antipatici dello stesso tipo vivi insieme (gli insetti: gruppi)
+    maxGruppi: 2,              // gruppi di insetti dello stesso tipo insieme
+    gruppi: { mosca: 3, formica: 5 },
+    sfasamento: 0.35,          // gli insetti di un gruppo escono uno dopo l'altro
   },
 
   ondate: {

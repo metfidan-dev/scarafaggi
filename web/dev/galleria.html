@@ -15,6 +15,7 @@
 // ?scala=2.6&tempo=1.3  (tempo = istante dell'animazione)
 import { creaScarafaggio, animaScarafaggio } from '../js/scarafaggio.js';
 import { disegnaScarafaggio } from '../js/disegnoScarafaggio.js';
+import { disegnaInsetto } from '../js/disegnoInsetti.js';
 import { creaArma } from '../js/armi.js';
 import { TIPI_NPC } from '../js/npc.js';
 import { CONFIG } from '../js/config.js';
@@ -25,7 +26,7 @@ const tempo = +(q.get('tempo') || 1.3);
 const tela = document.getElementById('tela');
 const ctx = tela.getContext('2d');
 
-const pose = [
+const tutte = [
   ['protagonista', { costume: { maglia: 'canottiera' } }, {}],
   ['teppista', { squadra: 'nemici', arma: 'pistola', costume: { maglia: 'tuta', colore: '#2e6bd1', cappellino: '#c0392b', occhiali: true } }, { mira: { x: 0.9, y: 0.3 } }],
   ['mitragliere', { squadra: 'nemici', arma: 'mitra', armatura: 8, costume: { maglia: 'tuta', colore: '#7d3fc4', occhiali: true } }, { mira: { x: 0.8, y: -0.2 } }],
@@ -35,7 +36,23 @@ const pose = [
   ['stordito', { squadra: 'nemici', costume: { maglia: 'tuta', colore: '#2f9e5b', cappellino: '#f1c40f' } }, { stordito: 1 }],
   ['morto', { squadra: 'giocatore', costume: { maglia: 'canottiera' } }, { morto: true, tempoMorte: 1, mortoEsplosione: true }],
   ...Object.entries(TIPI_NPC).map(([id, T]) => [T.nome, { costume: { ...T.costume } }, { inMano: T.inMano }]),
+  // antipatici (antipatici.js): a riposo e mentre fanno la loro mossa
+  ...['sciura', 'viscido', 'bullo', 'caporale', 'dottoreLosco', 'infermiera', 'riccone'].flatMap((id) => {
+    const T = CONFIG.nemici.tipi[id];
+    const base = { squadra: 'nemici', costume: { ...T.costume } };
+    const mossa = {
+      sciura: { colpo: 0.4, espressione: 'arrabbiata' }, viscido: { carica: 1 }, bullo: { colpo: 1 },
+      caporale: { urla: 1 }, dottoreLosco: { colpo: 1, furia: 1 }, infermiera: { colpo: 1, furiosa: 1 }, riccone: { colpo: 1 },
+    }[id];
+    return [[T.nome, base, { inMano: T.inMano }], [T.nome + ' (mossa)', base, { inMano: T.inMano, ...mossa }]];
+  }),
+  ['mosca', null, { tipoNemico: 'mosca', insetto: true }],
+  ['mosca in picchiata', null, { tipoNemico: 'mosca', insetto: true, colpo: 1 }],
+  ['formica', null, { tipoNemico: 'formica', insetto: true, velRel: 1 }],
+  ['formica con moneta', null, { tipoNemico: 'formica', insetto: true, carica: 1 }],
 ];
+// ?da=N&a=M: solo una parte (es. ?da=14 = gli antipatici)
+const pose = tutte.slice(+(q.get('da') || 0), q.get('a') ? +q.get('a') : undefined);
 
 const colonne = 7;
 const passoX = 70 * scala, passoY = 150 * scala;
@@ -47,16 +64,25 @@ CONFIG.giocatore.scala = 1;
 pose.forEach(([nome, opz, extra], i) => {
   const x = 10 + (i % colonne) * passoX + passoX / 2;
   const y = 10 + Math.floor(i / colonne) * passoY + passoY - 22 * scala;
-  const s = creaScarafaggio(0, 0, opz);
-  if (opz.arma) s.arma = creaArma(opz.arma);
+  const s = creaScarafaggio(0, 0, opz || { squadra: 'nemici' });
+  if (opz?.arma) s.arma = creaArma(opz.arma);
   Object.assign(s, extra);
   s.tempo = tempo + i * 0.37;
+  const vel = s.velRel || 0;
   animaScarafaggio(s, 0.016, { x: 0, y: 0 }, s.mira || null, false);
   s.palpebra = CONFIG.animazione.palpebraNormale;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scala, scala);
-  disegnaScarafaggio(ctx, s);
+  if (s.insetto) {
+    s.velRel = vel;
+    s.fase = s.tempo * 8;
+    ctx.translate(0, -10);
+    ctx.scale(1.6, 1.6);                       // gli insetti sono piccoli: un po' più grandi
+    disegnaInsetto(ctx, s);
+  } else {
+    disegnaScarafaggio(ctx, s);
+  }
   ctx.restore();
   ctx.fillStyle = '#fff6dc';
   ctx.font = 'bold 14px system-ui';

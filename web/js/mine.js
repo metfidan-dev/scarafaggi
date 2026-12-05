@@ -41,7 +41,7 @@ export function aggiornaMine(mondo, dt) {
       return true;
     }
     for (const n of mondo.nemici) {
-      if (n.morto || n.comparsa < 1) continue;
+      if (n.morto || n.comparsa < 1 || n.vola) continue;     // le mosche ci volano sopra
       if (Math.hypot(n.x - m.x, n.y - m.y) < M.raggioInnesco) {
         m.innesco = 0.08;
         break;

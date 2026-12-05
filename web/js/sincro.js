@@ -17,6 +17,7 @@ import { aggiungiTesto, aggiornaTesti } from './testi.js';
 import { schizzo, spiaccica, bruciatura, fiamme, fumo, bossolo } from './splatter.js';
 import { suono, impostaAscoltatore } from './audio.js';
 import { OGGETTI_IN_MANO } from './npc.js';
+import { SUONI_FRASI } from './antipatici.js';
 
 // Suoni degli NPC che l'ospite ricava dalle loro battute (arrivano come scritte)
 const SUONI_BATTUTE = { 'EHI BELLA!': 'fischio', 'Ciao bambola!': 'fischio', 'Bella borsetta...': 'fischio', 'AHIA! IL PIEDE!': 'ahia' };
@@ -24,9 +25,15 @@ const SUONI_BATTUTE = { 'EHI BELLA!': 'fischio', 'Ciao bambola!': 'fischio', 'Be
 const ARMI = Object.keys(CONFIG.armi);
 const NEMICI = Object.keys(CONFIG.nemici.tipi);
 const BOTTINO = ['soldi', 'arma', 'munizioni', 'granate', 'mine', 'c4', 'stimpack'];
-const PROIETTILI = ['briciola', 'pallottola', 'razzo', 'nube'];
+const PROIETTILI = ['briciola', 'pallottola', 'razzo', 'nube', 'scatola', 'cartellina'];
 const FASI = ['pausa', 'combattimento', 'superata', 'negozio'];
-const SUONO_PROIETTILE = { briciola: 'fionda', pallottola: 'pistola', razzo: 'lanciarazzi', nube: 'spray' };
+const SUONO_PROIETTILE = { briciola: 'fionda', pallottola: 'pistola', razzo: 'lanciarazzi', nube: 'spray', scatola: 'lancio', cartellina: 'carta' };
+// stato a vista degli antipatici, in un numero: 1 trasporta (monete), 2 in furia, 4 urla, 8 furiosa,
+// 16 mani vuote (il Bullo ha appena lanciato), 32 sbuffa, 64 si china (cura)
+function bitSpeciale(n) {
+  return (n.carica ? 1 : 0) | (n.furia > 0 ? 2 : 0) | (n.urla > 0 ? 4 : 0) | (n.furiosa > 0 ? 8 : 0)
+    | (n.vuoto > 0 ? 16 : 0) | (n.sbuffo > 0 ? 32 : 0) | (n.chino ? 64 : 0);
+}
 const COLORI_BRICIOLA = ['#e8c27a', '#d9a95b', '#f0d49a', '#c98f45'];
 
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -85,8 +92,12 @@ export function creaIstantanea(stato, memoria) {
       g.granate, g.mine, g.c4, g.soldi, g.soldiRaccolti,
       g.armaVicina ? ARMI.indexOf(g.armaVicina.arma) : -1, g.vicinoFrigo ? 1 : 0,
       r1(g.attesaGranata), r1(g.attesaMina), r1(g.attesaC4), g.ack || 0]),
-    N: m.nemici.map((n) => [...pers(n), NEMICI.indexOf(n.tipoNemico),
-      n.scavo ? [Math.round(n.scavo.x), Math.round(n.scavo.y), r1(n.scavo.progresso)] : 0]),
+    N: m.nemici.map((n) => {
+      const r = [...pers(n), NEMICI.indexOf(n.tipoNemico),
+        n.scavo ? [Math.round(n.scavo.x), Math.round(n.scavo.y), r1(n.scavo.progresso)] : 0];
+      if (n.speciale) r.push(r2(n.colpo || 0), bitSpeciale(n));
+      return r;
+    }),
     A: m.alleati.map((a) => [...pers(a), r1(a.alleato.scadenza), a.alleato.durata]),
     NP: m.npc.length ? m.npc.map((n) => [...pers(n), OGGETTI_IN_MANO.indexOf(n.inMano), r2(n.colpo),
       n.espressione ? 1 : 0, n.scatolaATerra ? 1 : 0, n.chino ? 1 : 0, n.tremito ? 1 : 0]) : undefined,
@@ -343,6 +354,29 @@ export function applicaIstantanea(vista, ist) {
     const { c, nuovo } = proxy(vista, r, 'nemici');
     aggiornaPersonaggio(vista, c, r, nuovo);
     c.tipoNemico = NEMICI[r[16]];
+    const T = CONFIG.nemici.tipi[c.tipoNemico];
+    if (T?.speciale) {
+      // antipatici e insetti: cosa tengono in mano, quanto sono grossi, e cosa stanno facendo
+      if (nuovo) {
+        c.speciale = true;
+        if (T.inMano !== undefined) c.inMano = T.inMano;
+        if (T.insetto) c.insetto = true;
+        if (T.vola) c.vola = true;
+        if (T.raggio) c.raggio = T.raggio;
+      }
+      const colpo = r[18] || 0;
+      if (c.tipoNemico === 'mosca' && colpo > 0 && !(c.colpo > 0) && !nuovo) suono('ronzio', c);
+      c.colpo = colpo;
+      if (c.tipoNemico === 'sciura') c.espressione = colpo > 0 ? 'arrabbiata' : null;
+      const b = r[19] || 0;
+      c.carica = b & 1;
+      c.furia = b & 2 ? 1 : 0;
+      c.urla = b & 4 ? 1 : 0;
+      c.furiosa = b & 8 ? 1 : 0;
+      c.vuoto = b & 16 ? 1 : 0;
+      c.sbuffo = b & 32 ? 1 : 0;
+      c.chino = !!(b & 64);
+    }
     if (r[17]) {
       const [sx, sy, prog] = r[17];
       if (c.scavo && prog > c.scavo.progresso && Math.floor(prog / 0.55) !== Math.floor(c.scavo.progresso / 0.55)) {
@@ -401,6 +435,11 @@ export function applicaIstantanea(vista, ist) {
         p.colore = COLORI_BRICIOLA[Math.floor(Math.random() * COLORI_BRICIOLA.length)];
       }
       if (t === 'nube') { p.raggio = CONFIG.armi.spray.raggio; p.durata = 1; }
+      if (t === 'scatola' || t === 'cartellina') {
+        p.rot = Math.random() * 6;
+        p.vrot = t === 'scatola' ? 5 : 14;
+        p.colore = t === 'scatola' ? '#c49a5e' : '#f4efe0';
+      }
       // suono dello sparo (al massimo un paio per istantanea, lo spray si sente a sbuffi)
       if (suonati < 2 && (t !== 'nube' || Math.random() < 0.25)) {
         suono(SUONO_PROIETTILE[t], p);
@@ -476,7 +515,9 @@ export function applicaIstantanea(vista, ist) {
     if (vista.visti.testi.has(uid)) continue;
     vista.visti.testi.add(uid);
     aggiungiTesto(mondo, testo, x, y, colore, uid, !!grande);
-    if (SUONI_BATTUTE[testo]) suono(SUONI_BATTUTE[testo], { x, y });
+    const s = SUONI_BATTUTE[testo] || SUONI_FRASI[testo];
+    if (s) suono(s, { x, y });
+    if (testo === 'JACKPOT!') suono('cassa', { x, y });
   }
   if (vista.visti.esplosioni.size > 300) vista.visti.esplosioni = new Set([...vista.visti.esplosioni].slice(-100));
   if (vista.visti.testi.size > 300) vista.visti.testi = new Set([...vista.visti.testi].slice(-100));

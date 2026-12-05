@@ -13,6 +13,8 @@ import { colpisci } from './combattimento.js';
 import { aggiungiBriciole } from './particelle.js';
 import { fumo } from './splatter.js';
 import { suono } from './audio.js';
+import { aggiungiTesto } from './testi.js';
+import { decidiSpeciale, preparaSpeciale } from './antipatici.js';
 
 const caso = (a, b) => a + Math.random() * (b - a);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -34,11 +36,12 @@ export function creaNemico(tipo, x, y, ondata = 1) {
   const T = CONFIG.nemici.tipi[tipo];
   const C = CONFIG.nemici.crescita;
   const v = T.vestiti;
-  const probGiubbotto = ondata < C.giubbottoDa ? 0
+  const probGiubbotto = ondata < C.giubbottoDa || T.insetto ? 0
     : Math.min(C.probGiubbottoMax, (ondata - C.giubbottoDa + 1) * C.probGiubbottoPerOndata);
-  const armatura = Math.random() < probGiubbotto
-    ? Math.round(C.armaturaGiubbotto + (ondata - C.giubbottoDa) * C.armaturaPerOndata) : 0;
-  const costume = {
+  const armatura = (T.armatura || 0) + (Math.random() < probGiubbotto
+    ? Math.round(C.armaturaGiubbotto + (ondata - C.giubbottoDa) * C.armaturaPerOndata) : 0);
+  // gli antipatici hanno il loro costume fisso; i rivali di sempre uno a caso
+  const costume = T.costume ? { ...T.costume } : {
     maglia: 'tuta',
     colore: scegli(v.colori),
     cappellino: Math.random() < v.cappellino ? scegli(COLORI_CAPPELLINO) : null,
@@ -52,11 +55,23 @@ export function creaNemico(tipo, x, y, ondata = 1) {
     armatura,
     armaturaMax: armatura,
     velocita: T.velocita,
-    arma: T.arma,
+    arma: T.arma || 'fionda',                  // (gli antipatici non sparano: l'arma non si usa)
     costume,
     comparsa: 0,
   });
   n.tipoNemico = tipo;
+  n.livello = ondata;
+  n.velocitaBase = T.velocita;
+  if (T.speciale) {
+    n.speciale = true;
+    n.colpo = 0;                               // 0..1: animazione della mossa (borsettata, lancio, puntura...)
+    n.rubati = 0;                              // monete sfilate dal Viscido
+    n.carica = 0;                              // formica con la moneta in bocca
+    if (T.inMano !== undefined) n.inMano = T.inMano;
+    if (T.raggio) n.raggio = T.raggio;
+    if (T.insetto) n.insetto = true;
+    if (T.vola) n.vola = true;
+  }
   const F = CONFIG.facilita;
   n.imprecisione = CONFIG.nemici.imprecisione * Math.max(C.precisioneMinima, 1 - (ondata - 1) * C.precisionePerOndata)
     * conFacilita(ondata, 1, F.imprecisione);
@@ -70,11 +85,12 @@ export function creaNemico(tipo, x, y, ondata = 1) {
     deriva: Math.random() * 10,                // per il "tremolio" della mira
     vedeva: false,
   };
+  if (T.speciale) preparaSpeciale(n, T);
   return n;
 }
 
 // Bersaglio: il giocatore vivo più vicino; un aiutante (o un altro giocatore) se è più vicino e visibile
-function scegliBersaglio(n, mondo) {
+export function scegliBersaglio(n, mondo) {
   const muri = mondo.mappa.muri;
   const vivi = mondo.giocatori.filter((g) => !g.morto);
   let migliore = vivi[0] || mondo.giocatori[0];
@@ -141,11 +157,49 @@ function decidiScavatore(n, mondo, dt) {
   return { dir: FERMO, mira: { x: Math.cos(a) * n.verso, y: Math.sin(a) } };
 }
 
+// Movimento di chi tiene le distanze (rivali armati, e gli antipatici che lanciano/urlano):
+// si avvicina o si allontana fino alla sua distanza preferita, gira di lato e non si ammucchia
+export function movimentoTiratore(n, mondo, dt, distanza, ux, uy, d) {
+  const ia = n.ia;
+  ia.cambioLato -= dt;
+  if (ia.cambioLato <= 0) {
+    ia.lato *= -1;
+    ia.cambioLato = caso(1.5, 3.5);
+  }
+  let avanti = 0;
+  if (d > distanza + 50) avanti = 1;
+  else if (d < distanza - 60) avanti = -0.8;
+  const dir = {
+    x: ux * avanti - uy * ia.lato * 0.6,
+    y: uy * avanti + ux * ia.lato * 0.6,
+  };
+  for (const m of mondo.nemici) {
+    if (m === n || m.morto || m.vola) continue;
+    const sx = n.x - m.x;
+    const sy = n.y - m.y;
+    const sd = Math.hypot(sx, sy);
+    if (sd > 0 && sd < 80) {
+      dir.x += (sx / sd) * ((80 - sd) / 80) * 1.2;
+      dir.y += (sy / sd) * ((80 - sd) / 80) * 1.2;
+    }
+  }
+  const m = Math.hypot(dir.x, dir.y);
+  if (m > 1) { dir.x /= m; dir.y /= m; }
+  return dir;
+}
+
+// Pausa tra due raffiche (meno pausa se il Caporale li ha messi in furia)
+export function pausaRaffica(n, intervallo) {
+  return caso(intervallo[0], intervallo[1]) * (n.moltPausa || 1)
+    * (n.furia > 0 ? CONFIG.nemici.tipi.caporale.pausaFuria : 1);
+}
+
 function decidi(n, mondo, dt) {
   const T = CONFIG.nemici.tipi[n.tipoNemico];
   const ia = n.ia;
   if (n.scavo) return { ...decidiScavatore(n, mondo, dt), fuoco: false };
   if (n.comparsa < 1 || mondo.giocatori.every((g) => g.morto)) return { dir: FERMO, mira: null, fuoco: false };
+  if (T.speciale) return decidiSpeciale(n, mondo, dt, T);
 
   const b = scegliBersaglio(n, mondo);
   const dx = b.x - n.x;
@@ -168,33 +222,8 @@ function decidi(n, mondo, dt) {
     ia.pausa = Math.max(ia.pausa, 0.4 + Math.random() * 0.4);
   }
 
-  ia.cambioLato -= dt;
-  if (ia.cambioLato <= 0) {
-    ia.lato *= -1;
-    ia.cambioLato = caso(1.5, 3.5);
-  }
-
-  // avvicinati / allontanati / gira di lato
-  let avanti = 0;
-  if (d > T.distanza + 50) avanti = 1;
-  else if (d < T.distanza - 60) avanti = -0.8;
-  const dir = {
-    x: ux * avanti - uy * ia.lato * 0.6,
-    y: uy * avanti + ux * ia.lato * 0.6,
-  };
-  // non ammucchiarsi
-  for (const m of mondo.nemici) {
-    if (m === n || m.morto) continue;
-    const sx = n.x - m.x;
-    const sy = n.y - m.y;
-    const sd = Math.hypot(sx, sy);
-    if (sd > 0 && sd < 80) {
-      dir.x += (sx / sd) * ((80 - sd) / 80) * 1.2;
-      dir.y += (sy / sd) * ((80 - sd) / 80) * 1.2;
-    }
-  }
-  const m = Math.hypot(dir.x, dir.y);
-  if (m > 1) { dir.x /= m; dir.y /= m; }
+  // avvicinati / allontanati / gira di lato, senza ammucchiarsi
+  const dir = movimentoTiratore(n, mondo, dt, T.distanza, ux, uy, d);
 
   // mira verso il giocatore, con un po' di tremolio
   const ang = Math.atan2(uy, ux) + Math.sin(n.tempo * 2 + ia.deriva) * 0.08;
@@ -210,7 +239,7 @@ function decidi(n, mondo, dt) {
     ia.pausa -= dt;
     if (ia.pausa <= 0 && d < gittata) {
       ia.colpi = Math.round(caso(T.raffica[0], T.raffica[1]));
-      ia.pausa = caso(T.pausa[0], T.pausa[1]) * (n.moltPausa || 1);
+      ia.pausa = pausaRaffica(n, T.pausa);
     }
   }
   return { dir, mira, fuoco };
@@ -219,8 +248,21 @@ function decidi(n, mondo, dt) {
 function lasciaBottino(mondo, n) {
   const T = CONFIG.nemici.tipi[n.tipoNemico];
   const B = CONFIG.bottino;
-  const monete = Math.round(caso(T.soldi[0], T.soldi[1]));
+  // (più le monete rubate dal Viscido o portate via da una formica: tornano a terra)
+  const monete = Math.round(caso(T.soldi[0], T.soldi[1])) + (n.rubati || 0) + (n.carica ? 1 : 0);
   for (let i = 0; i < monete; i++) mondo.bottino.push(creaBottino('soldi', n.x, n.y));
+  if (T.speciale) {
+    // antipatici e insetti: niente armi né munizioni (non ne hanno), ogni tanto granate o uno stimpack
+    if (n.tipoNemico === 'riccone') {
+      aggiungiTesto(mondo, 'JACKPOT!', n.x, n.y - 30, '#ffd84a', undefined, true);
+      suono('cassa', n);
+    }
+    if (n.rubati > 0) aggiungiTesto(mondo, 'Soldi recuperati!', n.x, n.y - 30, '#9cff8a');
+    if (T.insetto) return;
+    if (Math.random() < B.probGranate) mondo.bottino.push(creaBottino('granate', n.x, n.y));
+    if (Math.random() < B.probStimpack * 2) mondo.bottino.push(creaBottino('stimpack', n.x, n.y));
+    return;
+  }
 
   // C4 (solo modalità tane): gli scavatori lo lasciano spesso
   if (mondo.modalita === 'tane' && Math.random() < (T.probC4 ?? B.probC4)) {
@@ -260,8 +302,12 @@ export function aggiornaNemici(mondo, dt) {
       }
       continue;
     }
+    // in furia (ha sentito il Caporale): più veloce e con meno pause
+    n.furia = Math.max(0, (n.furia || 0) - dt);
+    n.velocitaMax = n.velocitaBase * (n.furia > 0 ? CONFIG.nemici.tipi.caporale.velocitaFuria : 1);
     // stordito da un'esplosione: barcolla sul posto, niente colpi
     if (n.stordito > 0) {
+      if (n.speciale) n.colpo = 0;
       aggiornaScarafaggio(n, dt, FERMO, null, false, mondo);
       aggiornaArma(n.arma, n, false, mondo, dt, n.imprecisione);
       continue;

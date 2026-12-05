@@ -2,7 +2,8 @@
 // si disegna in (x, y - h) con l'ombra in (x, y). Così le collisioni con gli
 // oggetti tengono conto di quanto sono alti.
 // Tipi: 'briciola' (fionda), 'pallottola' (pistola, mitra), 'razzo' (esplode all'impatto o a fine corsa),
-// 'nube' (spray: rallenta, si allarga, attraversa gli scarafaggi e li avvelena).
+// 'nube' (spray: rallenta, si allarga, attraversa gli scarafaggi e li avvelena),
+// 'scatola' (il Bullo: a parabola, p.parabola, stordisce) e 'cartellina' (l'Infermiera; p.biancoNero se è furiosa).
 
 import { CONFIG } from './config.js';
 import { dentroImpronta, primoMuro } from './collisioni.js';
@@ -11,6 +12,7 @@ import { colpisci, avvelena } from './combattimento.js';
 import { esplodi } from './esplosioni.js';
 import { fumo } from './splatter.js';
 import { nuovoUid } from './uid.js';
+import { suono } from './audio.js';
 
 const COLORI_BRICIOLA = ['#e8c27a', '#d9a95b', '#f0d49a', '#c98f45'];
 
@@ -49,6 +51,12 @@ export function creaProiettile(A, x, y, h, dx, dy, tiratore) {
     p.colore = COLORI_BRICIOLA[Math.floor(Math.random() * COLORI_BRICIOLA.length)];
   }
   if (p.tipo === 'razzo') p.colore = '#9aa0a6';
+  // scatoloni del Bullo e cartelline dell'Infermiera: girano in volo e si rompono in pezzetti
+  if (p.tipo === 'scatola' || p.tipo === 'cartellina') {
+    p.rot = Math.random() * 6;
+    p.vrot = (Math.random() < 0.5 ? -1 : 1) * (p.tipo === 'scatola' ? 5 : 14);
+    p.colore = p.tipo === 'scatola' ? '#c49a5e' : '#f4efe0';
+  }
   if (p.tipo === 'nube') {
     p.colore = '#9be15d';
     p.colpiti = new Set();                 // ogni nube avvelena ognuno una volta sola
@@ -109,8 +117,17 @@ export function aggiornaProiettili(mondo, dt) {
     p.vita -= dt;
     if (p.tipo === 'razzo') fumo(mondo, p.x, p.y, p.h, 1, 0.8);   // scia
 
-    // fine della spinta
-    if (p.vita < 0) {
+    if (p.parabola) {
+      // lanciato a parabola (scatolone): cade per la gravità e si sfascia a terra
+      p.vh -= CONFIG.proiettili.gravita * dt;
+      p.h += p.vh * dt;
+      if (p.h <= 0) {
+        impatto(mondo, p, p.x, p.y, 12);
+        suono('scatolata', p);
+        return false;
+      }
+    } else if (p.vita < 0) {
+      // fine della spinta
       if (p.esplosione) { impatto(mondo, p, p.x, p.y); return false; }
       p.vh -= CONFIG.proiettili.gravita * dt;
       p.h += p.vh * dt;
@@ -141,15 +158,23 @@ export function aggiornaProiettili(mondo, dt) {
       }
     }
 
-    // scarafaggi: i corpi sono alti, basta un cerchio a terra
+    // scarafaggi: i corpi sono alti, basta un cerchio a terra (lo scatolone colpisce solo quando scende)
+    if (p.parabola && p.h > 75) return true;
     for (const c of bersagli) {
       if (!puoColpire(p, c)) continue;
-      if (Math.hypot(p.x - c.x, p.y - c.y) < raggioCorpo + p.raggio) {
+      if (Math.hypot(p.x - c.x, p.y - c.y) < (c.raggio || raggioCorpo) + p.raggio) {
         if (p.esplosione) {
           impatto(mondo, p, p.x, p.y);
         } else {
           const danno = c.squadra === 'giocatore' ? p.danno * CONFIG.nemici.dannoSulGiocatore : p.danno;
-          colpisci(mondo, c, danno, p.vx, p.vy, { autore: p.tiratore });
+          colpisci(mondo, c, danno, p.vx, p.vy, { autore: p.tiratore, spinta: p.spinta ?? 140 });
+          if (p.stordimento && !c.morto) c.stordito = Math.max(c.stordito || 0, p.stordimento);
+          // cartellina dell'Infermiera furiosa: per un attimo tutto in bianco e nero
+          if (p.biancoNero && c.umano && !c.morto) {
+            c.borsettato = 0.6;
+            if (c === mondo.giocatore) mondo.biancoNero = 0.6;
+          }
+          if (p.tipo === 'scatola') { impatto(mondo, p, p.x, p.y, 12); suono('scatolata', p); }
         }
         return false;
       }

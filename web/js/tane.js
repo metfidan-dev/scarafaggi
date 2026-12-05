@@ -5,6 +5,7 @@
 import { CONFIG } from './config.js';
 import { creaNemico, conFacilita } from './nemici.js';
 import { scegliTipo } from './ondate.js';
+import { scegliSpeciale, generaRivali } from './antipatici.js';
 import { creaCampo, calcolaFlusso, cellaLiberaCasuale } from './navigazione.js';
 import { stanzaDi } from './mappa.js';
 import { suono } from './audio.js';
@@ -102,8 +103,9 @@ export function aggiornaTane(stato, dt) {
     return;
   }
 
-  // ogni tana aperta sputa rivali (più spesso col passare del tempo, e molto di più se ti avvicini)
-  let vivi = mondo.nemici.filter((n) => !n.morto).length;
+  // ogni tana aperta sputa rivali (più spesso col passare del tempo, e molto di più se ti avvicini);
+  // ogni tanto un antipatico o un gruppo di insetti (che non contano per il limite)
+  let vivi = mondo.nemici.filter((n) => !n.morto && !n.insetto).length;
   const F = CONFIG.facilita;
   const fattore = conFacilita(s.livello, 1, F.taneIntervallo) / (1 + (s.livello - 1) * T.accelerazione);
   const maxNemici = Math.round(conFacilita(s.livello, T.maxNemici, F.taneMax));
@@ -115,7 +117,8 @@ export function aggiornaTane(stato, dt) {
     if (t.timer > 0) continue;
     t.timer = caso(T.intervalloComparsa[0], T.intervalloComparsa[1]) * fattore;
     if (vivi >= maxNemici) continue;
-    mondo.nemici.push(creaNemico(scegliTipo(s.livello), t.x, t.y, s.livello));
+    const tipo = scegliSpeciale(s.livello, mondo) || scegliTipo(s.livello);
+    mondo.nemici.push(...generaRivali(tipo, t.x, t.y, s.livello));
     vivi++;
   }
 

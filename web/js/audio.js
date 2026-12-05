@@ -270,6 +270,38 @@ const RICETTE = {
     tono(d, t + 0.12, 'sine', 190, 55, 0.16, 0.8),
     soffio(d, t + 0.12, 'lowpass', 900, 200, 0.12, 0.5),
   ],
+  // ---- antipatici e insetti (antipatici.js) ----
+  // mosca in picchiata: ronzio che sale
+  ronzio: (d, t) => [tono(d, t, 'sawtooth', 190, 260, 0.45, 0.05), tono(d, t, 'square', 125, 150, 0.45, 0.03)],
+  // morso (mosche, formiche): schiocco piccolo
+  morso: (d, t) => [tono(d, t, 'square', 900, 450, 0.04, 0.08), soffio(d, t, 'highpass', 4000, 3000, 0.04, 0.15)],
+  // il Caporale nel megafono: tre "sillabe" gracchianti
+  megafono: (d, t) => [
+    tono(d, t, 'square', 380, 520, 0.1, 0.09),
+    tono(d, t + 0.12, 'square', 520, 360, 0.12, 0.09),
+    tono(d, t + 0.26, 'square', 470, 300, 0.24, 0.09),
+    soffio(d, t, 'bandpass', 1800, 1500, 0.5, 0.18, 4),
+  ],
+  // puntura del Dottore losco
+  puntura: (d, t) => [tono(d, t, 'sine', 2600, 1700, 0.06, 0.14), soffio(d, t + 0.04, 'bandpass', 1200, 500, 0.18, 0.25, 3)],
+  // il Viscido ti sfila le monete: fruscio + monete
+  scippo: (d, t) => [
+    soffio(d, t, 'bandpass', 2200, 600, 0.16, 0.35, 2),
+    tono(d, t + 0.1, 'sine', 1760, 1760, 0.06, 0.1),
+    tono(d, t + 0.16, 'sine', 1320, 1320, 0.1, 0.1),
+  ],
+  // il Riccone paga: registratore di cassa
+  cassa: (d, t) => [
+    tono(d, t, 'square', 1800, 1800, 0.03, 0.08),
+    tono(d, t + 0.05, 'sine', 2637, 2637, 0.3, 0.14),
+    tono(d, t + 0.08, 'sine', 3520, 3520, 0.35, 0.1),
+  ],
+  // l'Infermiera sbuffa
+  sbuffo: (d, t) => [soffio(d, t, 'bandpass', 1000, 380, 0.4, 0.4, 1.2)],
+  // cartellina lanciata
+  carta: (d, t) => [soffio(d, t, 'highpass', 3200, 1600, 0.12, 0.25)],
+  // scatolone che si sfascia
+  scatolata: (d, t) => [tono(d, t, 'sine', 150, 55, 0.16, 0.6), soffio(d, t, 'lowpass', 900, 200, 0.14, 0.45)],
   // "AHIA!": vocina che sale e poi crolla
   ahia: (d, t) => [tono(d, t, 'square', 330, 560, 0.09, 0.09), tono(d, t + 0.09, 'square', 600, 260, 0.28, 0.1)],
   vittoria: (d, t) => [

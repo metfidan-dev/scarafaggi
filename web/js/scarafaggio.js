@@ -49,8 +49,7 @@ const avvicina = (a, b, k) => a + (b - a) * k;
 export function aggiornaScarafaggio(s, dt, dir, mira, fuoco, mondo) {
   const muri = mondo.mappa.muri;
   const G = CONFIG.giocatore;
-  const A = CONFIG.animazione;
-  const r = G.raggio;
+  const r = s.raggio || G.raggio;            // gli insetti sono più piccoli
   s.tempo += dt;
   s.lampo = Math.max(0, s.lampo - dt);
   s.stordito = Math.max(0, (s.stordito || 0) - dt);
@@ -78,7 +77,7 @@ export function aggiornaScarafaggio(s, dt, dir, mira, fuoco, mondo) {
   s.y += s.vy * dt;
 
   // Oggetti e muri (i muri per ultimi: sono quelli che non si possono proprio attraversare)
-  for (const o of mondo.ostacoli) spingiFuori(s, o, r);
+  if (!s.vola) for (const o of mondo.ostacoli) spingiFuori(s, o, r);   // le mosche ci volano sopra
   spingiFuoriMuri(s, r, muri);
 
   // Verso: se mira, guarda verso il bersaglio (twin-stick), altrimenti dove cammina
