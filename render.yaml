@@ -8,6 +8,10 @@ services:
     runtime: static
     buildCommand: echo "niente da compilare"
     staticPublishPath: web
+    # dominio del gioco (comprato su Hostpoint: A @ -> 216.24.57.1, CNAME www -> scarafaggi.onrender.com)
+    domains:
+      - lulubugs.online
+      - www.lulubugs.online
     headers:
       # niente cache vecchie dopo un aggiornamento del gioco
       - path: /*
