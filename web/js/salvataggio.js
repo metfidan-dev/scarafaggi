@@ -14,6 +14,7 @@ function vuoto() {
     record: { punteggio: 0, ondata: 0, uccisi: 0 },
     recordTane: { punteggio: 0, vittorie: 0, tempoMigliore: 0 },
     recordPercorso: { punteggio: 0, vittorie: 0, tempoMigliore: 0 },
+    aspetto: { colore: 'marrone', tipo: 'classico' },   // il proprio scarafaggio (aspetto.js)
     partite: 0,
   };
 }
@@ -31,6 +32,7 @@ export function caricaProfilo() {
       record: { ...base.record, ...dati.record },
       recordTane: { ...base.recordTane, ...dati.recordTane },
       recordPercorso: { ...base.recordPercorso, ...dati.recordPercorso },
+      aspetto: { ...base.aspetto, ...dati.aspetto },
     };
   } catch {
     return vuoto();

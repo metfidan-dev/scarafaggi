@@ -41,6 +41,7 @@ import { fumo } from './splatter.js';
 import { aggiornaFeste } from './festa.js';
 import { creaNpc, aggiornaNpc } from './npc.js';
 import { nuovoPercorso, aggiornaPercorso } from './percorso.js';
+import { costumePer } from './aspetto.js';
 
 const FERMO = { x: 0, y: 0 };
 const COMANDO_VUOTO = { dir: FERMO, mira: null, fuoco: false };
@@ -48,9 +49,11 @@ const COMANDO_VUOTO = { dir: FERMO, mira: null, fuoco: false };
 // Un giocatore umano. info: { id, nome, profilo }; indice: 0, 1, 2... (colore della canottiera)
 export function creaGiocatore(mappa, modalita, info, indice) {
   const p = mappa.partenza;
+  // aspetto scelto dal giocatore (colore della corazza e tipo); la maglia resta diversa per ognuno
+  const aspetto = info.aspetto || info.profilo?.aspetto;
   const g = creaScarafaggio(p.x + indice * 36 - (indice ? 72 : 0), p.y + (indice % 2) * 30, {
     vita: CONFIG.giocatore.vita,
-    costume: { maglia: 'canottiera', colore: CONFIG.coop.colori[indice % CONFIG.coop.colori.length] },
+    costume: costumePer(aspetto, CONFIG.coop.colori[indice % CONFIG.coop.colori.length]),
   });
   g.id = info.id;
   g.nome = info.nome || `Scarafaggio ${indice + 1}`;

@@ -48,6 +48,19 @@ const EN = {
     'PC: A/D or arrows run · Space/W jump (hold to jump higher) · J or click shoot · P pause · M sound',
   'PC: WASD muovi · mouse mira e spara · Spazio granata · Q mina · F piazza C4 · G detona · E prendi/frigo · P pausa · M audio':
     'PC: WASD move · mouse aim & shoot · Space grenade · Q mine · F plant C4 · G detonate · E grab/fridge · P pause · M sound',
+  // aspetto del proprio scarafaggio
+  '🎨 Il tuo scarafaggio': '🎨 Your bug',
+  'Colore della corazza e tipo: valgono da soli e con gli amici': 'Shell color and style: used solo and with friends',
+  'Il tuo scarafaggio:': 'Your bug:',
+  'Marrone': 'Brown',
+  'Nero': 'Black',
+  'Rosso': 'Red',
+  'Dorato': 'Golden',
+  'Verde': 'Green',
+  'Blu': 'Blue',
+  'Classico': 'Classic',
+  'Tamarro': 'Flashy',
+  'Diva': 'Diva',
   // potenziamenti
   'Salvadanaio: {n} monete · valgono per tutte le partite': 'Piggy bank: {n} coins · upgrades last for every game',
   '◀ Indietro': '◀ Back',

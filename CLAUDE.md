@@ -16,6 +16,12 @@ Statistiche visite: GoatCounter (scelto dall'utente), script in web/index.html, 
 Senza cookie. Eventi da main.js `contaEvento()`: `partita-<modalita>`, `coop-<modalita>-<n>giocatori`,
 `coop-entrato-con-codice`. Nei link degli shorts usare `?ref=nome-short` per sapere da dove arriva la gente.
 
+Aspetto del proprio scarafaggio (richiesta utente 2026-12-05): `web/js/aspetto.js`. `profilo.aspetto = { colore, tipo }`:
+6 colori della corazza (`COLORI_CORAZZA`: palette che disegnoScarafaggio.js copia in `COL` a ogni personaggio, i
+rivali restano marroni) e 3 tipi (`TIPI_SCARAFAGGIO`: Classico, Tamarro, Diva), solo estetici. Si sceglie nel menu
+(🎨), nella schermata co-op e nella sala d'attesa (anche il nome, dal vivo: ospite -> host `{k:'aspetto'}`,
+host -> tutti nella lobby). Nel co-op la maglia resta del colore del giocatore (`CONFIG.coop.colori`).
+
 ## Idea
 Gioco comico e splatter in stile cartoon, giocabile da mobile (touch).
 Il giocatore è uno scarafaggio armato in un appartamento contro umani, ciabatte,

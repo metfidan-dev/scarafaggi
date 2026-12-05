@@ -301,6 +301,9 @@ export function applicaIstantanea(vista, ist) {
     if (id === vista.mioId) {
       c = mondo.giocatore;
       if (c.uid !== r[0]) { vista.personaggi.delete(c.uid); c.uid = r[0]; vista.personaggi.set(c.uid, c); nuovo = true; }
+      // il mio aspetto (colore e tipo scelti) arriva dall'host insieme ai costumi
+      const mio = vista.costumi.get(c.uid);
+      if (mio) c.costume = mio.c;
     } else {
       ({ c, nuovo } = proxy(vista, r, 'giocatore'));
       c.id = id;

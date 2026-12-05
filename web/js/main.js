@@ -20,6 +20,7 @@ import { caricaProfilo, salvaProfilo } from './salvataggio.js';
 import { creaInterfaccia } from './interfaccia.js';
 import { disegnaScena } from './render.js';
 import { indirizzoServer, svegliaServer, connetti } from './rete.js';
+import { aspettoValido } from './aspetto.js';
 import {
   creaIstantanea, creaMemoria, azzeraMemoria, leggiComando, consumaComando, creaVista, applicaIstantanea, aggiornaVista, preparaInput,
 } from './sincro.js';
@@ -57,7 +58,8 @@ const ui = creaInterfaccia(document.getElementById('interfaccia'), {
   chiudiNegozio: () => chiudiNegozioLocale(),
   compra: (id) => compraLocale(id),
   creaCoop: (nome) => collegati(() => rete.invia({ t: 'crea', dati: { nome } })),
-  entraCoop: (codice, nome) => collegati(() => rete.invia({ t: 'entra', codice, dati: { nome, profilo: datiProfilo() } })),
+  entraCoop: (codice, nome) => collegati(() => rete.invia({ t: 'entra', codice, dati: { nome, profilo: datiProfilo(), aspetto: aspettoValido(profilo.aspetto) } })),
+  cambiaAspetto: (nome, aspetto) => cambiaAspetto(nome, aspetto),
   iniziaCoop: () => iniziaCoop(),
   esciCoop: () => tornaAlMenu(),
   // nel menu: cambiando ambiente, sullo sfondo si vede subito quello nuovo
@@ -192,6 +194,19 @@ function chiudiNegozioLocale() {
 
 const datiProfilo = () => ({ livelli: profilo.livelli, armiSbloccate: profilo.armiSbloccate, armaIniziale: profilo.armaIniziale });
 
+// Nome e aspetto cambiati nella sala d'attesa (o prima di entrare): si salvano e si avvisano gli altri
+function cambiaAspetto(nome, aspetto) {
+  if (nome !== undefined) profilo.nome = String(nome).trim().slice(0, 14) || profilo.nome || 'Scarafaggio';
+  if (aspetto) profilo.aspetto = aspettoValido(aspetto);
+  salvaProfilo(profilo);
+  if (!lobby || !rete) return;
+  const io = lobby.giocatori.find((g) => g.id === lobby.mioId);
+  if (io) { io.nome = profilo.nome; io.aspetto = profilo.aspetto; }
+  if (ruolo === 'host') inviaLobby();
+  else rete.invia({ t: 'h', d: { k: 'aspetto', nome: profilo.nome, aspetto: profilo.aspetto } });
+  if (modalita === 'lobby') mostraLobby();
+}
+
 async function collegati(dopo) {
   modalita = 'collegamento';
   ui.mostra('collegamento', { testo: 'Cerco il server…' });
@@ -218,7 +233,7 @@ function mostraLobby() {
 
 function inviaLobby() {
   if (ruolo !== 'host') return;
-  rete.invia({ t: 'a', a: 'tutti', d: { k: 'lobby', codice: lobby.codice, modalita: lobby.modalita, mappa: lobby.mappa, giocatori: lobby.giocatori.map(({ id, nome }) => ({ id, nome })) } });
+  rete.invia({ t: 'a', a: 'tutti', d: { k: 'lobby', codice: lobby.codice, modalita: lobby.modalita, mappa: lobby.mappa, giocatori: lobby.giocatori.map(({ id, nome, aspetto }) => ({ id, nome, aspetto })) } });
 }
 
 const partitaInCorso = () => ruolo === 'host' && stato.coop && ['gioco', 'pausa', 'negozio'].includes(modalita);
@@ -231,7 +246,7 @@ function inviaInizio(a = 'tutti') {
 function iniziaCoop() {
   contaEvento(`coop-${lobby.modalita}-${lobby.giocatori.length}giocatori`);
   stato = nuovaPartita(aiuti, profilo, lobby.modalita,
-    lobby.giocatori.map((g) => ({ id: g.id, nome: g.nome, profilo: g.id === 0 ? profilo : g.profilo })), lobby.mappa);
+    lobby.giocatori.map((g) => ({ id: g.id, nome: g.nome, profilo: g.id === 0 ? profilo : g.profilo, aspetto: g.id === 0 ? profilo.aspetto : g.aspetto })), lobby.mappa);
   host.comandi = {};
   azzeraMemoria(host.memoria);
   host.pronti.clear();
@@ -263,7 +278,7 @@ function gestisciMessaggio(m) {
     ruolo = 'host';
     // il Percorso per ora è solo da soli: nel co-op si parte dalle Ondate
     const modoCoop = profilo.modalita === 'percorso' ? 'ondate' : profilo.modalita;
-    lobby = { codice: m.codice, mioId: 0, modalita: modoCoop, mappa: profilo.mappa, giocatori: [{ id: 0, nome: profilo.nome || 'Host', profilo: datiProfilo() }] };
+    lobby = { codice: m.codice, mioId: 0, modalita: modoCoop, mappa: profilo.mappa, giocatori: [{ id: 0, nome: profilo.nome || 'Host', profilo: datiProfilo(), aspetto: aspettoValido(profilo.aspetto) }] };
     mostraLobby();
   } else if (m.t === 'entrato') {
     contaEvento('coop-entrato-con-codice');
@@ -275,7 +290,7 @@ function gestisciMessaggio(m) {
   } else if (m.t === 'chiusa') {
     tornaAlMenu('Chi aveva creato la partita se n\'è andato.');
   } else if (m.t === 'arrivato' && ruolo === 'host') {
-    const info = { id: m.id, nome: String(m.dati?.nome || 'Amico').slice(0, 14), profilo: m.dati?.profilo || null };
+    const info = { id: m.id, nome: String(m.dati?.nome || 'Amico').slice(0, 14), profilo: m.dati?.profilo || null, aspetto: aspettoValido(m.dati?.aspetto) };
     lobby.giocatori.push(info);
     inviaLobby();
     if (partitaInCorso()) {
@@ -300,6 +315,15 @@ function gestisciMessaggio(m) {
         const g = stato.mondo.giocatori.find((x) => x.id === m.da);
         if (g) compra(stato, d.id, g);
       } else if (d.k === 'pronto') host.pronti.add(m.da);
+      else if (d.k === 'aspetto') {                       // un ospite ha cambiato nome o aspetto in sala d'attesa
+        const g = lobby?.giocatori.find((x) => x.id === m.da);
+        if (g) {
+          g.nome = String(d.nome || g.nome).trim().slice(0, 14) || g.nome;
+          g.aspetto = aspettoValido(d.aspetto);
+          inviaLobby();
+          if (modalita === 'lobby') mostraLobby();
+        }
+      }
     } else if (ruolo === 'ospite') {
       if (d.k === 'lobby') {
         lobby = { ...lobby, codice: d.codice, modalita: d.modalita, mappa: d.mappa, giocatori: d.giocatori };

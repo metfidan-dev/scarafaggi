@@ -146,7 +146,18 @@ html, body {
   font: 900 46px system-ui, sans-serif; letter-spacing: 10px; color: #ffd65a; margin: 0 0 8px;
   text-shadow: 3px 3px 0 #1e120a;
 }
-.voce.giocatore { grid-template-columns: 22px 1fr auto; }
+.voce.giocatore { grid-template-columns: 22px 44px 1fr auto; }
+
+/* scelta dell'aspetto: anteprima + colori della corazza + tipi */
+.aspetto { display: grid; grid-template-columns: 90px 1fr; gap: 6px 12px; align-items: center; margin: 6px 0 12px; }
+.aspetto canvas { grid-row: span 3; justify-self: center; }
+.aspetto .scelta { margin: 0; justify-content: flex-start; }
+.aspetto .campo { margin: 0; }
+.campione {
+  width: 30px; height: 30px; border-radius: 50%; border: 3px solid #1e120a; cursor: pointer; padding: 0;
+  box-shadow: 0 2px 0 #1e120a;
+}
+.campione.scelto { border-color: #ffe07a; box-shadow: 0 0 0 2px #1e120a, 0 0 10px #ffd65a; }
 .pallino { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #1e120a; }
 .rotella {
   width: 40px; height: 40px; margin: 10px auto; border-radius: 50%;

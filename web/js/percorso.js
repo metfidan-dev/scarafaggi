@@ -15,6 +15,7 @@ import { creaCamera } from './camera.js';
 import { suono, impostaAscoltatore } from './audio.js';
 import { aggiungiTesto, aggiornaTesti } from './testi.js';
 import { festeggia, aggiornaFeste } from './festa.js';
+import { costumePer } from './aspetto.js';
 
 const SOLIDI = new Set(['#', 'B', '?', '!', 'x']);          // x = zolletta già colpita
 const ENTITA = new Set(['o', 'h', 'r', 'p', 'S', 'C', 'F']);
@@ -87,7 +88,7 @@ export function nuovoPercorso(aiuti = { mosso: true, sparato: true }, profilo = 
   const partenza = lv.entita.find((e) => e.ch === 'S');
   const p0 = partenza ? piedi(partenza) : { x: T * 2, y: T * (lv.righe - 2) };
 
-  const g = creaScarafaggio(p0.x, p0.y, { costume: { maglia: 'canottiera' } });
+  const g = creaScarafaggio(p0.x, p0.y, { costume: costumePer(profilo?.aspetto) });
   Object.assign(g, {
     id: 0, nome: 'Tu', umano: true, mezza: P.ingombro.mezzaLarghezza, alto: P.ingombro.altezza,
     cuori: P.cuori, vite: P.vite, briciole: 0, soldiRaccolti: 0, invulnerabile: 0,

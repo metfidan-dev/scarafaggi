@@ -1,10 +1,11 @@
-﻿// Disegno procedurale dello scarafaggio in vista 3/4: in piedi, rivolto verso la camera.
+// Disegno procedurale dello scarafaggio in vista 3/4: in piedi, rivolto verso la camera.
 // Origine = piedi sul pavimento, y negativa verso l'alto. Unità "di disegno" scalate da CONFIG.giocatore.scala.
 // Stile: occhioni con palpebre a mezz'asta, antenne lunghe, ali a mantello.
 // Costumi: canottiera macchiata di sugo (protagonista), tuta con strisce, cappellino, occhiali da sole (rivali).
 
 import { CONFIG } from './config.js';
 import { ARMI_DISEGNO, SCALA_ARMA, disegnaArma } from './disegnoArmi.js';
+import { COLORI_CORAZZA } from './aspetto.js';
 
 const COL = {
   corpo: '#8a4b22',
@@ -78,6 +79,8 @@ function riflesso(ctx, x, y, rx, ry, rot, alfa = 0.45) {
 export function disegnaScarafaggio(ctx, s) {
   // appena colpito: lampeggia
   if (s.lampo > 0 && Math.floor(s.lampo * 40) % 2 === 0) return;
+  // colore della corazza scelto dal giocatore (aspetto.js); i rivali restano marroni
+  Object.assign(COL, COLORI_CORAZZA[s.costume?.tinta] || COLORI_CORAZZA.marrone);
 
   const morto = s.morto;
   // da morto le zampe scalciano per un po', poi si fermano
@@ -631,8 +634,8 @@ function giubbottoAntiproiettile(ctx, cy, rx, ry) {
 function pronoto(ctx, by) {
   const y = -68 + by;
   const g = ctx.createLinearGradient(0, y - 9, 0, y + 9);
-  g.addColorStop(0, '#9a5528');
-  g.addColorStop(1, '#5a2d12');
+  g.addColorStop(0, COL.pronotoA);
+  g.addColorStop(1, COL.pronotoB);
   ctx.fillStyle = g;
   ellisse(ctx, 0, y, 22, 9);
   ctx.fill();
@@ -682,7 +685,7 @@ function testa(ctx, s, by) {
   ctx.stroke();
   // mandibole piccole ai lati della bocca (dettaglio da insetto)
   ctx.strokeStyle = COL.inchiostro;
-  ctx.fillStyle = '#5a2d12';
+  ctx.fillStyle = COL.scuro;
   ctx.lineWidth = 1;
   for (const lato of [-1, 1]) {
     ctx.beginPath();
@@ -924,7 +927,7 @@ function antenne(ctx, s, hx, hy) {
     ctx.closePath();
     ctx.fill();
     // attaccatura: piccolo anello
-    giuntura(ctx, bx, bY, 2, '#5a2d12');
+    giuntura(ctx, bx, bY, 2, COL.scuro);
   }
 }
 

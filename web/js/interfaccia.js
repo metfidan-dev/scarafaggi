@@ -12,6 +12,7 @@ import { disegnaScarafaggio } from './disegnoScarafaggio.js';
 import { disegnaIconaC4 } from './c4.js';
 import { ELENCO_MAPPE } from './mappa.js';
 import { tr, LINGUE, linguaAttuale, impostaLingua } from './lingua.js';
+import { COLORI_CORAZZA, TIPI_SCARAFAGGIO, aspettoValido, costumePer } from './aspetto.js';
 
 const MODALITA = {
   ondate: { nome: 'Ondate', spiega: 'resisti a ondate sempre più toste; negozio tra un\'ondata e l\'altra' },
@@ -43,6 +44,13 @@ function disegnaScarafaggioIcona(ctx, x, y, scala, costume, arma) {
   ctx.scale(scala, scala);
   disegnaScarafaggio(ctx, s);
   ctx.restore();
+}
+
+// Anteprima di uno scarafaggio con un certo aspetto (colore della corazza + tipo)
+function anteprimaAspetto(aspetto, maglia, w = 80, h = 104, scala = 0.62) {
+  const { c, ctx } = tela(w, h);
+  disegnaScarafaggioIcona(ctx, w / 2, h - 6, scala, costumePer(aspetto, maglia), 'fionda');
+  return c;
 }
 
 function icona(id) {
@@ -150,6 +158,53 @@ export function creaInterfaccia(radice, azioni) {
     return box;
   }
 
+  // ---- aspetto del proprio scarafaggio: nome (facoltativo), colore della corazza, tipo ----
+  let bozzaNome = null;          // il nome che si sta scrivendo (sopravvive ai ridisegni della sala d'attesa)
+  function editorAspetto({ conNome = false, maglia } = {}) {
+    const a = aspettoValido(profilo.aspetto);
+    const scegli = (nuovo) => {
+      azioni.cambiaAspetto?.(undefined, nuovo);
+      if (corrente !== 'lobby') ridisegna();         // in sala d'attesa ridisegna già main.js
+    };
+    const box = el('div', 'aspetto');
+    box.append(anteprimaAspetto(a, maglia));
+    if (conNome) {
+      const nome = el('input', 'campo');
+      nome.placeholder = tr('Il tuo nome');
+      nome.maxLength = 14;
+      nome.value = bozzaNome ?? profilo.nome ?? '';
+      nome.addEventListener('input', () => { bozzaNome = nome.value; });
+      nome.addEventListener('change', () => { bozzaNome = null; azioni.cambiaAspetto?.(nome.value, null); });
+      if (bozzaNome !== null) setTimeout(() => { nome.focus(); nome.setSelectionRange(nome.value.length, nome.value.length); }, 0);
+      box.append(nome);
+    }
+    const colori = el('div', 'scelta');
+    for (const [id, C] of Object.entries(COLORI_CORAZZA)) {
+      const b = el('button', `campione ${a.colore === id ? 'scelto' : ''}`);
+      b.style.background = C.campione;
+      b.title = tr(C.nome);
+      b.setAttribute('aria-label', tr(C.nome));
+      b.addEventListener('click', (e) => { e.stopPropagation(); sbloccaAudio(); scegli({ ...a, colore: id }); });
+      colori.append(b);
+    }
+    const tipi = el('div', 'scelta');
+    for (const [id, T] of Object.entries(TIPI_SCARAFAGGIO)) {
+      tipi.append(bottone(T.nome, () => scegli({ ...a, tipo: id }), `chip ${a.tipo === id ? 'scelto' : ''}`));
+    }
+    box.append(colori, tipi);
+    return box;
+  }
+
+  function aspetto() {
+    const s = el('div', 'schermata stretta');
+    s.append(el('h2', '', '🎨 Il tuo scarafaggio'), el('p', 'sottotitolo', 'Colore della corazza e tipo: valgono da soli e con gli amici'));
+    s.append(editorAspetto({ conNome: true }));
+    const a = el('div', 'azioni');
+    a.append(bottone('◀ Indietro', () => mostra('menu')));
+    s.append(a);
+    return s;
+  }
+
   function rigaAudio() {
     return bottone(audioAttivo() ? '🔊 Audio sì' : '🔇 Audio no', () => { alternaAudio(); ridisegna(); }, 'piccolo');
   }
@@ -158,7 +213,7 @@ export function creaInterfaccia(radice, azioni) {
   function menu() {
     const s = el('div', 'schermata menu');
     const { c, ctx } = tela(120, 150);
-    disegnaScarafaggioIcona(ctx, 60, 142, 0.95, { maglia: 'canottiera' }, profilo.armaIniziale);
+    disegnaScarafaggioIcona(ctx, 60, 142, 0.95, costumePer(profilo.aspetto), profilo.armaIniziale);
     c.className = 'eroe';
     s.append(c, el('h1', '', 'LÜLÜ BUGS'), el('p', 'sottotitolo', 'scarafaggi armati, tutti contro tutti'));
 
@@ -221,6 +276,7 @@ export function creaInterfaccia(radice, azioni) {
     azioniMenu.append(
       bottone('▶ GIOCA', azioni.gioca, 'grande'),
       bottone('👥 Gioca con gli amici', () => mostra('coop', {})),
+      bottone('🎨 Il tuo scarafaggio', () => mostra('aspetto')),
       bottone('⭐ Potenziamenti', () => mostra('potenziamenti')),
       rigaAudio(),
     );
@@ -318,13 +374,15 @@ export function creaInterfaccia(radice, azioni) {
     nome.placeholder = tr('Il tuo nome');
     nome.maxLength = 14;
     nome.value = profilo.nome || '';
+    // quello che si scrive resta anche se la schermata si ridisegna (es. scegliendo un colore)
+    nome.addEventListener('input', () => { profilo.nome = nome.value; });
     const leggiNome = () => {
       const n = nome.value.trim().slice(0, 14) || 'Scarafaggio';
       profilo.nome = n;
       salvaProfilo(profilo);
       return n;
     };
-    s.append(el('label', 'etichetta-campo', 'Come ti chiami?'), nome);
+    s.append(el('label', 'etichetta-campo', 'Come ti chiami?'), nome, editorAspetto());
 
     const a = el('div', 'azioni colonna');
     a.append(bottone('✨ Crea una partita', () => azioni.creaCoop(leggiNome()), 'grande'));
@@ -336,7 +394,7 @@ export function creaInterfaccia(radice, azioni) {
     codice.maxLength = 4;
     codice.value = dati.codice || '';
     codice.autocapitalize = 'characters';
-    codice.addEventListener('input', () => { codice.value = codice.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+    codice.addEventListener('input', () => { codice.value = codice.value.toUpperCase().replace(/[^A-Z]/g, ''); dati.codice = codice.value; });
     const b = el('div', 'azioni colonna');
     b.append(codice, bottone('🚪 Entra', () => {
       if (codice.value.length === 4) azioni.entraCoop(codice.value, leggiNome());
@@ -374,14 +432,20 @@ export function creaInterfaccia(radice, azioni) {
     }));
     s.append(condividi);
 
+    // il mio scarafaggio: nome, colore e tipo si cambiano qui e gli altri li vedono subito
+    const mioIndice = Math.max(0, dati.giocatori.findIndex((g) => g.id === dati.mioId));
+    s.append(el('p', 'sottotitolo', 'Il tuo scarafaggio:'),
+      editorAspetto({ conNome: true, maglia: CONFIG.coop.colori[mioIndice % CONFIG.coop.colori.length] }));
+
     const lista = el('div', 'lista');
     dati.giocatori.forEach((g, i) => {
       const riga = el('div', 'voce giocatore');
       const pallino = el('span', 'pallino');
-      pallino.style.background = CONFIG.coop.colori[i % CONFIG.coop.colori.length];
+      const maglia = CONFIG.coop.colori[i % CONFIG.coop.colori.length];
+      pallino.style.background = maglia;
       const testoV = el('div', 'testo');
       testoV.append(el('strong', '', g.nome + (g.id === dati.mioId ? ' (tu)' : '')), el('span', '', g.id === 0 ? 'ha creato la partita' : 'pronto'));
-      riga.append(pallino, testoV, el('span', ''));
+      riga.append(pallino, anteprimaAspetto(g.aspetto, maglia, 40, 52, 0.31), testoV, el('span', ''));
       lista.append(riga);
     });
     s.append(el('p', 'sottotitolo', `Giocatori: ${dati.giocatori.length} / ${CONFIG.coop.maxGiocatori}`), lista);
@@ -446,7 +510,7 @@ export function creaInterfaccia(radice, azioni) {
   }
 
   let datiCorrenti = null;
-  const SCHERMATE = { menu, potenziamenti, negozio, pausa, fine, coop, collegamento, lobby };
+  const SCHERMATE = { menu, potenziamenti, negozio, pausa, fine, coop, collegamento, lobby, aspetto };
 
   function mostra(nome, dati) {
     corrente = nome;
