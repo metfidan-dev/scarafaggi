@@ -30,6 +30,7 @@ import {
 } from './sincroSfida.js';
 import { ritiraSquadra, ARMI_TURNI } from './sfida.js';
 import { toccaAMe } from './disegnoSfida.js';
+import { navigaMenu, nascondiSelezione } from './joypadMenu.js';
 
 const schermo = creaSchermo(document.getElementById('gioco'));
 // Schermo intero solo da telefono: sul PC sarebbe un fastidio
@@ -404,7 +405,10 @@ const toccoInterfaccia = {
 
 // Sfida a turni sul telefono: nella metà destra si trascina il dito per mirare (verso dove vuoi sparare;
 // più lungo = più forte) e lo si lascia per sparare. Ha la precedenza sul joystick di mira.
-const miraSfida = { e: 0.6, carica: 0, mouse: false, spazio: false, premutoPrima: false, trascina: null, uscita: null };
+const miraSfida = { e: 0.6, carica: 0, mouse: false, spazio: false, premutoPrima: false, trascina: null, uscita: null, pad: null };
+// tasti del joypad premuti in questo passo (A, B, X, Y, LB, RB, LT, RT, Menu, Su, ...)
+let padAppena = new Set();
+const padGrilletto = () => input.pad.rt > 0.4;
 const miraTouch = {
   giu: (t) => {
     if (modalita !== 'gioco' || stato.modalita !== 'turni' || t.tipo === 'mouse') return false;
@@ -450,6 +454,13 @@ let ultimaMira = { x: 1, y: 0 };          // per lanciare la granata col pulsant
 
 // Mira: joystick destro sul telefono, mouse sul PC. Ritorna { mira, fuoco }.
 function leggiMira() {
+  // joypad: levetta destra mira, RT spara (senza mirare: nell'ultima direzione)
+  if (input.ultimoTipo === 'pad') {
+    const v = input.pad.dx, m = Math.hypot(v.x, v.y);
+    const fuoco = padGrilletto();
+    if (m > 0.25) return { mira: { x: v.x / m, y: v.y / m }, fuoco };
+    return { mira: fuoco ? ultimaMira : null, fuoco };
+  }
   if (joyMira.attivo) {
     const v = joyMira.vettore;
     const m = Math.hypot(v.x, v.y);
@@ -485,15 +496,16 @@ function comandoPercorso() {
   if (modalita !== 'gioco') return { x: 0, salta: false, spara: false };
   const k = input.tasti;
   let x = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
-  if (joystick.attivo) {
-    const jx = joystick.vettore.x;
-    x = Math.abs(jx) < 0.2 ? 0 : Math.sign(jx) * Math.min(1, Math.abs(jx) * 1.5);
-  }
+  const dp = input.direzionePad();
+  const jx = joystick.attivo ? joystick.vettore.x : dp.x;
+  if (joystick.attivo || jx) x = Math.abs(jx) < 0.2 ? 0 : Math.sign(jx) * Math.min(1, Math.abs(jx) * 1.5);
   const dita = new Set(tenuti.values());
+  const pad = input.pad.tenuti;
   return {
     x,
-    salta: k.has('Space') || k.has('KeyW') || k.has('ArrowUp') || k.has('KeyK') || dita.has('salta'),
-    spara: k.has('KeyJ') || k.has('KeyX') || (input.mouse.premuto && input.ultimoTipo !== 'touch') || dita.has('spara'),
+    salta: k.has('Space') || k.has('KeyW') || k.has('ArrowUp') || k.has('KeyK') || dita.has('salta') || pad.has('A'),
+    spara: k.has('KeyJ') || k.has('KeyX') || (input.mouse.premuto && input.ultimoTipo !== 'touch') || dita.has('spara')
+      || pad.has('X') || padGrilletto(),
   };
 }
 
@@ -507,7 +519,7 @@ function comandoSfida(tasti, dt) {
   st.anteprima = null;
   const mio = modalita === 'gioco' && !st.finita && toccaAMe(st) && (tr.fase === 'gioco' || tr.fase === 'ritirata' || tr.fase === 'inizio');
   if (!mio) {
-    Object.assign(miraSfida, { carica: 0, mouse: false, spazio: false, trascina: null, uscita: null });
+    Object.assign(miraSfida, { carica: 0, mouse: false, spazio: false, trascina: null, uscita: null, pad: null });
     richieste.salta = false;
     richieste.arma = null;
     return cmd;
@@ -516,8 +528,8 @@ function comandoSfida(tasti, dt) {
   const sq = st.squadre[tr.squadra];
   let arma = richieste.arma;
   ARMI_TURNI.forEach((id, i) => { if (tasti.has(`Digit${i + 1}`)) arma = id; });
-  if (tasti.has('KeyQ') || tasti.has('KeyE')) {
-    const verso = tasti.has('KeyE') ? 1 : -1;
+  if (tasti.has('KeyQ') || tasti.has('KeyE') || padAppena.has('LB') || padAppena.has('RB')) {
+    const verso = tasti.has('KeyE') || padAppena.has('RB') ? 1 : -1;
     let i = ARMI_TURNI.indexOf(tr.arma);
     for (let k = 0; k < ARMI_TURNI.length; k++) {
       i = (i + verso + ARMI_TURNI.length) % ARMI_TURNI.length;
@@ -527,9 +539,10 @@ function comandoSfida(tasti, dt) {
   }
   cmd.arma = arma;
   // movimento e salto
-  const dir = joystick.attivo ? joystick.vettore : input.direzioneTastiera();
+  const dp = input.direzionePad();
+  const dir = joystick.attivo ? joystick.vettore : Math.abs(dp.x) > 0.3 ? dp : input.direzioneTastiera();
   cmd.dir = { x: dir.x, y: 0 };
-  cmd.salta = tasti.has('Enter') || tasti.has('KeyK') || richieste.salta;
+  cmd.salta = tasti.has('Enter') || tasti.has('KeyK') || richieste.salta || padAppena.has('A');
   richieste.salta = false;
   richieste.arma = null;
   if (tr.fase !== 'gioco') return cmd;
@@ -554,6 +567,13 @@ function comandoSfida(tasti, dt) {
       miraSfida.carica = 0;
       miraSfida.mouse = false;
     }
+  } else if (input.ultimoTipo === 'pad') {
+    // joypad: la levetta destra punta (e la mira resta lì quando la lasci); camminando dall'altra parte si gira
+    const v = input.pad.dx, L = Math.hypot(v.x, v.y);
+    if (L > 0.35) miraSfida.pad = { x: v.x / L, y: v.y / L };
+    else if (!miraSfida.pad) miraSfida.pad = { x: Math.cos(0.6) * p.verso, y: -Math.sin(0.6) };
+    else if (dir.x && Math.sign(dir.x) !== Math.sign(miraSfida.pad.x)) miraSfida.pad = { x: -miraSfida.pad.x, y: miraSfida.pad.y };
+    mira = miraSfida.pad;
   } else {
     const k = input.tasti;
     if (k.has('KeyW') || k.has('ArrowUp')) miraSfida.e = Math.min(1.5, miraSfida.e + 1.4 * dt);
@@ -561,8 +581,8 @@ function comandoSfida(tasti, dt) {
     const verso = dir.x ? Math.sign(dir.x) : p.verso;
     mira = { x: Math.cos(miraSfida.e) * verso, y: -Math.sin(miraSfida.e) };
   }
-  // Spazio: tenuto carica, lasciato spara (con qualunque mira)
-  if (input.tasti.has('Space') && mira) {
+  // Spazio (o RT del joypad): tenuto carica, lasciato spara (con qualunque mira)
+  if ((input.tasti.has('Space') || padGrilletto()) && mira) {
     miraSfida.spazio = true;
     miraSfida.carica = Math.min(1, miraSfida.carica + dt / C.caricaPiena);
   } else if (miraSfida.spazio) {
@@ -581,7 +601,8 @@ function comandoLocale(tasti, dt = 1 / 60) {
   if (stato.modalita === 'turni') return comandoSfida(tasti, dt);
   if (stato.modalita === 'percorso') return comandoPercorso();
   if (modalita !== 'gioco') return COMANDO_VUOTO;
-  const dir = joystick.attivo ? joystick.vettore : input.direzioneTastiera();
+  const dp = input.direzionePad();
+  const dir = joystick.attivo ? joystick.vettore : (dp.x || dp.y) ? dp : input.direzioneTastiera();
   if (dir.x || dir.y) aiuti.mosso = true;
   const { mira, fuoco } = leggiMira();
   if (mira) ultimaMira = mira;
@@ -589,20 +610,21 @@ function comandoLocale(tasti, dt = 1 / 60) {
   if (fuoco) aiuti.sparato = true;
 
   // E: prende l'arma a terra se ce n'è una, altrimenti apre il frigo se ci sei davanti
-  const tastoE = tasti.has('KeyE');
+  // (joypad: X = raccogli/frigo, LT granata, LB mina, Y C4, B fa saltare, RB tenuto corpo a corpo)
+  const tastoE = tasti.has('KeyE') || padAppena.has('X');
   if (tastoE && !stato.armaVicina && stato.vicinoFrigo) apriFrigo();
   let granata = null;
   if (tasti.has('Space')) granata = puntoGranata(true);
-  else if (richieste.granata) granata = puntoGranata(false);
+  else if (richieste.granata || padAppena.has('LT')) granata = puntoGranata(false);
   const cmd = {
     dir, mira, fuoco,
     scambia: (tastoE && !!stato.armaVicina) || richieste.scambia,
     granata,
-    mina: tasti.has('KeyQ') || richieste.mina,
-    c4: tasti.has('KeyF') || richieste.c4,
-    detona: tasti.has('KeyG') || richieste.detona,
+    mina: tasti.has('KeyQ') || richieste.mina || padAppena.has('LB'),
+    c4: tasti.has('KeyF') || richieste.c4 || padAppena.has('Y'),
+    detona: tasti.has('KeyG') || richieste.detona || padAppena.has('B'),
     // corpo a corpo: tasto destro o R tenuti = un fendente dopo l'altro; sul telefono il pulsante
-    mischia: (input.mouse.destro && input.ultimoTipo !== 'touch') || input.tasti.has('KeyR') || richieste.mischia,
+    mischia: (input.mouse.destro && input.ultimoTipo !== 'touch') || input.tasti.has('KeyR') || richieste.mischia || input.pad.tenuti.has('RB'),
   };
   for (const k of Object.keys(richieste)) richieste[k] = false;
   return cmd;
@@ -610,10 +632,27 @@ function comandoLocale(tasti, dt = 1 / 60) {
 
 // ---------- ciclo ----------
 
+const radiceUi = document.getElementById('interfaccia');
+
 function aggiorna(dt) {
+  // joypad: si legge a ogni passo; nei menu croce/levetta + A/B, in gioco i comandi
+  input.leggiPad();
+  padAppena = new Set(input.appenaPad);
+  input.appenaPad.clear();
+  if (padAppena.size) sbloccaAudio();
+  if (input.ultimoTipo === 'pad') {
+    if (ui.aperta()) {
+      const prima = modalita;
+      navigaMenu(radiceUi, input, padAppena, dt, ui.aperta());
+      padAppena.delete('A');                       // la A che ha premuto un pulsante non fa anche saltare
+      if (prima === 'pausa' && modalita === 'pausa' && padAppena.has('B')) padAppena.add('Menu');   // B riprende
+    }
+  } else {
+    nascondiSelezione();
+  }
   const tasti = input.appenaPremuti;
   if (tasti.has('KeyM')) alternaAudio();
-  if (tasti.has('KeyP') || tasti.has('Escape')) {
+  if (tasti.has('KeyP') || tasti.has('Escape') || padAppena.has('Menu')) {
     if (modalita === 'gioco') pausa();
     else if (modalita === 'pausa') { ui.chiudi(); modalita = 'gioco'; }
   }

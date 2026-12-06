@@ -113,7 +113,11 @@ function pulsanteTondo(ctx, stato, id, cx, cy, r, attivo, icona, numero) {
   stato.pulsanti.push({ id, x: cx - r, y: cy - r, w: r * 2, h: r * 2 });
 }
 
-export function disegnaHud(ctx, W, H, stato, touch) {
+export function disegnaHud(ctx, W, H, stato, touch, pad = false) {
+  // tasti da mostrare: tastiera e mouse, oppure joypad
+  const K = pad
+    ? { mischia: '[RB]', granata: '[LT]', mina: '[LB]', c4: '[Y]', detona: '[B]', prendi: '[X]' }
+    : { mischia: '[tasto destro]', granata: '[Spazio]', mina: '[Q]', c4: '[F]', detona: '[G]', prendi: '[E]' };
   const g = stato.mondo.giocatore;
   const top = 10;
   stato.pulsanti = [];
@@ -204,18 +208,18 @@ export function disegnaHud(ctx, W, H, stato, touch) {
     // su PC: arma corpo a corpo, granate e mine con i tasti
     if (g.mischia) {
       disegnaArmaMischia(ctx, g.mischia, W - 141, top + 90, -0.5);
-      testo(ctx, '[tasto destro]', W - 120, top + 86, {
+      testo(ctx, K.mischia, W - 120, top + 86, {
         font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: '#ffd9a8',
       });
     }
     disegnaFormaGranata(ctx, W - 136, top + 108, 0);
-    testo(ctx, `${g.granate} [Spazio]`, W - 126, top + 108, { font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: g.granate ? '#d8f0b0' : '#9a8f80' });
+    testo(ctx, `${g.granate} ${K.granata}`, W - 126, top + 108, { font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: g.granate ? '#d8f0b0' : '#9a8f80' });
     disegnaIconaMina(ctx, W - 136, top + 130, 0.7);
-    testo(ctx, `${g.mine} [Q]`, W - 126, top + 130, { font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: g.mine ? '#d8f0b0' : '#9a8f80' });
+    testo(ctx, `${g.mine} ${K.mina}`, W - 126, top + 130, { font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: g.mine ? '#d8f0b0' : '#9a8f80' });
     if (stato.modalita === 'tane') {
       const piazzate = stato.mondo.cariche.filter((c) => c.autore === g).length;
       disegnaIconaC4(ctx, W - 136, top + 154, 0.6);
-      testo(ctx, `${g.c4} [F]${piazzate ? ` · ${piazzate} piazzate [G]` : ''}`, W - 126, top + 154, {
+      testo(ctx, `${g.c4} ${K.c4}${piazzate ? ` · ${piazzate} piazzate ${K.detona}` : ''}`, W - 126, top + 154, {
         font: 'bold 12px system-ui, sans-serif', bordo: 3, colore: g.c4 || piazzate ? '#ffcf40' : '#9a8f80',
       });
     }
@@ -309,7 +313,7 @@ export function disegnaHud(ctx, W, H, stato, touch) {
     const nome = stato.armaVicina
       ? tr('Prendi {arma}', { arma: tr(CONFIG.armi[stato.armaVicina.arma].nome).toUpperCase() })
       : tr('Apri il frigo 🛒');
-    const etichetta = touch ? nome : `${nome}  [E]`;
+    const etichetta = touch ? nome : `${nome}  ${K.prendi}`;
     ctx.font = 'bold 16px system-ui, sans-serif';
     const w = ctx.measureText(etichetta).width + 36;
     const h = 46;

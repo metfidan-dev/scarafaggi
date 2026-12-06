@@ -837,7 +837,9 @@ function hud(ctx, W, H, stato, input, joystick, z) {
       scritta(ctx, b.id === 'salta' ? 'SALTA' : 'SPARA', b.x, b.y, { allinea: 'center', font: 'bold 15px system-ui, sans-serif' });
     }
   } else if (!stato.aiuti.mosso || !stato.aiuti.sparato) {
-    scritta(ctx, 'A/D o frecce: corri · Spazio/W: salta (tieni premuto per saltare più in alto) · J o clic: spara',
+    scritta(ctx, input.ultimoTipo === 'pad'
+      ? 'levetta sinistra: corri · A: salta (tieni premuto per saltare più in alto) · X o RT: spara'
+      : 'A/D o frecce: corri · Spazio/W: salta (tieni premuto per saltare più in alto) · J o clic: spara',
       W / 2, H - 40, { allinea: 'center', font: 'bold 15px system-ui, sans-serif' });
   }
 }

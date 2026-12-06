@@ -57,7 +57,7 @@ export function creaInput(canvas, { alPrimoTocco } = {}) {
       input.mouse.y = p.y;
       input.mouse.presente = true;
       input.mouse.destro = (e.buttons & 2) !== 0;   // (premuto o lasciato mentre l'altro è giù)
-      if (input.ultimoTipo === 'touch') input.ultimoTipo = 'mouse';
+      if (input.ultimoTipo === 'touch' || input.ultimoTipo === 'pad') input.ultimoTipo = 'mouse';
     }
     const t = input.puntatori.get(e.pointerId);
     if (!t) return;
@@ -104,6 +104,57 @@ export function creaInput(canvas, { alPrimoTocco } = {}) {
     input.mouse.premuto = false;
     input.mouse.destro = false;
   });
+
+  // Joypad (Gamepad API, mappatura "standard": Xbox, PlayStation, la maggior parte dei controller).
+  // Edge sulla Xbox di solito usa il controller come puntatore del mouse: questo gli chiede di passarlo al gioco.
+  try { if ('gamepadInputEmulation' in navigator) navigator.gamepadInputEmulation = 'gamepad'; } catch { /* non si può: pazienza */ }
+  // nomi dei tasti nell'ordine della mappatura standard
+  const NOMI_PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'Su', 'Giu', 'Sinistra', 'Destra'];
+  input.pad = { presente: false, sx: { x: 0, y: 0 }, dx: { x: 0, y: 0 }, lt: 0, rt: 0, tenuti: new Set() };
+  input.appenaPad = new Set();     // tasti del joypad premuti da consumare una volta (li svuota main.js)
+  // levetta con zona morta: sotto il 20% vale zero, poi riparte da zero fino a 1
+  const levetta = (x, y) => {
+    const m = Math.hypot(x, y);
+    if (m < 0.2) return { x: 0, y: 0 };
+    const k = Math.min(1, (m - 0.2) / 0.75) / m;
+    return { x: x * k, y: y * k };
+  };
+  input.leggiPad = () => {
+    const P = input.pad;
+    const pad = [...(navigator.getGamepads?.() || [])].find((g) => g && g.connected && g.buttons.length >= 12);
+    if (!pad) {
+      if (P.presente) Object.assign(P, { presente: false, sx: { x: 0, y: 0 }, dx: { x: 0, y: 0 }, lt: 0, rt: 0, tenuti: new Set() });
+      return;
+    }
+    P.presente = true;
+    const valore = (i) => pad.buttons[i]?.value ?? (pad.buttons[i]?.pressed ? 1 : 0);
+    const tenuti = new Set();
+    NOMI_PAD.forEach((n, i) => {
+      const giu = i === 6 || i === 7 ? valore(i) > 0.4 : !!pad.buttons[i]?.pressed;
+      if (giu) tenuti.add(n);
+    });
+    for (const n of tenuti) if (!P.tenuti.has(n)) input.appenaPad.add(n);
+    P.tenuti = tenuti;
+    P.sx = levetta(pad.axes[0] || 0, pad.axes[1] || 0);
+    P.dx = levetta(pad.axes[2] || 0, pad.axes[3] || 0);
+    P.lt = valore(6);
+    P.rt = valore(7);
+    // si usa il joypad: suggerimenti e comandi passano a lui (il mouse fermo non conta più)
+    if (tenuti.size || Math.hypot(P.sx.x, P.sx.y) > 0.4 || Math.hypot(P.dx.x, P.dx.y) > 0.4) {
+      if (input.ultimoTipo !== 'pad') { input.ultimoTipo = 'pad'; input.mouse.presente = false; input.mouse.premuto = false; }
+    }
+  };
+  // movimento dal joypad: levetta sinistra, o la croce
+  input.direzionePad = () => {
+    const P = input.pad;
+    if (!P.presente) return { x: 0, y: 0 };
+    if (P.sx.x || P.sx.y) return P.sx;
+    const t = P.tenuti;
+    const x = (t.has('Destra') ? 1 : 0) - (t.has('Sinistra') ? 1 : 0);
+    const y = (t.has('Giu') ? 1 : 0) - (t.has('Su') ? 1 : 0);
+    const m = Math.hypot(x, y);
+    return m > 0 ? { x: x / m, y: y / m } : { x: 0, y: 0 };
+  };
 
   // Direzione da WASD/frecce, lunghezza massima 1 (in diagonale non si va più veloci)
   input.direzioneTastiera = () => {

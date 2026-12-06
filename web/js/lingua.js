@@ -214,6 +214,15 @@ const EN = {
   'rivali: {n}': 'rivals: {n}',
   '{n} [Spazio]': '{n} [Space]',
   '{n} [F] · {p} piazzate [G]': '{n} [F] · {p} planted [G]',
+  // joypad
+  '{n} [Y] · {p} piazzate [B]': '{n} [Y] · {p} planted [B]',
+  'levetta sinistra per muoverti': 'left stick to move',
+  'levetta destra mira · RT spara · RB corpo a corpo · LT granata · LB mina · X raccogli':
+    'right stick aims · RT shoots · RB melee · LT grenade · LB mine · X grab',
+  'levetta sinistra: corri · A: salta (tieni premuto per saltare più in alto) · X o RT: spara':
+    'left stick: run · A: jump (hold to jump higher) · X or RT: shoot',
+  'levetta destra mira · tieni RT per caricare · lascia per sparare': 'right stick aims · hold RT to charge · release to fire',
+  'levetta sinistra cammina · A salta · LB/RB cambia arma': 'left stick walks · A jumps · LB/RB change weapon',
   'Prendi {arma}': 'Grab {arma}',
   'Apri il frigo 🛒': 'Open the fridge 🛒',
   '{n} rivali in arrivo': '{n} rivals incoming',

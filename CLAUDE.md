@@ -193,7 +193,13 @@ Modalità originarie del progetto:
   (display fullscreen, start_url `/?ref=app` → su GoatCounter si vede chi gioca dall'icona), meta apple-* in
   index.html, icone in `web/icone/` (create da `web/dev/icona.html` con `node video/crea_icone.mjs`).
   Nel menu, solo su iPhone/iPad da Safari, un avviso spiega come fare (si chiude con ×, `scarafaggi.avvisoHome`).
-- `web/js/input.js` — tocchi/puntatori e tastiera (`tasti` tenuti, `appenaPremuti` una tantum).
+- `web/js/input.js` — tocchi/puntatori e tastiera (`tasti` tenuti, `appenaPremuti` una tantum) e joypad
+  (Gamepad API standard, pensato per Edge sulla Xbox: `leggiPad()` a ogni passo, `pad` con levette/grilletti/tenuti,
+  `appenaPad`, `ultimoTipo = 'pad'`). Comandi: levetta sx muove; ondate/tane levetta dx mira, RT spara, RB corpo a
+  corpo, LT granata, LB mina, X prendi/frigo, Y C4, B detona; Percorso A salta, X/RT spara; turni A salta, LB/RB
+  arma, levetta dx mira, RT tenuto carica e lasciato spara; Menu = pausa (B riprende).
+- `web/js/joypadMenu.js` — menu col joypad: croce/levetta spostano la selezione tra i pulsanti (`.pad-scelto`),
+  A preme, B "◀ Indietro"; a ogni nuova schermata si parte dal pulsante principale.
 - `web/js/joystick.js` — joystick virtuale flottante.
 - `web/js/mappe.js` — DATI degli ambienti (`MAPPE`): Appartamento, Pizzeria (2080×1480),
   Cantina (2200×1600, buia: `ambiente.raggio` 470, `buio` 0.88). Per ognuno: stanze con pavimento e tinta,

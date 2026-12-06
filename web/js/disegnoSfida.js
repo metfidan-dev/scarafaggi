@@ -519,8 +519,10 @@ function hud(ctx, W, H, stato, input) {
   }
   // suggerimenti (finché non hai mosso/sparato la prima volta)
   if (mio && tr0.fase === 'gioco' && (!stato.aiuti.mosso || !stato.aiuti.sparato)) {
-    const riga = touch
-      ? (!stato.aiuti.sparato ? 'trascina col dito a destra per mirare: più lungo = più forte · lascia per sparare' : 'sinistra: cammina · SALTA per saltare')
+    const riga = input.ultimoTipo === 'pad'
+      ? (!stato.aiuti.sparato ? 'levetta destra mira · tieni RT per caricare · lascia per sparare' : 'levetta sinistra cammina · A salta · LB/RB cambia arma')
+      : touch
+      ?(!stato.aiuti.sparato ? 'trascina col dito a destra per mirare: più lungo = più forte · lascia per sparare' : 'sinistra: cammina · SALTA per saltare')
       : (!stato.aiuti.sparato ? 'mouse per mirare · tieni premuto il tasto sinistro per caricare · lascia per sparare' : 'A/D cammina · Invio salta · 1-7 o Q/E cambia arma');
     pannello(ctx, W / 2 - Math.min(W - 20, 560) / 2, 82, Math.min(W - 20, 560), 30, 12);
     scritta(ctx, riga, W / 2, 97, { font: 'bold 12px system-ui, sans-serif', bordo: 3 });

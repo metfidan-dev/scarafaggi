@@ -210,7 +210,12 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
       touch && !aiuti.mosso ? { x: W * 0.2, y: H - 150 } : null, 'muoviti');
     disegnaJoystick(ctx, joyMira,
       touch && !aiuti.sparato ? { x: W * 0.8, y: H - 150 } : null, 'mira e spara');
-    if (!touch) {
+    if (input.ultimoTipo === 'pad') {
+      const righe = [];
+      if (!aiuti.mosso) righe.push('levetta sinistra per muoverti');
+      if (!aiuti.sparato) righe.push('levetta destra mira · RT spara · RB corpo a corpo · LT granata · LB mina · X raccogli');
+      righe.forEach((r, i) => suggerimento(ctx, W, H - (righe.length - 1 - i) * 44, r));
+    } else if (!touch) {
       const righe = [];
       if (!aiuti.mosso) righe.push('WASD o frecce per muoverti');
       if (!aiuti.sparato) righe.push('mouse per mirare · tasto sinistro spara · tasto destro corpo a corpo · Spazio granata · Q mina');
@@ -218,7 +223,7 @@ export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, sol
     }
   }
   dentroZonaSicura(schermo, stato, (w, h) => {                 // lontano da notch e barra
-    disegnaHud(ctx, w, h, stato, touch);
+    disegnaHud(ctx, w, h, stato, touch, input.ultimoTipo === 'pad');
     if (!stato.finita) disegnaPresentazione(ctx, w, stato);
   });
 

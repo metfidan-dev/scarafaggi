@@ -114,6 +114,9 @@ html, body {
 .bottone.chip { background: #6b4a2c; color: #fff6dc; border-color: #2b1a0c; box-shadow: 0 3px 0 #2b1a0c; }
 .bottone.chip.scelto { background: linear-gradient(#ffe07a, #f2b933); color: #3a2408; }
 .bottone.prezzo { font-size: 15px; padding: 8px 14px; white-space: nowrap; }
+/* joypad: il pulsante selezionato (si preme con A) */
+.pad-scelto { outline: 4px solid #7fe0ff; outline-offset: 3px; }
+.bottone.pad-scelto { transform: scale(1.06); }
 
 .lista { display: grid; gap: 8px; text-align: left; }
 .voce {
