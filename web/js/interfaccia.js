@@ -22,6 +22,8 @@ const MODALITA = {
   tane: { nome: 'Chiudi le tane', spiega: 'chiudi tutte le tane col C4 prima che gli scavatori ne aprano altre; negozio al frigo' },
   // soloDaSoli: non compare nella lobby del co-op
   percorso: { nome: 'Percorso', spiega: 'di lato, a piattaforme: corri, salta in testa ai rivali e spara dritto fino alla zuccheriera', soloDaSoli: true },
+  // senzaAmbiente: ha la sua mappa (la torta), non si sceglie l'ambiente né l'arma di partenza
+  turni: { nome: 'Sfida a turni', spiega: 'squadre di scarafaggi a turni su una torta che si sbriciola: mira, potenza e vento. Online con gli amici o a turno sullo stesso telefono', senzaAmbiente: true },
 };
 
 // ---------- icone ----------
@@ -252,11 +254,12 @@ export function creaInterfaccia(radice, azioni) {
         ridisegna();
       }, `chip ${profilo.modalita === id ? 'scelto' : ''}`));
     }
-    s.append(sceltaModo, el('p', 'sottotitolo', MODALITA[profilo.modalita].spiega));
+    s.append(sceltaModo, el('p', 'sottotitolo', (MODALITA[profilo.modalita] || MODALITA.ondate).spiega));
     const percorso = profilo.modalita === 'percorso';
+    const turni = profilo.modalita === 'turni';
 
-    // scelta dell'ambiente (il Percorso ha i suoi livelli)
-    if (!percorso) {
+    // scelta dell'ambiente (il Percorso ha i suoi livelli, la Sfida a turni la sua torta)
+    if (!percorso && !turni) {
       s.append(sceltaAmbiente(profilo.mappa, (id) => {
         profilo.mappa = id;
         salvaProfilo(profilo);
@@ -286,7 +289,9 @@ export function creaInterfaccia(radice, azioni) {
     }
 
     const info = el('div', 'info');
-    if (percorso) {
+    if (turni) {
+      info.append(el('div', '', '▶ GIOCA: due squadre sullo stesso telefono, a turno · 👥 con gli amici: ognuno la sua squadra, online'));
+    } else if (percorso) {
       const r = profilo.recordPercorso;
       const tempo = r.tempoMigliore ? ` · più veloce ${Math.floor(r.tempoMigliore / 60)}:${String(Math.floor(r.tempoMigliore % 60)).padStart(2, '0')}` : '';
       info.append(el('div', '', `🏆 Record: ${r.punteggio} punti · arrivi ${r.vittorie}${tempo}`));
@@ -302,7 +307,7 @@ export function creaInterfaccia(radice, azioni) {
     s.append(info);
 
     // scelta dell'arma iniziale (tra quelle sbloccate; nel Percorso si spara sempre con la fionda)
-    if (!percorso) {
+    if (!percorso && !turni) {
       const scelta = el('div', 'scelta');
       scelta.append(el('span', 'etichetta', 'Parti con:'));
       for (const tipo of profilo.armiSbloccate) {
@@ -339,7 +344,9 @@ export function creaInterfaccia(radice, azioni) {
     s.append(sceltaLingua);
     s.append(azioniMenu, el('p', 'comandi', percorso
       ? 'PC: A/D o frecce corri · Spazio/W salta (tieni premuto per saltare più in alto) · J o clic spara · P pausa · M audio'
-      : 'PC: WASD muovi · mouse mira e spara · Spazio granata · Q mina · F piazza C4 · G detona · E prendi/frigo · P pausa · M audio'));
+      : turni
+        ? 'PC: A/D cammina · Invio salta · mouse mira, tieni premuto il sinistro e lascia per sparare (o W/S e Spazio) · 1-7 o Q/E arma · P pausa'
+        : 'PC: WASD muovi · mouse mira e spara · Spazio granata · Q mina · F piazza C4 · G detona · E prendi/frigo · P pausa · M audio'));
     return s;
   }
 
@@ -501,13 +508,17 @@ export function creaInterfaccia(radice, azioni) {
         if (m.soloDaSoli) continue;
         sceltaModo.append(bottone(m.nome, () => azioni.modalitaCoop(id), `chip ${dati.modalita === id ? 'scelto' : ''}`));
       }
-      s.append(sceltaModo, sceltaAmbiente(dati.mappa || 'appartamento', (id) => azioni.mappaCoop(id)));
+      s.append(sceltaModo);
+      if (!MODALITA[dati.modalita]?.senzaAmbiente) s.append(sceltaAmbiente(dati.mappa || 'appartamento', (id) => azioni.mappaCoop(id)));
+      else s.append(el('p', 'sottotitolo', MODALITA[dati.modalita].spiega));
       const a = el('div', 'azioni colonna');
       a.append(bottone('▶ INIZIA', azioni.iniziaCoop, 'grande'), bottone('🚪 Chiudi la partita', azioni.esciCoop));
       s.append(a);
     } else {
       const ambiente = ELENCO_MAPPE.find((m) => m.id === dati.mappa)?.nome || '';
-      s.append(el('p', 'sottotitolo', `Modalità: ${MODALITA[dati.modalita]?.nome || ''} · Ambiente: ${ambiente} · aspetta che chi ha creato la partita la faccia iniziare…`));
+      s.append(el('p', 'sottotitolo', MODALITA[dati.modalita]?.senzaAmbiente
+        ? `Modalità: ${MODALITA[dati.modalita].nome} · aspetta che chi ha creato la partita la faccia iniziare…`
+        : `Modalità: ${MODALITA[dati.modalita]?.nome || ''} · Ambiente: ${ambiente} · aspetta che chi ha creato la partita la faccia iniziare…`));
       const a = el('div', 'azioni');
       a.append(bottone('🚪 Esci', azioni.esciCoop));
       s.append(a);
@@ -518,6 +529,26 @@ export function creaInterfaccia(radice, azioni) {
   // ---- fine partita ----
   function fine(dati) {
     const s = el('div', 'schermata stretta');
+    if (dati.modalita === 'turni') {
+      // Sfida a turni: chi ha vinto
+      const titolo = !dati.vincitore ? el('h1', '', 'PAREGGIO!')
+        : dati.stessoTelefono || dati.vittoria ? el('h1', '', '') : el('h1', 'rosso', '');
+      if (dati.vincitore) {
+        titolo.textContent = dati.stessoTelefono
+          ? tr('{nome} HA VINTO!', { nome: dati.vincitore })
+          : dati.vittoria ? tr('HAI VINTO!') : tr('{nome} HA VINTO!', { nome: dati.vincitore });
+      }
+      s.append(titolo);
+      if (dati.vittoria && !dati.stessoTelefono) s.append(el('p', 'record', 'LÜLÜLÜLÜ!'));
+      const a = el('div', 'azioni');
+      if (dati.coop && dati.host) a.append(bottone('↻ Rivincita', azioni.ricomincia, 'grande'), bottone('🚪 Chiudi la partita', azioni.esciCoop));
+      else if (dati.coop) {
+        s.append(el('p', 'sottotitolo', 'Aspetta che chi ha creato la partita la faccia ripartire…'));
+        a.append(bottone('🚪 Esci', azioni.esciCoop));
+      } else a.append(bottone('↻ Rivincita', azioni.ricomincia, 'grande'), bottone('☰ Menu', azioni.menu));
+      s.append(a);
+      return s;
+    }
     const titoloVittoria = dati.modalita === 'percorso' ? 'ZUCCHERIERA RAGGIUNTA!' : 'TUTTE LE TANE CHIUSE!';
     s.append(dati.vittoria
       ? el('h1', '', titoloVittoria)

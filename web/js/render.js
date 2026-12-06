@@ -23,11 +23,13 @@ import { dentroZonaSicura } from './schermo.js';
 import { calcolaVisione, inVista, disegnaBuio } from './visione.js';
 import { disegnaMina } from './mine.js';
 import { disegnaPercorso } from './disegnoPercorso.js';
+import { disegnaSfida } from './disegnoSfida.js';
 import { tr } from './lingua.js';
 
 // soloScena = true: niente joystick né HUD (sotto i menu)
 export function disegnaScena(schermo, stato, input, joystick, joyMira, stat, soloScena = false) {
   if (stato.modalita === 'percorso') return disegnaPercorso(schermo, stato, input, joystick, stat, soloScena);
+  if (stato.modalita === 'turni') return disegnaSfida(schermo, stato, input, joystick, stat, soloScena);
   const { ctx, larghezza: W, altezza: H } = schermo;
   const cam = stato.camera;
   const z = cam.zoom;

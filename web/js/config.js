@@ -82,6 +82,45 @@ export const CONFIG = {
     punti: { briciola: 10, rivale: 50, schiacciato: 80, traguardo: 1000, tempoBonus: 15, vitaRimasta: 300 },
   },
 
+  // Modalità "Sfida a turni" (sfida.js, terreno.js, disegnoSfida.js, sincroSfida.js): squadre di scarafaggi
+  // a turni su una mappa vista di lato che si sbriciola con le esplosioni. Online con un amico (una squadra
+  // per giocatore) o a turno sullo stesso telefono. Unità: pixel di mondo, secondi.
+  turni: {
+    perSquadra: 3,             // scarafaggi per squadra
+    colori: ['#ff6b5a', '#5aa9ff', '#8fe36a', '#ffd84a', '#d18cff'],   // maglie e nomi delle squadre
+    vita: 100,
+    tempoTurno: 30,            // secondi per muoversi, mirare e sparare
+    ritirata: 3,               // dopo il colpo: secondi per scappare (senza sparare)
+    attesaMax: 10,             // poi si aspetta che tutto si fermi (al massimo questi secondi)
+    inizioTurno: 1.3,          // banner "Tocca a ..." prima di poter giocare
+    larghezza: 2600, altezza: 1500,
+    acqua: 1390,               // sotto c'è l'acqua del lavello: chi ci cade è fuori
+    latoCortoVisibile: 700,    // zoom
+    gravita: 900,              // per gli scarafaggi che cadono o volano
+    camminata: 75,             // pixel al secondo
+    passo: 8,                  // dislivello che si supera camminando
+    salto: { vy: 330, vx: 150 },
+    cadutaSicura: 470,         // atterrando più veloci di così ci si fa male...
+    dannoCaduta: 0.07,         // ...tanto per ogni pixel/secondo in più
+    raggio: 15,                // ingombro (per i colpi)...
+    centro: 21,                // ...attorno a questo punto sopra i piedi
+    altezzaCorpo: 42,
+    scala: 0.56,               // grandezza del disegno degli scarafaggi
+    ventoMax: 1,
+    caricaPiena: 1.3,          // secondi per arrivare alla potenza massima tenendo premuto
+    // Le armi: velocita = a potenza piena; vento = quanto le sposta il vento al massimo (px/s²);
+    // scorta = colpi per squadra in tutta la partita (Infinity = sempre); finisce = il colpo chiude il turno
+    armi: {
+      lanciarazzi: { nome: 'Lanciarazzi', velocita: 980, gravita: 520, vento: 260, raggio: 58, danno: 46, spinta: 520 },
+      granata: { nome: 'Granata', velocita: 760, gravita: 760, vento: 60, rimbalzo: 0.45, miccia: 3, raggio: 52, danno: 42, spinta: 470 },
+      fucile: { nome: 'Fucile a pompa', colpi: 2, gittata: 900, raggio: 16, danno: 22, spinta: 300 },
+      mitra: { nome: 'Mitra', proiettili: 12, intervallo: 0.07, dispersione: 0.07, gittata: 800, raggio: 7, danno: 5, spinta: 110, scorta: 3 },
+      mazza: { nome: 'Mazza chiodata', portata: 38, danno: 22, spinta: 640 },
+      mina: { nome: 'Mina', scorta: 2, attivazione: 2, innesco: 28, ritardo: 1, raggio: 48, danno: 38, spinta: 460 },
+      ciabatta: { nome: 'Ciabatta dal cielo', scorta: 1, gittata: 1000, velocita: 1100, raggio: 82, danno: 55, spinta: 620 },
+    },
+  },
+
   // Curva d'ingresso: le prime ondate (o i primi livelli delle tane) sono più facili, poi la difficoltà
   // sale fino a quella piena all'ondata/livello 1 + rampa. Valori = come sono all'INIZIO
   // (moltiplicatori su danno, imprecisione e pausa tra le raffiche dei rivali; quantità di rivali).

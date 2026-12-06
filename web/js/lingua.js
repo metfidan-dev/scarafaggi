@@ -323,6 +323,38 @@ const EN = {
   'Moneta rubata!': 'Coin stolen!',
   'COMBO x{n}!': 'COMBO x{n}!',
   'COMBO x{n}': 'COMBO x{n}',
+  // Sfida a turni (sfida.js, disegnoSfida.js)
+  'Sfida a turni': 'Turn battle',
+  'squadre di scarafaggi a turni su una torta che si sbriciola: mira, potenza e vento. Online con gli amici o a turno sullo stesso telefono':
+    'cockroach squads taking turns on a crumbling cake: aim, power and wind. Online with friends or taking turns on the same phone',
+  '▶ GIOCA: due squadre sullo stesso telefono, a turno · 👥 con gli amici: ognuno la sua squadra, online':
+    '▶ PLAY: two teams on the same phone, taking turns · 👥 with friends: everyone gets a team, online',
+  'PC: A/D cammina · Invio salta · mouse mira, tieni premuto il sinistro e lascia per sparare (o W/S e Spazio) · 1-7 o Q/E arma · P pausa':
+    'PC: A/D walk · Enter jump · mouse aims, hold the left button and release to fire (or W/S and Space) · 1-7 or Q/E weapon · P pause',
+  'Modalità: {m} · aspetta che chi ha creato la partita la faccia iniziare…': 'Mode: {m} · waiting for the host to start the game…',
+  'Squadra Rossa': 'Red Team',
+  'Squadra Blu': 'Blue Team',
+  'Tocca a te!': 'Your turn!',
+  'Tocca a {nome}': "{nome}'s turn",
+  '{nome} va in campo': '{nome} steps up',
+  '{nome} HA VINTO!': '{nome} WINS!',
+  'HAI VINTO!': 'YOU WIN!',
+  'PAREGGIO!': 'DRAW!',
+  '↻ Rivincita': '↻ Rematch',
+  'Granata': 'Grenade',
+  'Fucile a pompa': 'Shotgun',
+  'Mina': 'Mine',
+  'Ciabatta dal cielo': 'Slipper strike',
+  'CIABATTA IN ARRIVO!': 'INCOMING SLIPPER!',
+  '{nome} è fuori!': '{nome} is out!',
+  '{nome} è affondato!': '{nome} sank!',
+  '{nome} si è ritirato!': '{nome} gave up!',
+  'trascina col dito a destra per mirare: più lungo = più forte · lascia per sparare':
+    'drag your finger on the right to aim: longer = stronger · let go to fire',
+  'sinistra: cammina · SALTA per saltare': 'left side: walk · JUMP to jump',
+  'mouse per mirare · tieni premuto il tasto sinistro per caricare · lascia per sparare':
+    'mouse to aim · hold the left button to charge · release to fire',
+  'A/D cammina · Invio salta · 1-7 o Q/E cambia arma': 'A/D walk · Enter jump · 1-7 or Q/E change weapon',
   // il boss (boss.js)
   'Sergente Sorcio': 'Sergeant Squeaks',
   'ARRIVA IL SERGENTE SORCIO!': 'SERGEANT SQUEAKS IS COMING!',

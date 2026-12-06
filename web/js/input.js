@@ -8,6 +8,7 @@ const TASTI_GIOCO = new Set([
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyE', 'KeyM', 'KeyQ', 'KeyP', 'Escape', 'Enter', 'KeyF', 'KeyG',
   'KeyJ', 'KeyK', 'KeyX',                     // Percorso: sparare
   'KeyR',                                     // arma corpo a corpo (come il tasto destro)
+  'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7',   // Sfida a turni: scelta dell'arma
 ]);
 
 export function creaInput(canvas, { alPrimoTocco } = {}) {

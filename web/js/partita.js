@@ -43,6 +43,7 @@ import { creaNpc, aggiornaNpc } from './npc.js';
 import { nuovoPercorso, aggiornaPercorso } from './percorso.js';
 import { costumePer } from './aspetto.js';
 import { aggiornaMischia } from './mischia.js';
+import { nuovaSfida, aggiornaSfida } from './sfida.js';
 
 const FERMO = { x: 0, y: 0 };
 const COMANDO_VUOTO = { dir: FERMO, mira: null, fuoco: false };
@@ -84,6 +85,17 @@ export function nuovaPartita(aiuti = { mosso: true, sparato: true }, profilo = n
   if (modalita === 'percorso') {
     const sbloccati = profilo?.percorsoSbloccati ?? 1;
     return nuovoPercorso(aiuti, profilo, Math.min(profilo?.livelloPercorso ?? 0, sbloccati - 1));
+  }
+  // la Sfida a turni (vista di lato, terreno che si sbriciola) anche: sfida.js. Una squadra per giocatore;
+  // da soli: due squadre sullo stesso telefono, a turno
+  if (modalita === 'turni') {
+    const squadre = giocatori
+      ? giocatori.map((g) => ({ id: g.id, nome: g.nome, aspetto: g.aspetto || g.profilo?.aspetto }))
+      : [{ id: 0, nome: 'Squadra Rossa', aspetto: { colore: 'rosso', tipo: profilo?.aspetto?.tipo || 'classico' } },
+        { id: 1, nome: 'Squadra Blu', aspetto: { colore: 'blu', tipo: 'tamarro' } }];
+    const st = nuovaSfida({ squadre, coop: !!giocatori, aiuti });
+    if (giocatori) st.mioId = 0;                         // l'host
+    return st;
   }
   const mappa = creaMappa(mappaId);
   const infos = giocatori || [{ id: 0, nome: 'Tu', profilo }];
@@ -262,6 +274,7 @@ function aggiornaGiocatore(stato, g, cmd, dt) {
 
 export function aggiornaPartita(stato, comandi, dt) {
   if (stato.modalita === 'percorso') return aggiornaPercorso(stato, comandi, dt);
+  if (stato.modalita === 'turni') return aggiornaSfida(stato, comandi, dt);
   stato.tempo += dt;
   const mondo = stato.mondo;
   const io = mondo.giocatore;

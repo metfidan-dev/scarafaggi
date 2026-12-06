@@ -76,6 +76,25 @@ Nel menu si sceglie tra due modalità top-down (stesso motore, `stato.modalita`)
   `profilo.percorsoSbloccati`, scelta `profilo.livelloPercorso`, pulsante "Livello successivo" a fine livello.
   Verificato col bot che tutti e 5 si possono finire.
 
+- **Sfida a turni** (`'turni'`, passo 1 FATTO 2026-12-06, richiesta utente: "stile worms a turni uno contro l'altro
+  in una mappa a più livelli che cambia con le esplosioni", ONLINE con un amico da subito, "servono più armi").
+  Genere artiglieria a turni ma tutto originale. File: `terreno.js` (mappa "La torta": torta a strati su un piatto,
+  cupcake, pila di biscotti, wafer sospesi, candeline, ciliegina, sotto l'acqua del lavello; tela grande quanto il
+  mondo + maschera del solido a celle di 2 px ricavata dall'alfa; `scava` per i crateri; tutto da un SEME),
+  `sfida.js` (logica pura: squadre, turni inizio→gioco→ritirata→attesa, vento, fisica degli scarafaggi a pixel:
+  passi su gradini, cadute con danno, spinte delle esplosioni, acqua = fuori; 7 armi: lanciarazzi, granata a
+  rimbalzo, fucile a pompa 2 colpi, mitra a raffica, mazza chiodata che spedisce in volo, mina, ciabatta dal cielo;
+  scorte per squadra in `CONFIG.turni.armi`; EVENTI numerati per l'online), `disegnoSfida.js` (cucina sullo
+  sfondo, freccia di mira lunga quanto la potenza, nomi e vita, HUD con turno/tempo/vento/squadre/barra armi/SALTA),
+  `sincroSfida.js` (host → istantanee ~12/s + eventi una volta sola; l'ospite ricrea la torta dal seme e rigioca
+  gli eventi; comandi dell'ospite solo nel suo turno). partita.js/render.js passano la mano quando `modalita === 'turni'`.
+  Da soli: due squadre sullo stesso telefono, a turno. Con gli amici (lobby co-op): una squadra per giocatore,
+  non si entra a partita iniziata, chi esce si ritira (`ritiraSquadra`). Comandi: PC A/D, Invio salta, mouse mira
+  + sinistro tenuto/lasciato (o W/S + Spazio), 1-7 o Q/E arma; telefono joystick a sinistra, trascina il dito a
+  destra (verso dove sparare, più lungo = più forte), pulsanti armi e SALTA. Parametri in `CONFIG.turni`.
+  Prove: `dev/sfida.html?t=300&seme=42&armi=granata,mazza&ferma=fine|esplosione|mira` (due bot, con
+  `puntoDiCaduta` per mirare). Prossimi passi: casse dal cielo, morte improvvisa, più mappe, avversario computer.
+
 Modalità originarie del progetto:
 1. **Top-down tutti contro tutti** (tempo reale, twin-stick): è il PRIMO prototipo, segue il piano qui sotto.
 2. **A turni stile artiglieria** (genere "Worms-like", ma meccaniche e grafica nostre): terreno 2D di profilo

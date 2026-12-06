@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Sfida a turni (sviluppo)</title>
+<link rel="stylesheet" href="../css/stile.css">
+</head>
+<body>
+<canvas id="gioco"></canvas>
+<pre id="log" style="position:fixed;left:0;bottom:0;margin:0;background:rgba(0,0,0,.75);color:#9f9;font:11px monospace;max-height:45%;overflow:hidden;z-index:9"></pre>
+<script type="module">
+// STRUMENTO DI SVILUPPO: una Sfida a turni giocata da due bot (sulla logica vera di sfida.js), accelerata.
+// Stampa turni ed eventi e disegna il fotogramma finale.
+// ?t=SECONDI&armi=lanciarazzi,granata,...&seme=N&ferma=fine|esplosione|mira&lingua=it|en
+import { CONFIG } from '../js/config.js';
+import { creaSchermo } from '../js/schermo.js';
+import { creaInput } from '../js/input.js';
+import { creaJoystick } from '../js/joystick.js';
+import { aggiornaCamera } from '../js/camera.js';
+import { nuovaSfida, aggiornaSfida, puntoDiCaduta, ARMI_TURNI } from '../js/sfida.js';
+import { impostaLingua } from '../js/lingua.js';
+
+const q = new URLSearchParams(location.search);
+const log = [];
+const scrivi = (t) => log.push(t);
+window.addEventListener('error', (e) => scrivi('ERRORE: ' + e.message));
+const schermo = creaSchermo(document.getElementById('gioco'));
+const input = creaInput(schermo.canvas);
+const joy = creaJoystick({ zona: () => false });
+if (q.get('lingua')) impostaLingua(q.get('lingua'));
+let stato;
+try {
+  const durata = +(q.get('t') || 120);
+  const armi = (q.get('armi') || ARMI_TURNI.join(',')).split(',');
+  stato = nuovaSfida({ squadre: [{ id: 0, nome: 'Rossi', aspetto: { colore: 'rosso', tipo: 'tamarro' } }, { id: 1, nome: 'Blu', aspetto: { colore: 'blu', tipo: 'classico' } }], seme: q.get('seme') ? +q.get('seme') : undefined });
+  scrivi(`seme ${stato.seme} · scarafaggi: ${stato.personaggi.map((p) => `${p.nome}(${stato.squadre[p.squadra].nome}) ${Math.round(p.x)},${Math.round(p.y)}`).join(' | ')}`);
+  const dt = 1 / 60;
+  const bot = { turno: 0, pronto: 0, piano: null };
+  let ultimoEvento = 0;
+  for (let i = 0; i < durata * 60; i++) {
+    const tr = stato.turno;
+    let cmd = { dir: { x: 0, y: 0 }, salta: false, mira: null, carica: 0, spara: null, arma: null };
+    if (tr.n !== bot.turno) {
+      bot.turno = tr.n;
+      bot.arma = armi[(tr.n - 1) % armi.length];
+      bot.piano = null;
+      bot.attesa = 0.6 + Math.random();
+      scrivi(`${stato.tempo.toFixed(1)}s TURNO ${tr.n}: ${stato.squadre[tr.squadra].nome} con ${tr.attivo.nome} · vento ${tr.vento} · arma ${bot.arma}`);
+    }
+    if (tr.fase === 'gioco' && (!tr.sparato || (tr.arma === 'fucile' && bot.attesa < -0.8))) {
+      if (tr.sparato) bot.attesa = 0;                       // secondo colpo del fucile
+      cmd.arma = bot.arma;
+      bot.attesa -= dt;
+      const p = tr.attivo;
+      const nemici = stato.personaggi.filter((c) => !c.morto && c.squadra !== p.squadra);
+      const n = nemici.sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+      if (n && bot.attesa <= 0 && tr.arma === bot.arma) {
+        const dx = n.x - p.x, dy = n.y - p.y;
+        if (bot.arma === 'mazza' || bot.arma === 'mina') {
+          // va verso il nemico e colpisce quando è vicino (o piazza la mina dopo un po')
+          if (Math.abs(dx) > 34 && tr.tempo > 18) cmd.dir = { x: Math.sign(dx), y: 0 };
+          else cmd.spara = { x: Math.sign(dx), y: -0.3, pot: 1 };
+          if (bot.ferma === undefined) bot.ferma = 0;
+          if (Math.abs(p.vx) < 1 && cmd.dir.x) { bot.ferma += dt; if (bot.ferma > 0.5) { cmd.salta = true; bot.ferma = 0; } }
+        } else if (bot.arma === 'fucile' || bot.arma === 'mitra') {
+          cmd.spara = { x: dx, y: dy - 10, pot: 1 };
+        } else if (bot.arma === 'ciabatta') {
+          cmd.spara = { x: Math.sign(dx), y: -1, pot: Math.min(1, Math.abs(dx) / CONFIG.turni.armi.ciabatta.gittata) };
+        } else {
+          // cerca angolo e potenza che fanno cadere il colpo più vicino al nemico (con un po' di errore)
+          if (!bot.piano) {
+            let migliore = null;
+            for (let a = -1.45; a <= -0.05; a += 0.05) {
+              for (let pot = 0.3; pot <= 1; pot += 0.05) {
+                const m = { x: Math.sign(dx || 1) * Math.cos(a), y: Math.sin(a) };
+                const c = puntoDiCaduta(stato, p, m, pot, bot.arma);
+                if (!c) continue;
+                const d = Math.hypot(c.x - n.x, c.y - n.y + 17);
+                if (!migliore || d < migliore.d) migliore = { d, m, pot };
+              }
+            }
+            bot.piano = migliore || { m: { x: Math.sign(dx), y: -0.7 }, pot: 0.7 };
+          }
+          cmd.spara = { x: bot.piano.m.x, y: bot.piano.m.y + (Math.random() - 0.5) * 0.06, pot: bot.piano.pot };
+        }
+        if (cmd.spara) scrivi(`  ${stato.tempo.toFixed(1)}s spara ${bot.arma} verso ${n.nome} (distanza ${Math.round(Math.hypot(dx, dy))})`);
+      }
+    }
+    aggiornaSfida(stato, cmd, dt);
+    for (const e of stato.eventi) {
+      if (e.n <= ultimoEvento) continue;
+      ultimoEvento = e.n;
+      if (e.k === 'testo') scrivi(`    "${e.t.replace('{nome}', e.nm || '')}"`);
+      if (e.k === 'fine') scrivi(`${stato.tempo.toFixed(1)}s FINE: vince ${e.v === null ? 'nessuno' : stato.squadre[e.v].nome}`);
+    }
+    if (q.get('ferma') === 'esplosione' && stato.lampi.length && stato.lampi[0].vita < 0.22) break;
+    if (q.get('ferma') === 'mira' && stato.turno.fase === 'gioco' && stato.turno.n === +(q.get('turno') || 2)) break;
+    if (stato.finita && (stato.timerFine > 2 || q.get('ferma') === 'fine')) break;
+  }
+  scrivi(`fine simulazione a ${stato.tempo.toFixed(1)}s · ` + stato.squadre.map((s) => `${s.nome}: ${s.membri.map((c) => `${c.nome} ${c.morto ? '†' : c.vita}`).join(', ')}`).join(' | ')
+    + ` · crateri/eventi ${stato.nEvento} · versione terreno ${stato.terreno.versione}`);
+} catch (e) {
+  scrivi('ECCEZIONE: ' + e.message + '\n' + e.stack);
+}
+// fotogramma finale (se c'è già il disegno)
+try {
+  const { disegnaSfida } = await import('../js/disegnoSfida.js');
+  stato.camera.scossa = 0;
+  aggiornaCamera(stato.camera, stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
+  disegnaSfida(schermo, stato, input, joy, { fps: 60, ticks: 60 }, q.get('scena') === '1', null);
+  const img = new Image();
+  img.src = schermo.canvas.toDataURL();
+  img.style.cssText = `position:fixed;left:0;top:0;width:${schermo.larghezza}px;height:${schermo.altezza}px;z-index:5`;
+  document.body.appendChild(img);
+} catch (e) {
+  scrivi('(disegno: ' + e.message + ')');
+}
+document.getElementById('log').textContent = log.join('\n');
+document.title = 'pronta';
+</script>
+</body>
+</html>
