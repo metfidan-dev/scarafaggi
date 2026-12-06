@@ -32,6 +32,8 @@ import { creaScarafaggio, animaScarafaggio } from '../js/scarafaggio.js';
 import { disegnaScarafaggio } from '../js/disegnoScarafaggio.js';
 import { costumePer } from '../js/aspetto.js';
 import { tile, solido } from '../js/percorso.js';
+import { nuovaSfida, puntoDiCaduta } from '../js/sfida.js';
+import { superficie } from '../js/terreno.js';
 
 const q = new URLSearchParams(location.search);
 const LINGUA = q.get('lingua') === 'it' ? 'it' : 'en';
@@ -77,6 +79,14 @@ const DIDASCALIE = {
     m5b: '…then SLICE ⚔️',
     m5c: 'BOSS DEFEATED 🏆',
     modoBoss: 'MELEE WEAPONS + BOSS',
+    w1: 'POV: war\non a CAKE 🎂',
+    w1b: '…straight into\nthe SINK 💦',
+    w2a: 'airstrike? nah…',
+    w2b: 'SLIPPER STRIKE 🩴',
+    w3: 'or just BONK them\noff the cake 🏏',
+    w4a: 'turn by turn,\nONLINE with a friend 🎯',
+    w4b: 'last team standing\nWINS 🏆',
+    modoTurni: 'MODE: TURN BATTLE',
   },
   it: {
     a: 'POV: sei uno scarafaggio\ncon una granata',
@@ -102,6 +112,14 @@ const DIDASCALIE = {
     m5b: '…e poi TAGLIA ⚔️',
     m5c: 'BOSS SCONFITTO 🏆',
     modoBoss: 'ARMI CORPO A CORPO + BOSS',
+    w1: 'POV: la guerra\nsu una TORTA 🎂',
+    w1b: '…dritto nel\nLAVANDINO 💦',
+    w2a: 'bombardamento? no…',
+    w2b: 'CIABATTATA\nDAL CIELO 🩴',
+    w3: 'oppure una MAZZATA\ngiù dalla torta 🏏',
+    w4a: 'a turni,\nONLINE con un amico 🎯',
+    w4b: "l'ultima squadra\nin piedi VINCE 🏆",
+    modoTurni: 'MODALITÀ: SFIDA A TURNI',
   },
 }[LINGUA];
 
@@ -525,10 +543,167 @@ const sceneM5 = {
   },
 };
 
-const VIDEO = ['tane', 'boss'].includes(q.get('video')) ? q.get('video') : 'trailer';
-const MODO = VIDEO === 'tane' ? D.modoTane : VIDEO === 'boss' ? D.modoBoss : null;     // riga in più nella chiusura
+// ---------------- video "turni": Sfida a turni sulla torta ----------------
+// Sempre lo stesso seme (stessa torta). Gli attori si mettono dove servono (in cima alla superficie);
+// gli altri scarafaggi escono di scena. Il turno lo decide il copione (vento zero: i colpi vanno dove devono).
+const SEME_TORTA = 42;
+function partitaTurni(attori) {
+  const st = nuovaSfida({
+    squadre: [{ id: 0, nome: 'Squadra Rossa', aspetto: { colore: 'rosso', tipo: 'classico' } },
+      { id: 1, nome: 'Squadra Blu', aspetto: { colore: 'dorato', tipo: 'tamarro' } }],
+    seme: SEME_TORTA, aiuti: { mosso: true, sparato: true },
+  });
+  st.mondo.mappa.latoCortoVisibile = 250;              // in verticale, da vicino (qui gli scarafaggi sono più piccoli)
+  st.mondo.mappa.margine = 900;                        // la camera segue anche chi vola oltre il bordo della torta
+  CONFIG.camera.zoomMax = 5;
+  const usati = [];
+  for (const [squadra, x, verso = 1, vita = 100] of attori) {
+    const p = st.squadre[squadra].membri.find((c) => !usati.includes(c));
+    usati.push(p);
+    p.x = x;
+    p.y = cima(st, x) - 1;
+    p.verso = verso;
+    p.vita = vita;
+  }
+  for (const c of st.personaggi) {                     // fuori scena: "affondati" (non si disegnano)
+    if (usati.includes(c)) continue;
+    Object.assign(c, { morto: true, annegato: true, vita: 0, y: CONFIG.turni.acqua + 200 });
+  }
+  return { st, attori: usati };
+}
+// la cima della torta (sotto i wafer sospesi, che stanno più in alto)
+const cima = (st, x) => superficie(st.terreno, x, 760);
+// chi vola (spinto da un colpo) si segue fino allo splash; se no il punto fisso
+const seguiInVolo = (b, fisso) => (b && !b.aTerra && !b.annegato ? { x: b.x, y: Math.min(b.y, 1330), verso: 1 } : fisso);
+// ...e quando finisce nel lavello, la camera scende sullo splash
+const splash = (b) => ({ x: b.x, y: CONFIG.turni.acqua - 70, verso: 1 });
+function turnoDi(st, p) {
+  Object.assign(st.turno, { squadra: p.squadra, attivo: p, fase: 'gioco', tempo: 30, timer: 0, vento: 0, sparato: false });
+}
+const sparaVerso = (p, b, pot = 0.8) => ({ ...unit(b.x - p.x, (b.y - 21) - (p.y - 27)), pot });
+
+// W1 (gancio): sulla pila di biscotti, razzo a bruciapelo: BOOM al primo istante, il rosso vola nel lavello
+const sceneW1 = {
+  durata: 2.8,
+  crea() {
+    const { st, attori } = partitaTurni([[1, 2250, 1], [0, 2410, -1, 100]]);
+    this.st = st;
+    [this.p, this.b] = attori;
+    turnoDi(st, this.p);
+    st.turno.arma = 'lanciarazzi';
+    this.fatto = false;
+    return st;
+  },
+  comando(st) {
+    if (this.fatto) return { dir: { x: 0, y: 0 }, mira: null };
+    this.fatto = true;
+    return { dir: { x: 0, y: 0 }, mira: unit(1, 0), spara: sparaVerso(this.p, this.b, 0.85) };
+  },
+  inquadra() {
+    const b = this.b;
+    if (b?.annegato) return splash(b);
+    return seguiInVolo(b, { x: 2340, y: 1150, verso: 1 });
+  },
+  didascalia: (t) => (t < 1.4 ? D.w1 : D.w1b),
+};
+
+// W2: ciabatta dal cielo su due rossi vicini in cima alla torta
+const sceneW2 = {
+  durata: 5,
+  crea() {
+    // (sopra i due rossi non ci sono wafer: la ciabatta arriva dritta su di loro)
+    const { st, attori } = partitaTurni([[1, 1300, 1], [0, 1548, -1], [0, 1606, -1]]);
+    [this.p, this.b1, this.b2] = attori;
+    turnoDi(st, this.p);
+    st.turno.arma = 'ciabatta';
+    this.fatto = false;
+    return st;
+  },
+  comando(st, t) {
+    if (this.fatto || t < 0.5) return { dir: { x: 0, y: 0 }, mira: unit(1, -1), carica: 0.27 };
+    this.fatto = true;
+    const tx = (this.b1.x + this.b2.x) / 2;
+    return { dir: { x: 0, y: 0 }, spara: { x: 1, y: -1, pot: (tx - this.p.x) / CONFIG.turni.armi.ciabatta.gittata } };
+  },
+  inquadra(st) {
+    // la ciabatta si segue mentre cade, finché non arriva sulla torta
+    const top = cima(st, 1577);
+    const pr = st.proiettili[0];
+    if (pr) return { x: 1560, y: Math.max(pr.y + 80, top - 330), verso: 1 };
+    return seguiInVolo([this.b1, this.b2].find((b) => !b.aTerra && !b.annegato), { x: 1520, y: top - 40, verso: 1 });
+  },
+  didascalia: (t) => (t < 1.6 ? D.w2a : D.w2b),
+};
+
+// W3: mazza chiodata sul bordo sinistro della torta: il rosso vola via, fuori dalla torta
+const sceneW3 = {
+  durata: 3.6,
+  crea() {
+    const { st, attori } = partitaTurni([[1, 585, -1], [0, 548, 1]]);
+    [this.p, this.b] = attori;
+    turnoDi(st, this.p);
+    st.turno.arma = 'mazza';
+    this.fatto = false;
+    return st;
+  },
+  comando(st, t) {
+    if (this.fatto || t < 0.7) return { dir: { x: 0, y: 0 }, mira: unit(-1, -0.4) };
+    this.fatto = true;
+    return { dir: { x: 0, y: 0 }, spara: { x: -1, y: -0.45, pot: 1 } };
+  },
+  inquadra(st) {
+    if (this.b?.annegato) return splash(this.b);
+    return seguiInVolo(this.b, { x: 560, y: cima(st, 560) - 40, verso: 1 });
+  },
+  didascalia: () => D.w3,
+};
+
+// W4: l'ultimo rosso rimasto, un razzo a parabola dal blu: colpito, fuori → VINCE la Squadra Blu (festa)
+const sceneW4 = {
+  durata: 5.8,
+  crea() {
+    // (sopra il rosso e sopra chi spara non ci sono wafer: il razzo passa)
+    const { st, attori } = partitaTurni([[1, 1100, 1], [0, 1580, -1, 30], [1, 1040, 1]]);
+    [this.p, this.b] = attori;
+    turnoDi(st, this.p);
+    st.turno.arma = 'lanciarazzi';
+    // cerca angolo e potenza che portano il razzo sul rosso (stessa fisica del gioco)
+    let migliore = null;
+    for (let a = -1.3; a <= -0.2; a += 0.02) {
+      for (let pot = 0.4; pot <= 1; pot += 0.02) {
+        const m = { x: Math.cos(a), y: Math.sin(a) };
+        const c = puntoDiCaduta(st, this.p, m, pot);
+        if (!c) continue;
+        const d = Math.hypot(c.x - this.b.x, c.y - (this.b.y - 21));
+        if (!migliore || d < migliore.d) migliore = { d, m, pot };
+      }
+    }
+    this.colpo = migliore;
+    this.fatto = false;
+    return st;
+  },
+  comando(st, t) {
+    if (this.fatto || t < 1.0) return { dir: { x: 0, y: 0 }, mira: this.colpo.m, carica: Math.min(1, t) * this.colpo.pot };
+    this.fatto = true;
+    return { dir: { x: 0, y: 0 }, spara: { ...this.colpo.m, pot: this.colpo.pot } };
+  },
+  inquadra(st) {
+    const pr = st.proiettili[0];
+    if (pr) return { x: pr.x, y: Math.max(pr.y + 60, cima(st, pr.x) - 280), verso: 1 };
+    if (!this.fatto) return { x: this.p.x + 40, y: this.p.y - 30, verso: 1 };
+    // dopo il colpo: il rosso che vola, poi la squadra blu che festeggia
+    const volo = seguiInVolo(this.b, null);
+    if (volo && !st.finita) return volo;
+    return { x: this.p.x - 30, y: this.p.y - 30, verso: 1 };
+  },
+  didascalia(t) { return this.fatto && t > 2.6 ? D.w4b : D.w4a; },
+};
+
+const VIDEO = ['tane', 'boss', 'turni'].includes(q.get('video')) ? q.get('video') : 'trailer';
+const MODO = { tane: D.modoTane, boss: D.modoBoss, turni: D.modoTurni }[VIDEO] || null;     // riga in più nella chiusura
 const SCENE = VIDEO === 'tane' ? [sceneT1, sceneT2, sceneT3, sceneT4, sceneD]
   : VIDEO === 'boss' ? [sceneM1, sceneM2, sceneM4, sceneM5, sceneD]
+  : VIDEO === 'turni' ? [sceneW1, sceneW2, sceneW3, sceneW4, sceneD]
   : [sceneA, sceneB, sceneC, sceneD];
 const inizi = [];
 let tot = 0;

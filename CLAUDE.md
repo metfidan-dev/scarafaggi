@@ -259,11 +259,13 @@ Modalità originarie del progetto:
   lulubugs.online; didascalie `?lingua=en|it`). Due copioni: `?video=trailer` (quello sopra) e `?video=tane`
   (Chiudi le tane: tana che sputa rivali, C4 piazzato e fatto esplodere, scavatore che apre una tana nuova, ultime
   due tane chiuse = vittoria) e `?video=boss` (spada laser che taglia in due tre rivali, mazza chiodata, arriva il
-  Sergente Sorcio e spazza col mitragliatore, carica contro il muro + BONK, tre fendenti, BOSS SCONFITTO). Ogni scena: `crea`, `comando`, `didascalia`, opzionali `inquadra` (punto da tenere
+  Sergente Sorcio e spazza col mitragliatore, carica contro il muro + BONK, tre fendenti, BOSS SCONFITTO) e `?video=turni` (Sfida a turni sulla torta, seme 42:
+  razzo al primo istante e splash nel lavello, ciabatta dal cielo, mazzata giù dalla torta, razzo finale + vittoria;
+  `mappa.margine` allargato perché la camera segua chi vola oltre il bordo). Ogni scena: `crea`, `comando`, `didascalia`, opzionali `inquadra` (punto da tenere
   al centro) e `yDidascalia`. Senza tane aperte scatta la vittoria: nelle scene se ne lascia una lontana.
   I suoni si registrano con l'istante (`registraSuoni` in audio.js) e
   si producono offline (`renderizzaSuoni`), più una base musicale sintetizzata originale. Uso (server su 8550):
-  `node video/gira_short.mjs <cartella> en|it trailer|tane`, poi ffmpeg (fotogrammi f/%04d.jpg + suoni.wav + musica.wav ×0,45,
+  `node video/gira_short.mjs <cartella> en|it trailer|tane|boss|turni`, poi ffmpeg (fotogrammi f/%04d.jpg + suoni.wav + musica.wav ×0,45,
   `loudnorm=I=-14`). Gli mp4 in `video/` non vanno nel repository (.gitignore).
 - `web/dev/galleria.html` — STRUMENTO DI SVILUPPO: tutti i personaggi (rivali, pose, NPC) ingranditi
   (`?scala=2.6&tempo=1.3`) per controllare i dettagli del disegno. Stile "alta definizione" deciso con

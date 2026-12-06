@@ -18,7 +18,7 @@ export function aggiornaCamera(cam, bersaglio, schermo, dt, mappa) {
   // dimensioni visibili in pixel di MONDO
   const W = schermo.larghezza / cam.zoom;
   const H = schermo.altezza / cam.zoom;
-  const margine = 30;
+  const margine = mappa.margine ?? 30;               // (il regista lo allarga per seguire chi vola fuori dal mondo)
   const anticipo = mappa.anticipo ? (bersaglio.verso || 1) * mappa.anticipo : 0;
   // si inquadra il busto, non i piedi
   const tx = limita(bersaglio.x + anticipo - W / 2, -margine, mappa.larghezza + margine - W);
