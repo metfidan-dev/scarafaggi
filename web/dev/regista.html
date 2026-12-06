@@ -87,6 +87,14 @@ const DIDASCALIE = {
     w4a: 'turn by turn,\nONLINE with a friend 🎯',
     w4b: 'last team standing\nWINS 🏆',
     modoTurni: 'MODE: TURN BATTLE',
+    j1a: 'NEW: play with\na CONTROLLER 🎮',
+    j1b: 'RT fire · LT grenade 💣',
+    j2: 'RB = LASER SWORD ⚔️',
+    j3a: 'A jump · X shoot',
+    j3b: 'works in the\nXBOX browser too 📺',
+    j4a: 'right stick aims,\nhold RT to charge…',
+    j4b: '…let go: BOOM 💥',
+    modoPad: 'NEW: CONTROLLER SUPPORT 🎮',
   },
   it: {
     a: 'POV: sei uno scarafaggio\ncon una granata',
@@ -120,6 +128,14 @@ const DIDASCALIE = {
     w4a: 'a turni,\nONLINE con un amico 🎯',
     w4b: "l'ultima squadra\nin piedi VINCE 🏆",
     modoTurni: 'MODALITÀ: SFIDA A TURNI',
+    j1a: 'NOVITÀ: si gioca\ncol JOYPAD 🎮',
+    j1b: 'RT spara · LT granata 💣',
+    j2: 'RB = SPADA LASER ⚔️',
+    j3a: 'A salta · X spara',
+    j3b: 'funziona anche dal\nbrowser della XBOX 📺',
+    j4a: 'levetta destra mira,\ntieni RT per caricare…',
+    j4b: '…lascia: BOOM 💥',
+    modoPad: 'NOVITÀ: SUPPORTO JOYPAD 🎮',
   },
 }[LINGUA];
 
@@ -699,11 +715,209 @@ const sceneW4 = {
   didascalia(t) { return this.fatto && t > 2.6 ? D.w4b : D.w4a; },
 };
 
-const VIDEO = ['tane', 'boss', 'turni'].includes(q.get('video')) ? q.get('video') : 'trailer';
-const MODO = { tane: D.modoTane, boss: D.modoBoss, turni: D.modoTurni }[VIDEO] || null;     // riga in più nella chiusura
+// ---------------- video "joypad": la novità del controller ----------------
+// Ogni scena tiene in this.pad cosa si sta "premendo" (accesi, levette sx/dx): nell'angolo in basso a sinistra
+// un joypad schematico (generico, disegnato qui) accende quei tasti.
+const padVuoto = () => ({ accesi: [], sx: { x: 0, y: 0 }, dx: { x: 0, y: 0 } });
+const centroDi = (l) => ({ x: l.reduce((a, n) => a + n.x, 0) / l.length, y: l.reduce((a, n) => a + n.y, 0) / l.length });
+
+// J1 (gancio): razzo con RT su tre rivali al primo istante (BOOM a ~0,4 s), poi granata con LT su altri due
+const sceneJ1 = {
+  durata: 3.6,
+  crea() {
+    const st = nuovaPartita(AIUTI, profiloBase(), 'ondate', null, 'appartamento');
+    const m = st.mondo, g = m.giocatore;
+    st.mondo.mappa.latoCortoVisibile = 440;
+    g.x = 960; g.y = 470;
+    g.arma = creaArma('lanciarazzi');
+    g.granate = 3;
+    st.ondate.timer = 9999;
+    const metti = (tipo, x, y) => { const n = fermo(creaNemico(tipo, x, y, 1)); n.vita = 4; m.nemici.push(n); return n; };
+    this.gruppo = [metti('teppista', 1125, 440), metti('mitragliere', 1160, 485), metti('teppista', 1120, 520)];
+    this.coppia = [metti('teppista', 790, 400), metti('mitragliere', 815, 450)];
+    this.pad = padVuoto();
+    this.razzo = this.granata = false;
+    return st;
+  },
+  comando(st, t) {
+    const g = st.mondo.giocatore;
+    immortale(g);
+    const p = padVuoto();
+    const verso = (l) => { const c = centroDi(l); return unit(c.x - g.x, c.y - 30 - g.y + 38); };
+    const cmd = { dir: { x: 0, y: 0 }, mira: verso(this.gruppo), fuoco: false };
+    if (t < 0.75) {
+      p.dx = cmd.mira;
+      if (t > 0.06 && t < 0.3) { cmd.fuoco = !this.razzo; this.razzo = true; p.accesi.push('RT'); }
+    } else {
+      cmd.mira = verso(this.coppia);
+      p.dx = cmd.mira;
+      if (t > 1.0 && !this.granata) { this.granata = true; cmd.granata = centroDi(this.coppia); }
+      if (t > 0.95 && t < 1.25) p.accesi.push('LT');
+    }
+    this.pad = p;
+    return cmd;
+  },
+  inquadra: () => ({ x: 975, y: 470, verso: 1 }),
+  didascalia: (t) => (t < 1.5 ? D.j1a : D.j1b),
+};
+
+// J2: spada laser con RB (la scena M1 del video "boss", col joypad)
+const sceneJ2 = {
+  ...sceneM1,
+  durata: 3.4,
+  comando(st, t) {
+    const cmd = sceneM1.comando.call(this, st, t);
+    this.pad = { accesi: cmd.mischia ? ['RB'] : [], sx: cmd.dir, dx: { x: 0, y: 0 } };
+    return cmd;
+  },
+  didascalia: () => D.j2,
+};
+
+// J3: Percorso: A salta, X spara (il bot della scena B)
+const sceneJ3 = {
+  ...sceneB,
+  durata: 4.4,
+  comando(st, t) {
+    const cmd = sceneB.comando.call(this, st, t);
+    const accesi = [];
+    if (cmd.salta) accesi.push('A');
+    if (cmd.spara) accesi.push('X');
+    this.pad = { accesi, sx: { x: cmd.x, y: 0 }, dx: { x: 0, y: 0 } };
+    return cmd;
+  },
+  yPad: 520,
+  didascalia: (t) => (t < 2.2 ? D.j3a : D.j3b),
+};
+
+// J4: Sfida a turni: levetta destra punta, RT tenuto carica, lasciato parte il razzo (la scena W4)
+const sceneJ4 = {
+  ...sceneW4,
+  durata: 5.4,
+  comando(st, t) {
+    const cmd = sceneW4.comando.call(this, st, t);
+    const p = padVuoto();
+    if (t < 1.0) {
+      p.dx = this.colpo.m;
+      if (t > 0.15) p.accesi.push('RT');
+    }
+    this.pad = p;
+    return cmd;
+  },
+  didascalia(t) { return this.fatto && t > 1.6 ? D.j4b : D.j4a; },
+};
+
+// Il joypad schematico: corpo con due impugnature, levette, croce, A B X Y, dorsali e grilletti.
+// I tasti accesi diventano gialli e brillano, e si spengono piano (così anche un tocco breve si vede).
+const luce = {};
+const levette = { sx: { x: 0, y: 0 }, dx: { x: 0, y: 0 } };
+const GIALLO = '#ffd84a';
+function disegnaPad(p, y0 = 1350) {
+  for (const n of Object.keys(luce)) luce[n] = Math.max(0, luce[n] - 1 / FPS / 0.22);
+  for (const n of p.accesi) luce[n] = 1;
+  for (const k of ['sx', 'dx']) {
+    levette[k].x += (p[k].x - levette[k].x) * 0.45;
+    levette[k].y += (p[k].y - levette[k].y) * 0.45;
+    luce[k] = Math.max(luce[k] || 0, Math.min(1, Math.hypot(p[k].x, p[k].y) * 1.6));
+  }
+  const S = 1.0;
+  ctx.save();
+  ctx.translate(56, y0);
+  ctx.scale(S, S);
+  const mix = (a) => `rgba(255, 216, 74, ${a})`;
+  // un tasto: forma, acceso o spento, scritta
+  const tasto = (nome, forma, scritta, x, y, dim = 20) => {
+    const a = luce[nome] || 0;
+    ctx.save();
+    if (a > 0) { ctx.shadowColor = GIALLO; ctx.shadowBlur = 34 * a; }
+    ctx.fillStyle = a > 0.05 ? mix(0.35 + 0.65 * a) : '#4a3524';
+    forma();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = a > 0.05 ? '#fff6dc' : '#7a5a3c';
+    ctx.stroke();
+    if (scritta) {
+      ctx.fillStyle = a > 0.3 ? '#2a1606' : '#f3e6c8';
+      ctx.font = `900 ${dim}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(scritta, x, y + 1);
+    }
+    ctx.restore();
+  };
+  const tondo = (x, y, r) => () => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); };
+  const rett = (x, y, w, h, r) => () => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+  // grilletti e dorsali (dietro al corpo)
+  tasto('LT', rett(62, -44, 76, 52, 16), 'LT', 100, -26, 19);
+  tasto('RT', rett(262, -44, 76, 52, 16), 'RT', 300, -26, 19);
+  tasto('LB', rett(52, 6, 100, 34, 14), 'LB', 102, 21, 17);
+  tasto('RB', rett(248, 6, 100, 34, 14), 'RB', 298, 21, 17);
+  // corpo
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+  ctx.shadowBlur = 24;
+  ctx.shadowOffsetY = 8;
+  ctx.beginPath();
+  ctx.moveTo(90, 30);
+  ctx.lineTo(310, 30);
+  ctx.bezierCurveTo(370, 30, 398, 72, 404, 132);
+  ctx.bezierCurveTo(410, 200, 398, 252, 360, 254);
+  ctx.bezierCurveTo(328, 256, 310, 222, 290, 198);
+  ctx.lineTo(110, 198);
+  ctx.bezierCurveTo(90, 222, 72, 256, 40, 254);
+  ctx.bezierCurveTo(2, 252, -10, 200, -4, 132);
+  ctx.bezierCurveTo(2, 72, 30, 30, 90, 30);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(38, 24, 12, 0.92)';
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = GIALLO;
+  ctx.stroke();
+  ctx.restore();
+  // levette: base, e il pomello che si sposta dove spinge il pollice
+  const levetta = (k, x, y) => {
+    tasto(k, tondo(x, y, 34), '', x, y);
+    const v = levette[k];
+    ctx.save();
+    ctx.fillStyle = (luce[k] || 0) > 0.3 ? '#fff6dc' : '#8a6a48';
+    ctx.strokeStyle = '#2a1606';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x + v.x * 15, y + v.y * 15, 21, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  };
+  levetta('sx', 92, 100);
+  levetta('dx', 252, 160);
+  // croce
+  ctx.save();
+  ctx.fillStyle = '#4a3524';
+  ctx.strokeStyle = '#7a5a3c';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(134, 142, 56, 20, 5);
+  ctx.roundRect(152, 124, 20, 56, 5);
+  ctx.fill();
+  ctx.restore();
+  // tasti piccoli al centro
+  tasto('View', tondo(172, 92, 10), '', 172, 92);
+  tasto('Menu', tondo(228, 92, 10), '', 228, 92);
+  // A B X Y a rombo
+  tasto('Y', tondo(312, 64, 19), 'Y', 312, 64);
+  tasto('X', tondo(278, 98, 19), 'X', 278, 98);
+  tasto('B', tondo(346, 98, 19), 'B', 346, 98);
+  tasto('A', tondo(312, 132, 19), 'A', 312, 132);
+  ctx.restore();
+}
+
+const VIDEO = ['tane', 'boss', 'turni', 'joypad'].includes(q.get('video')) ? q.get('video') : 'trailer';
+const MODO = { tane: D.modoTane, boss: D.modoBoss, turni: D.modoTurni, joypad: D.modoPad }[VIDEO] || null;     // riga in più nella chiusura
 const SCENE = VIDEO === 'tane' ? [sceneT1, sceneT2, sceneT3, sceneT4, sceneD]
   : VIDEO === 'boss' ? [sceneM1, sceneM2, sceneM4, sceneM5, sceneD]
   : VIDEO === 'turni' ? [sceneW1, sceneW2, sceneW3, sceneW4, sceneD]
+  : VIDEO === 'joypad' ? [sceneJ1, sceneJ2, sceneJ3, sceneJ4, sceneD]
   : [sceneA, sceneB, sceneC, sceneD];
 const inizi = [];
 let tot = 0;
@@ -778,6 +992,13 @@ let scena = -1;
 let stato = null;
 let tScena = 0;
 
+// video joypad: la camera guarda un po' più in basso, così l'azione sta sopra il joypad (in pixel dello schermo)
+const ALZA = VIDEO === 'joypad' ? 240 : 0;
+function bersaglio(S) {
+  const b = S.inquadra?.(stato) || stato.mondo.giocatore;
+  return ALZA ? { x: b.x, y: b.y + ALZA / (stato.camera.zoom || 1), verso: b.verso } : b;
+}
+
 function avanza(f) {
   const t = f / FPS;
   let k = SCENE.length - 1;
@@ -787,7 +1008,11 @@ function avanza(f) {
     tVideo = inizi[k];
     stato = SCENE[k].crea();
     tScena = 0;
-    if (stato) aggiornaCamera(stato.camera, SCENE[k].inquadra?.(stato) || stato.mondo.giocatore, schermo, 0, stato.mondo.mappa);
+    if (stato) {
+      aggiornaCamera(stato.camera, bersaglio(SCENE[k]), schermo, 0, stato.mondo.mappa);
+      stato.camera.pronta = false;
+      aggiornaCamera(stato.camera, bersaglio(SCENE[k]), schermo, 0, stato.mondo.mappa);     // (ora lo zoom è giusto)
+    }
   }
   const S = SCENE[scena];
   if (stato) {
@@ -798,11 +1023,12 @@ function avanza(f) {
       tScena += DT;
     }
     stato.camera.scossa *= 0.6;
-    aggiornaCamera(stato.camera, S.inquadra?.(stato) || stato.mondo.giocatore, schermo, 1 / FPS, stato.mondo.mappa);
+    aggiornaCamera(stato.camera, bersaglio(S), schermo, 1 / FPS, stato.mondo.mappa);
     disegnaScena(schermo, stato, input, joy, joy, { fps: 60, ticks: 60 }, true);
     const d = S.didascalia?.(tScena);
     if (d) testoGrande(d, S.yDidascalia || 330);
     testoGrande('lulubugs.online', 150, { dim: 40, colore: '#ffd84a' });
+    if (S.pad) disegnaPad(S.pad, S.yPad);
   } else {
     tScena += 1 / FPS;
     chiusura(tScena);
