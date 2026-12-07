@@ -95,6 +95,16 @@ const DIDASCALIE = {
     j4a: 'right stick aims,\nhold RT to charge…',
     j4b: '…let go: BOOM 💥',
     modoPad: 'NEW: CONTROLLER SUPPORT 🎮',
+    u1a: '4 GAME MODES\nin one cockroach game 🪳',
+    u1b: '1. WAVES:\nsurvive the house 🔫',
+    u2a: 'BOSS fight 🐀\nmake him hit a WALL…',
+    u3a: '2. CLOSE THE HOLES\nwith C4 💣',
+    u3b: 'all holes closed\n= YOU WIN 🏆',
+    u4a: '3. PLATFORMER\n5 levels to run 🏃',
+    u4b: 'one is a\nBATHTUB 🛁',
+    u5a: '4. TURN BATTLE\non a CAKE 🎂',
+    u6a: 'online with\na FRIEND 🎯',
+    modoTutte: '4 MODES · CO-OP ONLINE',
   },
   it: {
     a: 'POV: sei uno scarafaggio\ncon una granata',
@@ -912,12 +922,27 @@ function disegnaPad(p, y0 = 1350) {
   ctx.restore();
 }
 
-const VIDEO = ['tane', 'boss', 'turni', 'joypad'].includes(q.get('video')) ? q.get('video') : 'trailer';
-const MODO = { tane: D.modoTane, boss: D.modoBoss, turni: D.modoTurni, joypad: D.modoPad }[VIDEO] || null;     // riga in più nella chiusura
+// ---------------- video "tutte": un giro di tutte le modalità (le scene migliori degli altri video) ----------------
+const sceneU1 = { ...sceneJ1, durata: 3.4, didascalia: (t) => (t < 1.6 ? D.u1a : D.u1b) };      // razzo al primo istante
+const sceneU2 = {
+  ...sceneM5,
+  didascalia(t) {
+    if (this.fase !== 'stordito') return D.u2a;
+    return this.tFine && t > this.tFine + 0.2 ? D.m5c : D.m5b;
+  },
+};
+const sceneU3 = { ...sceneT4, durata: 4.4, didascalia: (t) => (t < 1.6 ? D.u3a : D.u3b) };
+const sceneU4 = { ...sceneB, durata: 5, didascalia: (t) => (t < 2.4 ? D.u4a : D.u4b) };
+const sceneU5 = { ...sceneW1, didascalia: (t) => (t < 1.4 ? D.u5a : D.w1b) };
+const sceneU6 = { ...sceneW2, didascalia: (t) => (t < 1.6 ? D.u6a : D.w2b) };
+
+const VIDEO = ['tane', 'boss', 'turni', 'joypad', 'tutte'].includes(q.get('video')) ? q.get('video') : 'trailer';
+const MODO = { tane: D.modoTane, boss: D.modoBoss, turni: D.modoTurni, joypad: D.modoPad, tutte: D.modoTutte }[VIDEO] || null;     // riga in più nella chiusura
 const SCENE = VIDEO === 'tane' ? [sceneT1, sceneT2, sceneT3, sceneT4, sceneD]
   : VIDEO === 'boss' ? [sceneM1, sceneM2, sceneM4, sceneM5, sceneD]
   : VIDEO === 'turni' ? [sceneW1, sceneW2, sceneW3, sceneW4, sceneD]
   : VIDEO === 'joypad' ? [sceneJ1, sceneJ2, sceneJ3, sceneJ4, sceneD]
+  : VIDEO === 'tutte' ? [sceneU1, sceneU2, sceneU3, sceneU4, sceneU5, sceneU6, sceneD]
   : [sceneA, sceneB, sceneC, sceneD];
 const inizi = [];
 let tot = 0;
@@ -1028,7 +1053,7 @@ function avanza(f) {
     const d = S.didascalia?.(tScena);
     if (d) testoGrande(d, S.yDidascalia || 330);
     testoGrande('lulubugs.online', 150, { dim: 40, colore: '#ffd84a' });
-    if (S.pad) disegnaPad(S.pad, S.yPad);
+    if (S.pad && VIDEO === 'joypad') disegnaPad(S.pad, S.yPad);
   } else {
     tScena += 1 / FPS;
     chiusura(tScena);

@@ -269,11 +269,12 @@ Modalità originarie del progetto:
   razzo al primo istante e splash nel lavello, ciabatta dal cielo, mazzata giù dalla torta, razzo finale + vittoria;
   `mappa.margine` allargato perché la camera segua chi vola oltre il bordo) e `?video=joypad` (novità del controller:
   razzo con RT al primo istante, granata LT, spada laser RB, Percorso A/X, turni RT caricato; un joypad schematico
-  in basso a sinistra accende i tasti premuti: ogni scena mette in `this.pad` { accesi, sx, dx }, `yPad` per spostarlo). Ogni scena: `crea`, `comando`, `didascalia`, opzionali `inquadra` (punto da tenere
+  in basso a sinistra accende i tasti premuti: ogni scena mette in `this.pad` { accesi, sx, dx }, `yPad` per spostarlo) e `?video=tutte` (giro di tutte le modalità, ~30 s: razzo nelle ondate, boss, C4 sulle tane,
+  Percorso nel bagno, turni con splash e ciabatta; riusa le scene degli altri copioni con didascalie sue). Ogni scena: `crea`, `comando`, `didascalia`, opzionali `inquadra` (punto da tenere
   al centro) e `yDidascalia`. Senza tane aperte scatta la vittoria: nelle scene se ne lascia una lontana.
   I suoni si registrano con l'istante (`registraSuoni` in audio.js) e
   si producono offline (`renderizzaSuoni`), più una base musicale sintetizzata originale. Uso (server su 8550):
-  `node video/gira_short.mjs <cartella> en|it trailer|tane|boss|turni|joypad`, poi ffmpeg (fotogrammi f/%04d.jpg + suoni.wav + musica.wav ×0,45,
+  `node video/gira_short.mjs <cartella> en|it trailer|tane|boss|turni|joypad|tutte`, poi ffmpeg (fotogrammi f/%04d.jpg + suoni.wav + musica.wav ×0,45,
   `loudnorm=I=-14`). Gli mp4 in `video/` non vanno nel repository (.gitignore).
 - `web/dev/galleria.html` — STRUMENTO DI SVILUPPO: tutti i personaggi (rivali, pose, NPC) ingranditi
   (`?scala=2.6&tempo=1.3`) per controllare i dettagli del disegno. Stile "alta definizione" deciso con
