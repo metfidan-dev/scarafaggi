@@ -272,11 +272,12 @@ Modalità originarie del progetto:
   in basso a sinistra accende i tasti premuti: ogni scena mette in `this.pad` { accesi, sx, dx }, `yPad` per spostarlo) e `?video=tutte` (giro di tutte le modalità, ~30 s: razzo nelle ondate, boss, C4 sulle tane,
   Percorso nel bagno, turni con splash e ciabatta; riusa le scene degli altri copioni con didascalie sue) e `?video=storia` (mini-film con fumetti: "ah… too easy",
   arriva il boss, "OH SH—" e scappa, torna col lanciarazzi, "…too easy."; ogni scena ha `fumetti(st, t)` →
-  [{ chi, testo, da, a, tipo }] e `narrazione(t)` per il riquadro giallo). Ogni scena: `crea`, `comando`, `didascalia`, opzionali `inquadra` (punto da tenere
+  [{ chi, testo, da, a, tipo }] e `narrazione(t)` per il riquadro giallo) e `?video=pro` (storia a fumetti sulla torta: "il mio amico dice
+  di essere un PRO", trick shot in alto che gli ricade addosso, "PRO, huh? 🤣"). Ogni scena: `crea`, `comando`, `didascalia`, opzionali `inquadra` (punto da tenere
   al centro) e `yDidascalia`. Senza tane aperte scatta la vittoria: nelle scene se ne lascia una lontana.
   I suoni si registrano con l'istante (`registraSuoni` in audio.js) e
   si producono offline (`renderizzaSuoni`), più una base musicale sintetizzata originale. Uso (server su 8550):
-  `node video/gira_short.mjs <cartella> en|it trailer|tane|boss|turni|joypad|tutte|storia`, poi ffmpeg (fotogrammi f/%04d.jpg + suoni.wav + musica.wav ×0,45,
+  `node video/gira_short.mjs <cartella> en|it trailer|tane|boss|turni|joypad|tutte|storia|pro`, poi ffmpeg (fotogrammi f/%04d.jpg + suoni.wav + musica.wav ×0,45,
   `loudnorm=I=-14`). Gli mp4 in `video/` non vanno nel repository (.gitignore).
 - `web/dev/galleria.html` — STRUMENTO DI SVILUPPO: tutti i personaggi (rivali, pose, NPC) ingranditi
   (`?scala=2.6&tempo=1.3`) per controllare i dettagli del disegno. Stile "alta definizione" deciso con

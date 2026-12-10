@@ -116,6 +116,15 @@ const DIDASCALIE = {
     sBoss3: '…uh oh.',
     sFacile2: '…too easy. 😎',
     modoStoria: 'THE BOSS IS WAITING 🐀',
+    p1: "POV: your friend\nsays he's a PRO 🎯",
+    pBlub: 'blub… 🫧',
+    pDopo: 'HIS NEXT TURN…',
+    pPro: "EZ. I'm a PRO 😎",
+    pTrick: 'watch this:\nTRICK SHOT 😏',
+    pPunti: '…',
+    pWait: '…wait.',
+    pMimmo: 'PRO, huh? 🤣',
+    modoPro: 'TURN BATTLE · PLAY WITH FRIENDS',
   },
   it: {
     a: 'POV: sei uno scarafaggio\ncon una granata',
@@ -950,7 +959,7 @@ const sceneU6 = { ...sceneW2, didascalia: (t) => (t < 1.6 ? D.u6a : D.w2b) };
 // ---------------- video "storia": mini-film con le battute a fumetto ----------------
 // Ogni scena ha fumetti(st, t) -> [{ chi, testo, da, a }] (chi = un personaggio: il fumetto sta sopra la sua testa)
 // e, se serve, narrazione(t) -> testo del riquadro giallo in alto. Il boss qui non dice le sue frasi del gioco.
-const ALTO_TESTA = { scarafaggio: 95, boss: 205 };
+const ALTO_TESTA = { scarafaggio: 95, boss: 205, turni: 50, punto: 0 };
 const battuta = (chi, testo, da, a, tipo = 'scarafaggio') => ({ chi, testo, da, a, tipo });
 function bossMuto(b, vita) {
   b.comparsa = b.comparsa ?? 0;
@@ -1130,14 +1139,112 @@ function narrazione(testo, eta) {
   ctx.restore();
 }
 
-const VIDEO = ['tane', 'boss', 'turni', 'joypad', 'tutte', 'storia'].includes(q.get('video')) ? q.get('video') : 'trailer';
-const MODO = { tane: D.modoTane, boss: D.modoBoss, turni: D.modoTurni, joypad: D.modoPad, tutte: D.modoTutte, storia: D.modoStoria }[VIDEO] || null;     // riga in più nella chiusura
+// ---------------- video "pro": storia a fumetti sulla torta, "il mio amico dice di essere un PRO" ----------------
+// P1: Gino (rosso) col razzo manda Ciro (blu) nel lavello: "blub… 🫧".
+// P2: tocca di nuovo a Gino: si vanta, "TRICK SHOT" dritto in alto… il razzo gli ricade addosso, giù nel lavello;
+//     Mimmo (blu): "PRO, huh? 🤣" e la squadra blu vince.
+const sceneP1 = {
+  durata: 3.5,
+  crea() {
+    const { st, attori } = partitaTurni([[0, 2250, 1], [1, 2410, -1]]);
+    [this.p, this.b] = attori;
+    turnoDi(st, this.p);
+    st.turno.arma = 'lanciarazzi';
+    this.fatto = false;
+    this.tSplash = null;
+    return st;
+  },
+  comando(st, t) {
+    if (this.b.annegato && this.tSplash === null) this.tSplash = t;
+    if (this.fatto) return { dir: { x: 0, y: 0 }, mira: null };
+    this.fatto = true;
+    return { dir: { x: 0, y: 0 }, mira: unit(1, 0), spara: sparaVerso(this.p, this.b, 0.85) };
+  },
+  inquadra() {
+    const b = this.b;
+    if (b?.annegato) return splash(b);
+    return seguiInVolo(b, { x: 2340, y: 1150, verso: 1 });
+  },
+  fumetti() {
+    if (this.tSplash === null) return [];
+    const b = this.b;
+    return [battuta({ x: b.x, y: CONFIG.turni.acqua - 12 }, D.pBlub, this.tSplash + 0.25, 9, 'punto')];
+  },
+  didascalia: (t) => (t < 1.6 ? D.p1 : null),
+};
+
+const sceneP2 = {
+  durata: 8.4,
+  crea() {
+    const { st, attori } = partitaTurni([[0, 2436, -1], [1, 2250, 1]]);   // Gino sul bordo dei biscotti
+    st.mondo.mappa.latoCortoVisibile = 330;          // un po' più largo: si vede il razzo che sale e ricade
+    [this.p, this.m] = attori;
+    this.m.nome = 'Mimmo';                           // (Ciro è nel lavello dalla scena prima)
+    turnoDi(st, this.p);
+    st.turno.arma = 'lanciarazzi';
+    // il "trick shot": quasi dritto in alto, ricade appena a sinistra di Gino (così lo spinge a destra, nel lavello)
+    let migliore = null;
+    for (let a = -1.72; a <= -1.42; a += 0.005) {
+      for (let pot = 0.45; pot <= 0.72; pot += 0.01) {
+        const m = { x: Math.cos(a), y: Math.sin(a) };
+        const c = puntoDiCaduta(st, this.p, m, pot);
+        if (!c) continue;
+        const v = Math.hypot(c.x - (this.p.x - 18), c.y - (this.p.y - 10)) + Math.abs(pot - 0.58) * 30;
+        if (!migliore || v < migliore.v) migliore = { v, m, pot };
+      }
+    }
+    this.colpo = migliore;
+    this.fatto = false;
+    this.tSparo = this.tBoom = this.tSplash = null;
+    return st;
+  },
+  comando(st, t) {
+    const p = this.p;
+    if (this.tSparo !== null && this.tBoom === null && !st.proiettili.length) {
+      this.tBoom = t;
+      p.vx += 200;                                   // (un aiutino alla spinta dell'esplosione: giù nel lavello)
+      p.vy -= 60;
+    }
+    if (p.annegato && this.tSplash === null) this.tSplash = t;
+    if (this.fatto) return { dir: { x: 0, y: 0 }, mira: null };
+    if (t < 3.2) return { dir: { x: 0, y: 0 }, mira: t > 2.3 ? this.colpo.m : unit(-1, -0.3), carica: t > 2.3 ? Math.min(1, (t - 2.3) / 0.9) * this.colpo.pot : 0 };
+    this.fatto = true;
+    this.tSparo = t;
+    return { dir: { x: 0, y: 0 }, spara: { ...this.colpo.m, pot: this.colpo.pot } };
+  },
+  inquadra(st) {
+    const p = this.p;
+    // dopo lo splash: Mimmo che se la ride
+    if (this.tSplash !== null && this.dopo > 0.7) return { x: this.m.x, y: this.m.y - 90, verso: 1 };
+    if (p.annegato) return splash(p);
+    if (this.tBoom !== null) return seguiInVolo(p, { x: p.x, y: p.y - 120, verso: 1 });
+    // prima: Gino in basso, con lo spazio sopra per il razzo
+    return { x: 2330, y: p.y - 150, verso: 1 };
+  },
+  fumetti(st, t) {
+    this.dopo = this.tSplash === null ? 0 : t - this.tSplash;
+    const p = this.p;
+    const l = [battuta(p, D.pPro, 0.3, 1.7, 'turni'), battuta(p, D.pTrick, 1.8, 3.4, 'turni')];
+    if (this.tSparo !== null) {
+      const fine = this.tBoom ?? 99;
+      l.push(battuta(p, D.pPunti, this.tSparo + 0.5, Math.min(fine, this.tSparo + 1.1), 'turni'));
+      l.push(battuta(p, D.pWait, this.tSparo + 1.15, fine, 'turni'));
+    }
+    if (this.tSplash !== null) l.push(battuta(this.m, D.pMimmo, this.tSplash + 0.9, 99, 'turni'));
+    return l;
+  },
+  narrazione: (t) => (t < 1.3 ? D.pDopo : null),
+};
+
+const VIDEO = ['tane', 'boss', 'turni', 'joypad', 'tutte', 'storia', 'pro'].includes(q.get('video')) ? q.get('video') : 'trailer';
+const MODO = { tane: D.modoTane, boss: D.modoBoss, turni: D.modoTurni, joypad: D.modoPad, tutte: D.modoTutte, storia: D.modoStoria, pro: D.modoPro }[VIDEO] || null;     // riga in più nella chiusura
 const SCENE = VIDEO === 'tane' ? [sceneT1, sceneT2, sceneT3, sceneT4, sceneD]
   : VIDEO === 'boss' ? [sceneM1, sceneM2, sceneM4, sceneM5, sceneD]
   : VIDEO === 'turni' ? [sceneW1, sceneW2, sceneW3, sceneW4, sceneD]
   : VIDEO === 'joypad' ? [sceneJ1, sceneJ2, sceneJ3, sceneJ4, sceneD]
   : VIDEO === 'tutte' ? [sceneU1, sceneU2, sceneU3, sceneU4, sceneU5, sceneU6, sceneD]
   : VIDEO === 'storia' ? [sceneS1, sceneS2, sceneS4, sceneD]
+  : VIDEO === 'pro' ? [sceneP1, sceneP2, sceneD]
   : [sceneA, sceneB, sceneC, sceneD];
 const inizi = [];
 let tot = 0;
